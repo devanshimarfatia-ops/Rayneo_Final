@@ -124,6 +124,12 @@ namespace RayneoIdle.UI
             // top-right: demo badge
             badgeText = UiFactory.CreateText(mainRt, "Demo badge", UiFactory.AuxFont, Palette.Main, TextAnchor.UpperRight,
                 new Vector2(1, 1), new Vector2(1, 1), new Vector2(-m, -m), new Vector2(120, 24));
+            // top-right, under the badge: running Pomodoro = clock icon + countdown (same pattern as the coin block:
+            // pixel icon + number). Visible with the panel closed; hidden while the Pomodoro panel shows it.
+            pomodoroText = UiFactory.CreateText(mainRt, "Pomodoro time", 24, Palette.Accent, TextAnchor.UpperRight,
+                new Vector2(1, 1), new Vector2(1, 1), new Vector2(-m, -m - 28), new Vector2(84, 30));
+            pomodoroIcon = UiFactory.CreatePixelImage(mainRt, "Pomodoro icon", PixelCanvas.FromSprite(PixelSprites.IconPomodoro), 2f,
+                new Vector2(1, 1), new Vector2(1, 1), new Vector2(-m - 88, -m - 30));
 
             // right edge: arrow to the map
             arrow = UiFactory.CreatePixelImage(toolbarRt, "Map arrow", PixelCanvas.FromSprite(PixelSprites.ArrowRight), 4f,
@@ -223,6 +229,25 @@ namespace RayneoIdle.UI
             barFill.rectTransform.sizeDelta = new Vector2(Mathf.Round(map.Progress01 * inner / 4f) * 4f, BarHeightPx - 8);
         }
 
+        private Text pomodoroText;
+        private RawImage pomodoroIcon;
+
+        /// <summary>The Pomodoro panel is open (it shows the countdown itself, so the HUD copy hides).</summary>
+        public bool PomodoroPanelOpen { get; set; }
+
+        // Colors: focus = Accent (green, like the coins), break = Main, paused = Secondary + dimmed icon.
+        private void UpdatePomodoro()
+        {
+            var p = session.Pomodoro;
+            bool show = p != null && !p.IsIdle && !PomodoroPanelOpen && !CardOpen;
+            pomodoroText.enabled = show;
+            pomodoroIcon.enabled = show;
+            if (!show) return;
+            pomodoroText.text = p.RemainingText;
+            pomodoroText.color = p.IsPaused ? (Color)Palette.Secondary : p.IsBreak ? (Color)Palette.Main : Palette.Accent;
+            pomodoroIcon.color = p.IsPaused ? DimIcon : Color.white;
+        }
+
         private void AddTool(ToolId id, string label, string[] icon) => tools.Add(new Tool { id = id, label = label, icon = icon });
 
         private void Subscribe()
@@ -234,6 +259,18 @@ namespace RayneoIdle.UI
             // (launch settle: StartScreen shows it before Start)
             session.OnStateReplaced += () => gainStart = -1f; // Reset / slot switch: drop the coin count-up
             if (demo != null) demo.OnActiveChanged += on => Toast(on ? "Demo mode on" : "Demo mode off");
+            var pomodoro = session.Pomodoro;
+            if (pomodoro != null)
+            {
+                // Short toasts like the rest of the HUD ("Chest found", "+320 coins").
+                pomodoro.OnFocusCompleted += (_, coins) => { Toast("Focus done"); Toast($"+{coins:0} coins"); };
+                pomodoro.OnPhaseStarted += p =>
+                {
+                    if (p == RayneoIdle.Pomodoro.PomodoroPhase.ShortBreak) Toast($"Break {session.Config.pomodoroShortBreakMinutes:0} min");
+                    else if (p == RayneoIdle.Pomodoro.PomodoroPhase.LongBreak) Toast($"Long break {session.Config.pomodoroLongBreakMinutes:0} min");
+                };
+                pomodoro.OnBreakCompleted += () => Toast("Break over");
+            }
         }
 
         // ================================================================ runtime
@@ -277,6 +314,7 @@ namespace RayneoIdle.UI
             arrowLabel.text = "";
 
             labelText.text = tools[focus].label;
+            UpdatePomodoro();
             UpdateZoneTodos();
             UpdateProgress(mapVisible);
         }
@@ -312,12 +350,7 @@ namespace RayneoIdle.UI
         /// <summary>Runs a toolbar item. Panels (To-do, Collection, Settings) are separate modules hooked via OnToolOpened.</summary>
         public void Activate(ToolId id)
         {
-            switch (id)
-            {
-                case ToolId.Pomodoro:
-                    Toast("Coming soon"); // D7: icon only in the MVP
-                    return;
-            }
+            // Pomodoro is a real tool now (PomodoroPanel via PanelHost), no more "Coming soon".
             if (OnToolOpened != null) OnToolOpened.Invoke(id);
             else Toast("Coming soon");
         }

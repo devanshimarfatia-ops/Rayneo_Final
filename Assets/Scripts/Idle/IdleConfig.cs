@@ -32,6 +32,22 @@ namespace RayneoIdle.Idle
         /// <summary>Coins for finishing one To-do.</summary>
         public double todoReward = 320;
 
+        // ---------- Pomodoro (focus timer tool) ----------
+        /// <summary>Minutes of one focus session.</summary>
+        public double pomodoroFocusMinutes = 25;
+        /// <summary>Minutes of the break after a focus session.</summary>
+        public double pomodoroShortBreakMinutes = 5;
+        /// <summary>Minutes of the long break after every <see cref="pomodoroSessionsPerLongBreak"/> sessions.</summary>
+        public double pomodoroLongBreakMinutes = 15;
+        public int pomodoroSessionsPerLongBreak = 4;
+        /// <summary>True: the break starts by itself when a focus session ends.</summary>
+        public bool pomodoroAutoStartBreak = true;
+        /// <summary>
+        /// Coins per finished focus session. Placeholder until the economy sheet has Pomodoro: 25 min of focus
+        /// = about 2 h of base passive income.
+        /// </summary>
+        public double pomodoroReward = 200;
+
         // ---------- Trash (prototype, Yaxin 2026-11-22) ----------
         /// <summary>
         /// Coins per trash unit cleared (a 4-layer pile pays 4x). Placeholder until the economy sheet has trash:

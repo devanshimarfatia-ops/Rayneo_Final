@@ -52,6 +52,7 @@ namespace RayneoIdle.UI
             panels[MainHud.ToolId.Profile] = new ProfilePanel();
             panels[MainHud.ToolId.Collection] = new CollectionPanel();
             panels[MainHud.ToolId.Settings] = new SettingsPanel();
+            panels[MainHud.ToolId.Pomodoro] = new PomodoroPanel();
             foreach (var p in panels.Values) p.Init(hud.PanelParent, hud, session);
             // Launch flow: offline earnings window + Start screen, before the game HUD (device test 3).
             StartScreen = new StartScreen();

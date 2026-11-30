@@ -3,7 +3,7 @@ using System;
 namespace RayneoIdle.Idle
 {
     /// <summary>Why coins were added. HUD / logs can show different feedback per source.</summary>
-    public enum CoinSource { Passive, Settle, Todo, Chest, Duplicate, Tutorial, Debug, Trash }
+    public enum CoinSource { Passive, Settle, Todo, Chest, Duplicate, Tutorial, Debug, Trash, Pomodoro }
 
     /// <summary>Why a settle ran (D4).</summary>
     public enum SettleReason
@@ -240,6 +240,13 @@ namespace RayneoIdle.Idle
             double coins = Config.trashCoinsPerUnit * System.Math.Max(0, units);
             AddCoins(coins, CoinSource.Trash);
             return coins;
+        }
+
+        /// <summary>Trigger: a Pomodoro focus session ran to the end (PomodoroSystem). Pays Config.pomodoroReward.</summary>
+        public double RewardPomodoro()
+        {
+            AddCoins(Config.pomodoroReward, CoinSource.Pomodoro);
+            return Config.pomodoroReward;
         }
 
         public bool TryBuyCoinRate()

@@ -35,6 +35,9 @@ namespace RayneoIdle.Save
         /// <summary>Character looks and pet: equipped + bought (Profile tool).</summary>
         public Profile.ProfileState profile = new Profile.ProfileState();
 
+        /// <summary>Pomodoro timer (running phase, end time, cycle), so it survives pause / restart.</summary>
+        public Pomodoro.PomodoroState pomodoro = new Pomodoro.PomodoroState();
+
         // ---------- Onboarding (W11) ----------
         public bool onboardingDone;
         /// <summary>Last onboarding step reached, so a kill mid-onboarding resumes there.</summary>

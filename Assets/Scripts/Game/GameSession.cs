@@ -45,6 +45,8 @@ namespace RayneoIdle.Game
         public IslandMap Island { get; private set; }
         /// <summary>Character looks + pet shop (Profile tool).</summary>
         public RayneoIdle.Profile.ProfileSystem Profile { get; private set; }
+        /// <summary>Pomodoro focus timer (toolbar tool). Ticked here, saved in Data.pomodoro.</summary>
+        public RayneoIdle.Pomodoro.PomodoroSystem Pomodoro { get; private set; }
         public SaveData Data { get; private set; }
         public int Slot { get; private set; } = SaveSystem.MainSlot;
         public bool IsDemoSlot => Slot == SaveSystem.DemoSlot;
@@ -83,6 +85,8 @@ namespace RayneoIdle.Game
             Cards = new CardSystem(Core, CardCatalog.CreateMvp(), Data.cards, random);
             Island = new IslandMap(Core, Cards, Data.island, random);
             Profile = new RayneoIdle.Profile.ProfileSystem(Core, Data.profile);
+            Data.pomodoro ??= new RayneoIdle.Pomodoro.PomodoroState();
+            Pomodoro = new RayneoIdle.Pomodoro.PomodoroSystem(Core, Data.pomodoro);
         }
 
         private void Start()
@@ -99,6 +103,7 @@ namespace RayneoIdle.Game
         private void Update()
         {
             Core.Tick();
+            Pomodoro.Tick();
 
             autosaveTimer += Time.unscaledDeltaTime;
             if (autosaveTimer >= autosaveSeconds) Save();
@@ -189,6 +194,8 @@ namespace RayneoIdle.Game
             Cards.ReplaceState(Data.cards);
             Island.ReplaceState(Data.island);
             Profile.ReplaceState(Data.profile);
+            Data.pomodoro ??= new RayneoIdle.Pomodoro.PomodoroState();
+            Pomodoro.ReplaceState(Data.pomodoro);
             Data.cards = Cards.State; // EnsureSize may have kept the same object; keep references in sync
             if (fresh) Core.Settle(SettleReason.Launch); // starts the clock
             Save();
