@@ -5,11 +5,11 @@
 > This file is the whole-game design. Phase plans live in the scope docs next to it (`MVP_Scope.md`, `Phase2_Scope.md`);
 > the economy lives in `Economy_Design.md`. Keep this file and the Google Doc in sync.
 
-**Game Name:** [ ] (Q1)
+**Game Name:** Meanwhile Isle
 
-**GDD Version:** 1.0
+**GDD Version:** 1.0.1
 
-**Updated:** November 22, 2026
+**Updated:** November 24, 2026
 
 **Project Team Members:** Devanshi Marfatia, Yaxin Mu
 
@@ -327,7 +327,9 @@ MVP scope, decisions, work breakdown, milestones, acceptance, risks and fallback
 
 **Terms:** card means artwork collectible; blind pack contains five cards; anchor defines a task context; active timer time excludes Pomodoro pauses.
 
-**Version:** v1.0, November 22, 2026. Added trash and gradual automation (Section 4), clear-trash onboarding step (2.1), map size and map pointer (Section 3), trash coins (Section 5), offline trash (Section 6), Phase 2 Scope tab; MVP marked complete. Open items Q19-Q21.
+**Version:** v1.0.1, November 24, 2026. Game name: Meanwhile Isle (Q1 closed).
+
+**v1.0, November 22, 2026:** Added trash and gradual automation (Section 4), clear-trash onboarding step (2.1), map size and map pointer (Section 3), trash coins (Section 5), offline trash (Section 6), Phase 2 Scope tab; MVP marked complete. Open items Q19-Q21.
 
 **v0.9, November 21, 2026:** Synced with the prototype: clock beside the coins, toolbar and HUD layout, body-following map, anchor slots and naming, Start screen and offline earnings window (5 decimals), reward window, 54-card first set, Profile (upgrades, looks, pets) and pack purchase, RayNeo palette, code-built UI (D8). No task assignment in the GDD. Open items now have IDs (Section 11).
 
@@ -339,7 +341,7 @@ Rows are closed, never deleted. Type: C = confirm, V = verify, F = empty field.
 
 | ID | Item | Section | Type | Blocks | Status |
 |---|---|---|---|---|---|
-| Q1 | Game name | Header | F | Store page, title screen | Open |
+| Q1 | Game name | Header | F | Store page, title screen | Closed v1.0.1: Meanwhile Isle |
 | Q2 | Typical session length | Header | F | Economy player profile, playtest plan | Open |
 | Q3 | Distribution and business model | Header | F | Shippable scope | Open |
 | Q4 | Experience principles; how much active play the opening needs (playtest feedback) | 1.1 | C | Early economy, onboarding, next design pass | Open |
