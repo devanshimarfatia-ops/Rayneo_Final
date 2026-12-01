@@ -242,11 +242,15 @@ namespace RayneoIdle.Idle
             return coins;
         }
 
-        /// <summary>Trigger: a Pomodoro focus session ran to the end (PomodoroSystem). Pays Config.pomodoroReward.</summary>
-        public double RewardPomodoro()
+        /// <summary>
+        /// Trigger: a Pomodoro focus session ended (finished, stopped early or ended by a real exit).
+        /// PomodoroSystem computes the amount (per focus minute, 30% rule, daily cap).
+        /// </summary>
+        public double RewardPomodoro(double coins)
         {
-            AddCoins(Config.pomodoroReward, CoinSource.Pomodoro);
-            return Config.pomodoroReward;
+            if (coins <= 0) return 0;
+            AddCoins(coins, CoinSource.Pomodoro);
+            return coins;
         }
 
         public bool TryBuyCoinRate()

@@ -263,11 +263,16 @@ namespace RayneoIdle.UI
             if (pomodoro != null)
             {
                 // Short toasts like the rest of the HUD ("Chest found", "+320 coins").
-                pomodoro.OnFocusCompleted += (_, coins) => { Toast("Focus done"); Toast($"+{coins:0} coins"); };
+                // coins = 0 when the daily cap (100 paid focus minutes) is used up.
+                pomodoro.OnFocusCompleted += (_, coins) =>
+                {
+                    Toast("Focus done");
+                    Toast(coins > 0 ? $"+{coins:N0} coins" : "Daily focus max reached");
+                };
                 pomodoro.OnPhaseStarted += p =>
                 {
-                    if (p == RayneoIdle.Pomodoro.PomodoroPhase.ShortBreak) Toast($"Break {session.Config.pomodoroShortBreakMinutes:0} min");
-                    else if (p == RayneoIdle.Pomodoro.PomodoroPhase.LongBreak) Toast($"Long break {session.Config.pomodoroLongBreakMinutes:0} min");
+                    if (p == RayneoIdle.Pomodoro.PomodoroPhase.ShortBreak || p == RayneoIdle.Pomodoro.PomodoroPhase.LongBreak)
+                        Toast($"{(p == RayneoIdle.Pomodoro.PomodoroPhase.LongBreak ? "Long break" : "Break")} {pomodoro.Minutes(p):0} min");
                 };
                 pomodoro.OnBreakCompleted += () => Toast("Break over");
             }

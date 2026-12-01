@@ -32,21 +32,48 @@ namespace RayneoIdle.Idle
         /// <summary>Coins for finishing one To-do.</summary>
         public double todoReward = 320;
 
-        // ---------- Pomodoro (focus timer tool) ----------
-        /// <summary>Minutes of one focus session.</summary>
+        // ---------- Pomodoro (focus timer tool, Phase 2 Scope P7 / P8, decided 2026-11-30) ----------
+        // Default preset: 25 min focus / 5 min break, 15 min long break after every 4 focus sessions.
+        /// <summary>Minutes of one focus session (default preset).</summary>
         public double pomodoroFocusMinutes = 25;
-        /// <summary>Minutes of the break after a focus session.</summary>
+        /// <summary>Minutes of the break after a focus session (default preset).</summary>
         public double pomodoroShortBreakMinutes = 5;
-        /// <summary>Minutes of the long break after every <see cref="pomodoroSessionsPerLongBreak"/> sessions.</summary>
+        /// <summary>Minutes of the long break (both presets).</summary>
         public double pomodoroLongBreakMinutes = 15;
+        /// <summary>Default preset: a long break after every N finished focus sessions.</summary>
         public int pomodoroSessionsPerLongBreak = 4;
+
+        // "Long focus" preset (Settings): 50 min focus / 10 min break, long break after every 2 (same 100-min cycle).
+        public double pomodoroLongFocusMinutes = 50;
+        public double pomodoroLongFocusBreakMinutes = 10;
+        public int pomodoroLongFocusSessionsPerLongBreak = 2;
+
         /// <summary>True: the break starts by itself when a focus session ends.</summary>
         public bool pomodoroAutoStartBreak = true;
+
         /// <summary>
-        /// Coins per finished focus session. Placeholder until the economy sheet has Pomodoro: 25 min of focus
-        /// = about 2 h of base passive income.
+        /// Coins per active focus minute (GDD 3.3 / Economy tab rule, unchanged from the full design):
+        /// 25 min = 600 coins (6 h of base passive), 50 min = 1,200. Pauses do not count.
         /// </summary>
-        public double pomodoroReward = 200;
+        public double pomodoroCoinsPerFocusMinute = 24;
+
+        /// <summary>
+        /// Early end (Stop during focus, or a real app exit): paid pro rata only when at least this share of the
+        /// focus session was active. Below it: no coins, and the Stop button warns first.
+        /// </summary>
+        public double pomodoroMinActiveShare = 0.3;
+
+        /// <summary>
+        /// Rewarded focus minutes per local calendar day (= one 100-min cycle, max 2,400 coins). After that the
+        /// timer still works but pays nothing. Guards against leaving the timer running without focusing.
+        /// </summary>
+        public double pomodoroDailyRewardMinutes = 100;
+
+        /// <summary>
+        /// Demo slot: phase lengths are divided by the demo multiplier, capped at this speed
+        /// (60x: a 25-min focus takes 25 s; 1800x would make it 1 s). Rewards stay per configured minute.
+        /// </summary>
+        public double pomodoroMaxDemoSpeed = 60;
 
         // ---------- Trash (prototype, Yaxin 2026-11-22) ----------
         /// <summary>

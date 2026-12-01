@@ -12,9 +12,10 @@ namespace RayneoIdle.UI
     ///   Three boxes = the cycle: Focus / Break / Long break. Big = minutes (the running one counts down, green),
     ///   name = phase, status = Now / Paused / Next / after N. A pixel progress bar sits in the running box.
     ///   Button row under the boxes (Collection shop row): one wide button, or two side by side.
-    ///     Idle   : [Start focus   +200 coins]
+    ///     Idle   : [Start focus   +600 coins]  (full-session reward left today; "Daily max reached" at the cap)
     ///     Focus  : [Pause] [Stop]        Paused: [Resume] [Stop]        Break: [Skip break] [Stop]
-    ///   Stop during a focus session loses its reward, so it needs a second tap (ConfirmGate, red text, like Reset).
+    ///   Stop during a focus session is an early end (Phase 2 Scope P8), so it needs a second tap (ConfirmGate):
+    ///     below 30% active -> red "No coins. Tap again" (GDD 3.3 warning); from 30% -> "+N coins? Tap again".
     /// Input: swipe moves between the buttons, tap presses, double tap closes (the timer keeps running and the
     /// HUD shows it at the top right).
     /// </summary>
@@ -89,7 +90,6 @@ namespace RayneoIdle.UI
                 foreach (var b in buttons) b.Hide();
                 return;
             }
-            var cfg = session.Config;
             int n = pomodoro.SessionsPerLongBreak;
             title.text = $"Pomodoro  {pomodoro.State.cycleCount}/{n}";
 
@@ -115,8 +115,10 @@ namespace RayneoIdle.UI
             }
             for (int i = 0; i < count; i++)
             {
-                buttons[i].Set(Label(cmds[i], cfg.pomodoroReward), focus == i);
-                if (cmds[i] == Cmd.Stop && stopGate.Step > 0) buttons[i].text.color = WarningRed;
+                buttons[i].Set(Label(cmds[i]), focus == i);
+                // Red only when stopping now pays nothing (destructive warning, RayNeo spec).
+                if (cmds[i] == Cmd.Stop && stopGate.Step > 0 && pomodoro.EarlyEndCoinsNow <= 0)
+                    buttons[i].text.color = WarningRed;
             }
             gateStepShown = stopGate.Step;
 
@@ -196,17 +198,18 @@ namespace RayneoIdle.UI
             {
                 case Cmd.Start:
                     pomodoro.StartFocus();
-                    hud.Toast($"Focus {session.Config.pomodoroFocusMinutes:0} min");
+                    hud.Toast($"Focus {pomodoro.Minutes(PomodoroPhase.Focus):0} min");
                     break;
                 case Cmd.Pause: pomodoro.Pause(); break;
                 case Cmd.Resume: pomodoro.Resume(); break;
                 case Cmd.SkipBreak: pomodoro.SkipBreak(); break;
                 case Cmd.Stop:
-                    // A running focus session would lose its reward: confirm first. A break stops right away.
+                    // A running focus session is an early end (30% rule): confirm first. A break stops right away.
                     if (pomodoro.Phase == PomodoroPhase.Focus && !stopGate.Press(Time.unscaledTime)) break;
                     stopGate.Cancel();
-                    pomodoro.Stop();
+                    double coins = pomodoro.Stop();
                     hud.Toast("Timer stopped");
+                    if (coins > 0) hud.Toast($"+{coins:N0} coins");
                     focus = 0;
                     break;
             }
@@ -230,15 +233,21 @@ namespace RayneoIdle.UI
             }
         }
 
-        private string Label(Cmd cmd, double reward)
+        private string Label(Cmd cmd)
         {
             switch (cmd)
             {
-                case Cmd.Start: return $"Start focus   +{reward:N0} coins"; // reward shown like the pack price
+                case Cmd.Start:
+                    // Reward shown like the pack price; daily cap (100 paid focus minutes) reached -> no coins.
+                    double reward = pomodoro.FullSessionCoins;
+                    return reward > 0 ? $"Start focus   +{reward:N0} coins" : "Start focus   (daily max)";
                 case Cmd.Pause: return "Pause";
                 case Cmd.Resume: return "Resume";
                 case Cmd.SkipBreak: return "Skip break";
-                case Cmd.Stop: return stopGate.Step > 0 ? "Stop? Tap again" : "Stop";
+                case Cmd.Stop:
+                    if (stopGate.Step == 0) return "Stop";
+                    double now = pomodoro.EarlyEndCoinsNow;
+                    return now > 0 ? $"+{now:N0}? Tap again" : "No coins. Tap again";
                 default: return "";
             }
         }

@@ -141,6 +141,12 @@ namespace RayneoIdle.Game
             int chestsBefore = Core.State.chestsWaiting;
             long lastCredit = Core.State.lastCreditUtcMs;
 
+            // Trigger: launch after a real exit. A focus session still running when the app closed ends early at
+            // the exit time (30% rule, pro rata), then the timer resets (Phase 2 Scope P8). Its coins are part of
+            // the offline earnings window total.
+            double pomodoroCoins = hadSave ? Pomodoro.SettleRealExit(lastCredit) : 0;
+            if (pomodoroCoins > 0) Debug.Log($"{LogTag} Pomodoro cut off by the exit: +{pomodoroCoins:F0} coins");
+
             Core.Settle(SettleReason.Launch);
 
             LastLaunchSettle = new LaunchSettleInfo

@@ -1,4 +1,4 @@
-# AR IDLE GAME — GAME DESIGN DOCUMENT
+# MEANWHILE ISLE — GAME DESIGN DOCUMENT
 
 > Markdown copy of the GDD tab of the Google Doc (master):
 > https://docs.google.com/document/d/1neT60ecY91JCXXXcK3oA2VLGAo85USD44nZEfYv5wss
@@ -7,9 +7,9 @@
 
 **Game Name:** Meanwhile Isle
 
-**GDD Version:** 1.0.1
+**GDD Version:** 1.0.2
 
-**Updated:** November 24, 2026
+**Updated:** November 30, 2026
 
 **Project Team Members:** Devanshi Marfatia, Yaxin Mu
 
@@ -149,9 +149,9 @@ General todos show in every zone and are the only ones shown outside all zones.
 
 ## 3.3 Pomodoro and Rest Reminders
 
-**Pomodoro state:** Pomodoro is an independent tool. It is not tied to any anchor or work zone, keeps running when the player leaves a zone, and looks the same everywhere. Default: 45-minute work, 15-minute break; the player can pause and skip. Ending it or reopening the app resets it. Pauses do not count as active work time.
+**Pomodoro state:** Pomodoro is an independent tool. It is not tied to any anchor or work zone, keeps running when the player leaves a zone, and looks the same everywhere. Default: 25-minute work, 5-minute break, and a 15-minute long break after every 4 work sessions. Settings offers a "Long focus" preset: 50-minute work, 10-minute break, a 15-minute long break after every 2 (the same 100-minute cycle). The player can pause, skip a break and stop. The timer keeps running while the app is paused (glasses off, system To-do). A real exit (Section 6) ends a running work segment early at the exit time, and reopening the app resets the timer. Pauses do not count as active work time.
 
-**Completion rewards:** full completion earns the full reward. Ending early after at least 30% of the configured work duration has actively elapsed earns a reward pro rata to the active focus time (same coins per minute); below 30% earns none. Passive income and exploration do not pause with Pomodoro.
+**Completion rewards:** 24 coins per active focus minute, so a full 25-minute session earns 600 and a 50-minute one 1,200. Ending early (stop or real exit) after at least 30% of the configured work duration has actively elapsed earns a reward pro rata to the active focus time (same coins per minute); below 30% earns none. At most 100 rewarded focus minutes per calendar day; after that the timer still works without coins. Passive income and exploration do not pause with Pomodoro.
 
 **Skip:** skip means ending the current work segment early. Below 30% of the work duration, a confirmation prompt tells the player that ending now gives no reward.
 
@@ -327,7 +327,9 @@ MVP scope, decisions, work breakdown, milestones, acceptance, risks and fallback
 
 **Terms:** card means artwork collectible; blind pack contains five cards; anchor defines a task context; active timer time excludes Pomodoro pauses.
 
-**Version:** v1.0.1, November 24, 2026. Game name: Meanwhile Isle (Q1 closed).
+**Version:** v1.0.2, November 30, 2026. Pomodoro (3.3): default 25 / 5 with a long break after every 4, optional 50 / 10 preset, 24 coins per focus minute, daily cap of 100 rewarded minutes, real exit counts as an early end.
+
+**v1.0.1, November 30, 2026:** Game name: Meanwhile Isle (Q1 closed).
 
 **v1.0, November 22, 2026:** Added trash and gradual automation (Section 4), clear-trash onboarding step (2.1), map size and map pointer (Section 3), trash coins (Section 5), offline trash (Section 6), Phase 2 Scope tab; MVP marked complete. Open items Q19-Q21.
 

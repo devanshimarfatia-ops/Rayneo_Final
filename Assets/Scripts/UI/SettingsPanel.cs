@@ -7,6 +7,7 @@ namespace RayneoIdle.UI
 {
     /// <summary>
     /// Settings: Recenter map, Map size (S / M / L) and Trash style (12 piles / 48 pieces) display preferences,
+    /// Focus length (Pomodoro preset 25 / 5 or 50 / 10),
     /// Reset game (D10: Reset + two confirmations via ConfirmGate, red warning text), a test row that fills the map
     /// with trash,
     /// and the version row, which is also the hidden Demo Mode toggle (DemoMode.RegisterSecretTap:
@@ -19,7 +20,7 @@ namespace RayneoIdle.UI
         /// <summary>Red only for destructive warnings (RayNeo spec).</summary>
         private static readonly Color WarningRed = new Color32(0xE8, 0x7A, 0x6A, 0xFF);
 
-        private enum Item { Recenter, MapSize, TrashStyle, Reset, DemoSpeed, DemoSkip, TrashFill, Version }
+        private enum Item { Recenter, MapSize, TrashStyle, FocusLength, Reset, DemoSpeed, DemoSkip, TrashFill, Version }
 
         /// <summary>Test row "Fill map with trash" (until the real trash system exists). Set false for a clean demo build.</summary>
         private const bool ShowTestRows = true;
@@ -58,6 +59,7 @@ namespace RayneoIdle.UI
             items.Add(Item.Recenter);
             // Display preferences (player choice, kept per device): map size and trash layout.
             if (map != null) { items.Add(Item.MapSize); items.Add(Item.TrashStyle); }
+            if (session.Pomodoro != null) items.Add(Item.FocusLength); // Pomodoro preset (Phase 2 Scope P7), saved in the slot
             items.Add(Item.Reset);
             if (demo != null && demo.IsActive) { items.Add(Item.DemoSpeed); items.Add(Item.DemoSkip); }
             if (ShowTestRows && map != null) items.Add(Item.TrashFill);
@@ -80,6 +82,8 @@ namespace RayneoIdle.UI
                         var style = Trash().CurrentStyle;
                         rows[r].Set($"Trash style  {TrashTestOverlay.StyleName(style)}" +
                                     (style == TrashTestOverlay.RecommendedStyle ? "  (recommended)" : ""), f); break;
+                    case Item.FocusLength:
+                        rows[r].Set(session.Pomodoro.LongFocus ? "Focus length  50 / 10 min" : "Focus length  25 / 5 min  (recommended)", f); break;
                     case Item.TrashFill: rows[r].Set("Fill map with trash  (test)", f); break;
                     case Item.Recenter: rows[r].Set("Recenter map", f); break;
                     case Item.Reset:
@@ -144,6 +148,12 @@ namespace RayneoIdle.UI
                 case Item.TrashStyle:
                     // Trigger: tap toggles 12 piles <-> 48 pieces. Saved per device; trash on the map is redrawn.
                     hud.Toast($"Trash style: {TrashTestOverlay.StyleName(Trash().ToggleStyle())}");
+                    break;
+                case Item.FocusLength:
+                    // Trigger: tap toggles 25 / 5 <-> "Long focus" 50 / 10. A running phase keeps its length;
+                    // the next phase uses the new preset. Rewards are per focus minute, so both pay the same rate.
+                    session.Pomodoro.SetLongFocus(!session.Pomodoro.LongFocus);
+                    hud.Toast(session.Pomodoro.LongFocus ? "Focus 50 min, break 10" : "Focus 25 min, break 5");
                     break;
                 case Item.TrashFill:
                     // Test trigger: tap fills the map with the full 48 trash (24 h worth).

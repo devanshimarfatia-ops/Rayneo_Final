@@ -41,7 +41,7 @@ Cards are the long-term goal. The collection is the visible progress; coins are 
 
 - 3 sessions a day of 30 min each (08:00, 14:00, 21:00).
 - 10 h overnight gap.
-- 5 To-dos and 1 Pomodoro (45 min) a day.
+- 5 To-dos and 2 Pomodoros (2 x 25 min) a day.
 - 25% of coins spent on packs, the rest on upgrades, cheapest first.
 
 Replace this profile with real usage after device tests.
@@ -54,8 +54,9 @@ Replace this profile with real usage after device tests.
 | Offline cap | 24 h continuous | GDD 6. No extra reward for staying away longer. |
 | To-do reward | 250 | Worth 2.5 h of passive. 5/day = 17% of income. |
 | Rewarded To-dos per day | 10 | Voice todos are free to create; cap = 2x typical use. **Not in GDD yet.** |
-| Pomodoro | 45 min (default), 1,080 coins | GDD 3.3 default 45 min; the player can pause (clock stops) and skip. Priced at 24 coins per focus minute (unchanged from the 25-min draft): worth 10.8 h of passive, about 4.3 To-dos. |
-| Pomodoro early end (including skip) | >= 30% active (13.5 of 45 min), paid pro rata | Skip = ending the current work segment early, same rule as early end. Below 30%: no reward, and the game shows a confirmation prompt saying that ending now gives no reward. Decided: at >= 30% the reward is pro rata to active focus time (same coins per minute as a full session, so short sessions are no exploit); full completion pays the full reward. |
+| Pomodoro | 25 min (default), 600 coins | GDD 3.3 v1.0.2 default 25 / 5 (was 45; Phase 2 Scope P7); optional 50 / 10 preset at the same rate. The player can pause (clock stops) and stop. 24 coins per focus minute: worth 6 h of passive, about 2.4 To-dos. |
+| Pomodoro daily cap | 100 rewarded focus minutes a day (max 2,400) | The timer cannot check real focus. Typical use (2 x 25 min) stays below it (check 20) |
+| Pomodoro early end (including skip) | >= 30% active (7.5 of 25 min), paid pro rata | Skip = ending the current work segment early, same rule as early end. Below 30%: no reward, and the game shows a confirmation prompt saying that ending now gives no reward. Decided: at >= 30% the reward is pro rata to active focus time (same coins per minute as a full session, so short sessions are no exploit); full completion pays the full reward. |
 | Daily login | 300 + 3 cards every 5th day | Worth 3 h of passive; about 4% of income. |
 | Chests on island | 3 | GDD 4. Also caps offline finds. |
 | Rewards per chest | 3 | GDD 4. |
@@ -80,15 +81,15 @@ Exploration and luck never change the passive rate (GDD 5).
 
 | Source | Coins/day at start | Share | Coins/day fully upgraded | Share | Coins per hour (24 h day) at start |
 |---|---|---|---|---|---|
-| Passive | 2,400 | 33% | 4,800 | 46% | 100 |
-| Chest coins | 1,685 | 23% | 2,363 | 23% | 70 |
-| To-do | 1,250 | 17% | 1,250 | 12% | 52 |
-| Pomodoro (1 x 45 min) | 1,080 | 15% | 1,080 | 10% | 45 |
+| Passive | 2,400 | 31% | 4,800 | 44% | 100 |
+| Chest coins | 1,685 | 22% | 2,363 | 22% | 70 |
+| To-do | 1,250 | 16% | 1,250 | 12% | 52 |
+| Pomodoro (2 x 25 min) | 1,200 | 15% | 1,200 | 11% | 50 |
 | Daily login | 300 | 4% | 300 | 3% | 13 |
-| Duplicates | 614 | 8% | 614 | 6% | 26 |
-| **Total** | **7,329** | | **10,407** | | **305** |
+| Duplicates | 918 | 12% | 918 | 8% | 38 |
+| **Total** | **7,753** | | **10,832** | | **323** |
 
-- Utility share (To-do + Pomodoro): **32% at start, 22% fully upgraded.**
+- Utility share (To-do + Pomodoro): **32% at start, 23% fully upgraded** (workbook, November 30; was 32% / 22% with 1 x 45 min).
 - Per online hour (1.5 h/day) the base day is worth about 4,890 coins.
 - Chests: 4.8/day at start, 7.7/day with max exploration.
 
@@ -155,7 +156,7 @@ Expected duplicate return per pack is 310 coins (about 10% of the price), so pac
 
 ## 6. Constraint Checks
 
-All 19 checks pass with the current parameters (`Constraint Checks` sheet).
+All 20 checks pass with the current parameters (`Constraint Checks` sheet; check 20 "typical daily focus fits the Pomodoro cap" added November 30: 50 <= 100 min).
 
 | Rule | Result | Values |
 |---|---|---|
@@ -167,8 +168,8 @@ All 19 checks pass with the current parameters (`Constraint Checks` sheet).
 | No loop: expected duplicate return < pack price | Pass | 310 < 3,000 |
 | Rarity weights sum to 100% | Pass | 100% |
 | Exploration / luck do not change passive rate | Pass | - |
-| Utility share >= 25% at start | Pass | 31.8% |
-| Utility share >= 20% fully upgraded | Pass | 22.4% |
+| Utility share >= 25% at start | Pass | 31.6% |
+| Utility share >= 20% fully upgraded | Pass | 22.6% |
 | Passive share >= 20% at start | Pass | 32.7% |
 | Pomodoro early end pays no more per minute than full | Pass | 24 = 24 coins/min |
 | To-do cap covers typical use | Pass | 10 >= 5 |
@@ -215,7 +216,7 @@ The MVP build (Section 9.3, Production Scope) cuts several systems that the full
 | System | MVP | Why | Economy impact |
 |---|---|---|---|
 | Daily login | Out | Needs multi-day play; cannot be shown in a 10-minute demo | -300 coins/day, no 5-day cards |
-| Pomodoro | Icon only, no function (D7) | Timer and rewards are not needed to prove the loop | -1,080 coins/day; utility depends on To-do alone |
+| Pomodoro | Icon only, no function (D7). Back in the build in Phase 2 (8.10); the workbook MVP column now pays 2 x 25 min | Timer and rewards are not needed to prove the loop | Phase 2: +1,200 coins/day |
 | Exploration, Luck | Out | One stat proves the spend loop | Coin Rate is the only coin sink |
 | Shop packs | In (build): "Buy a pack" in the Collection, 3,000, opens at once. Workbook: still out | Added after device test 4 so coins have a second use | Packs no longer come only from chests; the card budget and pacing must be re-modelled (open question 11) |
 | Cosmetics | In (build): outfits, clothing colors, pets at placeholder prices (8.8). Workbook: not modelled | Added after device test 4 | A new coin sink with no stat effect; competes with Coin Rate for coins |
@@ -226,7 +227,7 @@ The MVP build (Section 9.3, Production Scope) cuts several systems that the full
 | Parameter | Full | MVP | Why |
 |---|---|---|---|
 | Login coins / bonus cards | 300 / 3 | 0 / 0 | Cut |
-| Pomodoros per day | 1 (45 min) | 0 | Cut: icon only (D7) |
+| Pomodoros per day | 2 (25 min) | 2 (25 min) | Was 0 (D7, icon only); same as full since Phase 2 (8.10) |
 | Exploration / Luck max level | 5 / 5 | 0 / 0 | Cut |
 | Pack spend share | 25% | 0% | Workbook: no shop. The build sells packs (3,000); the share is to be set in the re-tune |
 | To-do reward | 250 | 320 | To-do is the only utility source left. Keeps utility >= 25% at start and >= 20% at the day-7 level |
@@ -300,7 +301,7 @@ MVP Timeline milestones (hour 0 = install at 08:00):
 
 ### 8.5 MVP checks
 
-All 22 MVP checks pass (`MVP Summary` sheet).
+All 22 MVP checks passed in the November 1 model (`MVP Summary` sheet). Since the Pomodoro came back (8.10, November 30), 21 of 22 pass: "Coin Rate not maxed in week 1" fails (level 20 on day 7). The table below is the November 1 state.
 
 | Rule | Result | Values |
 |---|---|---|
@@ -392,6 +393,26 @@ Cosmetics have no stat effect. Buying them delays Coin Rate levels, which the MV
 
 The trash prototype (2026-11-22) pays `trashCoinsPerUnit` = 5 coins per trash cleared. Design: one trash every 30 min, 48 = 24 h (the offline cap). A full day of trash pays 48 x 5 = 240 coins, about 2.4 h of base passive income (100 coins/h). Not in the workbook yet; part of the re-tune (open question 11).
 
+### 8.10 Pomodoro in the build (Phase 2, decided November 30, 2026)
+
+The Pomodoro was icon only in the MVP (D7). It is now a working tool in the build (Phase 2 Scope P7, P8). The rule is the full-design rate, so no new price was invented: **24 coins per active focus minute.**
+
+| Rule | Value | Why |
+|---|---|---|
+| Default length | 25 min focus / 5 min break, 15 min long break after every 4 | Classic Pomodoro. No study shows one length is best; fixed breaks did as well as or better than self-chosen ones (Phase 2 Scope P7) |
+| "Long focus" preset (Settings) | 50 / 10, 15 min long break after every 2 | Some people focus longer; same 100-min cycle |
+| Reward | 24 coins per active focus minute: 25 min = 600, 50 min = 1,200 | Same rate as the full design (GDD 3.3). 600 = 6 h of base passive, about 1.9 To-dos (320). The preset does not change the economy |
+| Early end (Stop) | >= 30% active: pro rata; below 30%: nothing, the Stop button warns first | GDD 3.3 rule, decided November 1 |
+| Pause | Paused time does not count | GDD 3.3 |
+| App paused (glasses off, `startTodo`) | Timer keeps running | D4: a pause is not an exit; the player is likely working |
+| Real exit (app closed or killed) | Early end at the exit time (last credit before the launch settle), then the timer resets | GDD "reopening resets it", without losing focus already done. The coins are part of the offline earnings window |
+| Daily cap | 100 rewarded focus minutes per local calendar day (max 2,400 coins) | The timer cannot check that the player really focuses; one full cycle a day is paid |
+| Demo slot | Phase lengths divided by the demo multiplier, at most 60x (25 min = 25 s); coins per configured minute | Shown in class; 1800x would make a session 1 s |
+
+Workbook (November 30): `Pomo_Work_Min` 45 -> 25 and `Pomos_Per_Day` 1 -> 2 in both columns (the MVP column no longer cuts the Pomodoro), new `Pomo_Daily_Cap_Min` = 100 and check 20 (typical focus fits the cap). `MVP Summary` start day: passive 2,400 + chest coins 1,051 + To-do 1,600 + Pomodoro 1,200 + duplicates 560 = 6,811 (with trash 240, not modelled: about 7,050). Utility 41% at start and 30% at the day-7 level, passive 35%: inside the targets in 1.2 (utility >= 25%, passive 20-35%), passive at its upper bound.
+
+**One MVP check now fails:** "Coin Rate (only sink) not maxed in week 1": the extra 1,200 a day reaches Coin Rate level 20 of 20 on day 7 (was 19). In the build Coin Rate is no longer the only sink (shop packs 3,000, cosmetics 19,000; 8.8), which the workbook does not model, so this is left to the re-tune (open question 11) instead of being patched here. The MVP raised the To-do reward from 250 to 320 because the Pomodoro was cut (8.2); lowering it back is the other lever in that re-tune.
+
 ## 9. Open Questions
 
 1. **To-do farming.** Accept a daily cap of 10 rewarded To-dos? Also consider no reward for a To-do completed less than 1 min after creation.
@@ -404,7 +425,7 @@ The trash prototype (2026-11-22) pays `trashCoinsPerUnit` = 5 coins per trash cl
 8. **Expected values only.** With rare Specials (1% full, 3.3% per card in the MVP), individual players differ by several days. Run a Monte Carlo pass before the user study.
 9. **Full-design card pool.** The MVP pool is 3 / 3 / 3 (D6). The full-design column still uses 5 / 3 / 1 with 79 / 20 / 1. Align it once the post-MVP pool size is known (see question 3).
 10. **Tutorial chest and the 3 slots.** This draft assumes the tutorial chest is separate from the 3 island chest slots, and normal search starts with 0 found chests when onboarding ends. Confirm with the island design (W3). The build does this: onboarding places the tutorial chest in a free chest area, but it does not count as one of the 3 island chest slots, and normal search starts at 0 found chests when onboarding ends.
-11. **Re-tune for the build (TO DESIGN).** 54 cards (18 / 18 / 18), shop packs and cosmetics are in the build but not in the workbook. Re-model rarity weights, pity, chest weights, pack price and the collection pace target, and add the cosmetic sink. This also depends on the opening-engagement redesign (GDD Q4), which may change the coin scale.
+11. **Re-tune for the build (TO DESIGN).** 54 cards (18 / 18 / 18), shop packs, cosmetics, trash coins and the Pomodoro (8.10) are in the build but not in the workbook. Re-model rarity weights, pity, chest weights, pack price and the collection pace target, and add the cosmetic sink. This also depends on the opening-engagement redesign (GDD Q4), which may change the coin scale.
 12. **Cosmetic prices.** The prices in 8.8 are placeholders. Derive them from a target (e.g. one cosmetic per 1-2 days of play) during the re-tune.
 
 ## Appendix: working notes
@@ -444,7 +465,7 @@ Merged from the former Economy_Draft_Notes.md (2026-11-22). How the numbers were
 | Params | Change numbers here only (blue). Column E says why each value is what it is. |
 | Sources & Sinks | Coins/day and share per source, at start vs fully upgraded; sink totals in days of income |
 | Upgrades | Cost / effect per level; purchase ladder (cheapest first) used by both sims |
-| Constraint Checks | 19 TRUE/FALSE rules; one FALSE = something broke. Also the Pomodoro early-end payout table |
+| Constraint Checks | 20 TRUE/FALSE rules; one FALSE = something broke. Also the Pomodoro early-end payout table |
 | 7-Day Sim | One row per day, expected values |
 | Timeline | One row per hour (168), for the time-lapse demo. Light-blue headers = chart series; Events column = caption text; milestones under the table |
 | MVP Summary | MVP subset: daily pacing, sources/sinks, 10-minute demo (fresh install) coin flow, demo tiers 1x / 60x / 1800x, QA reference per game hour, 22 MVP checks, Coin Rate ladder. Reads Params column F (`M_` names) |
@@ -458,6 +479,7 @@ Pity model: `Pity_Special` = N draws without a new Special -> the next draw is a
 
 ### A.4 Change log
 
+- 2026-11-30 (Yaxin, Phase 2 Scope P7 / P8): the build has a working Pomodoro (section 8.10). Default 25 / 5 with a 15-min long break after every 4, optional 50 / 10; 24 coins per focus minute (full-design rate); 30% early-end rule also for a real exit; daily cap of 100 rewarded focus minutes; demo speed capped at 60x. Replaces the 200-coin placeholder. Workbook: `Pomo_Work_Min` 25, `Pomos_Per_Day` 2 (both columns), new `Pomo_Daily_Cap_Min` 100 and check 20; full-design checks all pass; MVP check "Coin Rate not maxed in week 1" fails (level 20 on day 7), left to the re-tune.
 - 2026-11-21 (doc sync with the prototype, workbook unchanged): the build uses 54 cards (18 / 18 / 18, D6 changed 11-07), sells blind packs (3,000) in the Collection and cosmetics at placeholder prices (section 8.8). Pity worst case corrected to draw 78 for 3 Specials (the 26th draw is forced). The workbook's MVP pacing still assumes 9 cards and no shop: re-tune pending (open question 11).
 - 2026-11-01 (GDD 3.3): full-design Pomodoro is an independent tool (not tied to zones, keeps running when the player leaves a zone), default 45 min, pause and skip allowed. `Pomo_Work_Min` 25 -> 45. New `Pomo_Coins_Per_Min` = 24 (unchanged rule); `Pomo_Reward` is now derived (45 x 24 = 1,080, was 600). Profile `Pomos_Per_Day` 2 -> 1, so daily focus time stays about the same (50 -> 45 min) and fits in 1.5 h online. Early end and skip follow one rule: >= 30% active (13.5 min), paid pro rata. Utility share 31.8% at start, 22.4% fully upgraded; all checks still pass. MVP is unchanged (Pomodoro icon only).
 - 2026-11-01 (Yaxin): Pomodoro skip = ending the current work segment early (same rule as early end). Below 30% of the work duration the game shows a confirmation prompt that ending now gives no reward. Full vs pro rata at >= 30% stays open question 1.

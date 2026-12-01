@@ -23,7 +23,8 @@ Built in the MVP: idle core, offline settle, island map with chests, cards and c
 | Onboarding | Swipe step with visible feedback; double tap taught in the anchor step; anchor: name first, then place, clear "placed" check; clear 3 trash and see one regrow | Replay tutorial | Partly: swipe, double tap and anchor done; trash step open |
 | Settings | Map size S / M / L (default M) and Trash style (48 pieces recommended, 12 piles) saved per device; panels stay open while the player looks at the map | More display options | Done |
 | HUD clock | Time at the upper left beside the coins, same level (GDD 3.1) | Clock styles | Open |
-| Economy | Re-tune for 54 cards, shop packs, cosmetics, trash coins, manual vs auto exploration | — | Open |
+| Pomodoro | Toolbar tool (was "Coming soon", MVP D7): focus 25 min, break 5 min, long break 15 min after every 4 focus sessions; Start / Pause / Resume / Skip break / Stop (Stop during focus needs a second tap); countdown at the HUD upper right while the panel is closed; saved, keeps running while the app is paused; "Long focus" 50 / 10 preset in Settings; reward per focus minute with the 30% rule and a daily cap (P7, P8) | Rest reminder (GDD Q8) | Done (build; rules P7 / P8 added November 30, not device-tested) |
+| Economy | Re-tune for 54 cards, shop packs, cosmetics, trash coins, Pomodoro, manual vs auto exploration | — | Open |
 
 ## P.4 Decisions
 
@@ -35,6 +36,8 @@ Built in the MVP: idle core, offline settle, island map with chests, cards and c
 | P4 | Map size | Presets S / M / L; default and recommended M (2.4 m), chosen on device. |
 | P5 | Trash style | 48 single pieces recommended; 12 piles of 4 as an option. |
 | P6 | Panels and the map | Looking at the map suspends an open panel instead of closing it. |
+| P7 | Pomodoro length (November 30) | Default 25 min focus / 5 min break, 15 min long break after every 4 focus sessions (classic Pomodoro, as built). Optional "Long focus" preset in Settings: 50 min focus / 10 min break, 15 min long break after every 2 (same 100-min cycle). Replaces the GDD 3.3 default of 45 / 15. Why: no study shows one length is best; fixed breaks did as well as or better than self-chosen breaks (Biwer et al. 2023, Smits et al. 2025); workplace data shows some people focus longer (DeskTime). Rewards are paid per focus minute, so the preset does not change the economy. |
+| P8 | Pomodoro reward (November 30) | 24 coins per active focus minute (25 min = 600); early end at >= 30% active pays pro rata, below 30% nothing (Stop warns); a real exit is an early end at the exit time, then the timer resets; app pause keeps the timer running; at most 100 rewarded focus minutes per day; demo speed at most 60x. Economy tab 8.10. |
 
 ## P.5 Work breakdown
 
@@ -53,6 +56,8 @@ Size: S ≤ 1 day, M 2–3 days, L 4+ days (one person).
 | P-W9 | HUD clock | HH:mm beside the coins | S | Open |
 | P-W10 | Economy re-tune | Workbook update: cards, shop, cosmetics, trash, exploration | M | Open |
 | P-W11 | Playtest | Device playtest of the new opening (GDD Q16) | M | Open |
+| P-W12 | Pomodoro timer | PomodoroSystem (wall-clock timer, cycle of 4, saved per slot) + PomodoroPanel (3 phase boxes, progress bar, button row) + HUD countdown + toasts; `CoinSource.Pomodoro` | M | Done (not device-tested) |
+| P-W13 | Pomodoro rules and reward | Align the build with GDD 3.3 and the economy: reward per focus minute, early-end rule, behaviour after a real exit, daily cap; "Long focus" 50 / 10 preset in Settings (P7, P8) | S | Done (logic test; not device-tested) |
 
 ## P.6 Acceptance (device)
 
