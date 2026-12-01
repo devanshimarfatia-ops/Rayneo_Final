@@ -130,6 +130,12 @@ namespace RayneoIdle.UI
                 new Vector2(1, 1), new Vector2(1, 1), new Vector2(-m, -m - 28), new Vector2(84, 30));
             pomodoroIcon = UiFactory.CreatePixelImage(mainRt, "Pomodoro icon", PixelCanvas.FromSprite(PixelSprites.IconPomodoro), 2f,
                 new Vector2(1, 1), new Vector2(1, 1), new Vector2(-m - 88, -m - 30));
+            // Timer-only view (from the Pomodoro panel, swipe down): big countdown + phase line at the top center.
+            timerBigText = UiFactory.CreateText(mainRt, "Timer big", 40, Palette.Accent, TextAnchor.UpperCenter,
+                new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -m), new Vector2(240, 50));
+            timerPhaseText = UiFactory.CreateText(mainRt, "Timer phase", UiFactory.AuxFont, Palette.Secondary, TextAnchor.UpperCenter,
+                new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -m - 50), new Vector2(360, 24));
+            timerBigText.enabled = timerPhaseText.enabled = false;
 
             // right edge: arrow to the map
             arrow = UiFactory.CreatePixelImage(toolbarRt, "Map arrow", PixelCanvas.FromSprite(PixelSprites.ArrowRight), 4f,
@@ -164,6 +170,15 @@ namespace RayneoIdle.UI
                 tools[i].image = UiFactory.CreatePixelImage(dockRt, $"Icon {tools[i].id}", PixelCanvas.FromSprite(tools[i].icon), IconPxPerTexel,
                     new Vector2(0.5f, 0), new Vector2(0, 0), new Vector2(x + 4, m + 4));
             }
+            // Bottom left, beside the toolbar: cue for focus mode (double chevron + "Focus"). In the dock, so it
+            // slides away with it. Dim normally; green while a Pomodoro focus runs (the moment it is most useful).
+            float dockHalf = (tools.Count * SlotPx + (tools.Count - 1) * SlotGapPx) / 2f;
+            focusCueIcon = UiFactory.CreatePixelImage(dockRt, "Focus cue icon", PixelCanvas.FromSprite(ChevronDown), 3f,
+                new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-dockHalf - 52, m + 30));
+            focusCueText = UiFactory.CreateText(dockRt, "Focus cue", UiFactory.AuxFont, Palette.Secondary, TextAnchor.LowerCenter,
+                new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-dockHalf - 52, m + 4), new Vector2(90, 24));
+            focusCueText.text = "Focus";
+
             labelText = UiFactory.CreateText(dockRt, "Tool label", UiFactory.AuxFont, Palette.Main, TextAnchor.LowerCenter,
                 new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, m + SlotPx + 6), new Vector2(240, 24));
             // upper left, under the coins: current zone + its first todos (demo step 4: "shown at upper left").
@@ -215,6 +230,7 @@ namespace RayneoIdle.UI
             var zone = todoService.CurrentZone;
             var list = todoService.Visible;
             float m = UiFactory.MarginPx;
+            if (TimerOnly) { zoneHeader.text = ""; zoneTodos.text = ""; return; }
             if (WorkMode)
             {
                 // Work mode: the list takes the top-left corner (coins are hidden), up to 5 rows, focus marked.
@@ -229,9 +245,9 @@ namespace RayneoIdle.UI
                 {
                     string s = list[i].displayText;
                     string line = Todo.TodoPriorities.Marker(list[i].priority) + (s.Length > 28 ? s.Substring(0, 27) + "…" : s);
-                    if (i == workView.Focus) wb.AppendLine($"<color=#44FF66>> {line}</color>");
-                    else if (list[i].priority == Todo.TodoPriority.Low) wb.AppendLine($"<color=#7FA8B8>- {line}</color>");
-                    else wb.AppendLine("- " + line);
+                    // Priority = color (amber High, cyan Normal, gray Low); focus = "> " in front.
+                    string hex = Todo.TodoPriorities.HexOf(list[i].priority);
+                    wb.AppendLine($"<color={hex}>{(i == workView.Focus ? "> " : "- ")}{line}</color>");
                 }
                 if (list.Count == 0) wb.Append("<color=#7FA8B8>No to-dos here</color>");
                 else if (list.Count > first + 5) wb.Append($"<color=#7FA8B8>+{list.Count - first - 5} more</color>");
@@ -246,7 +262,8 @@ namespace RayneoIdle.UI
             for (int i = 0; i < list.Count && i < 3; i++)
             {
                 string s = list[i].displayText;
-                sb.AppendLine("- " + Todo.TodoPriorities.Marker(list[i].priority) + (s.Length > 24 ? s.Substring(0, 23) + "…" : s));
+                string hex = Todo.TodoPriorities.HexOf(list[i].priority);
+                sb.AppendLine($"<color={hex}>- {Todo.TodoPriorities.Marker(list[i].priority)}{(s.Length > 24 ? s.Substring(0, 23) + "…" : s)}</color>");
             }
             if (list.Count > 3) sb.Append($"+{list.Count - 3} more");
             zoneTodos.text = sb.ToString().TrimEnd();
@@ -274,9 +291,24 @@ namespace RayneoIdle.UI
         private void UpdatePomodoro()
         {
             var p = session.Pomodoro;
-            bool show = p != null && !p.IsIdle && !PomodoroPanelOpen && !CardOpen;
+            // Timer-only view: the big top-center countdown replaces the small top-right one.
+            bool big = TimerOnly && !workView.Passive && p != null;
+            timerBigText.enabled = timerPhaseText.enabled = big;
+            if (big)
+            {
+                timerBigText.text = p.IsIdle ? $"{session.Config.pomodoroFocusMinutes:00}:00" : p.RemainingText;
+                timerBigText.color = p.IsIdle || p.IsPaused ? (Color)Palette.Secondary : p.IsBreak ? (Color)Palette.Main : Palette.Accent;
+                string phase = p.IsIdle ? "Ready   Tap: start" : p.IsPaused ? "Paused   Tap: resume"
+                             : p.IsBreak ? "Break" : "Focus   Tap: pause";
+                timerPhaseText.text = phase + "   Swipe up: back";
+            }
+            bool show = p != null && !p.IsIdle && !PomodoroPanelOpen && !CardOpen && !big;
             pomodoroText.enabled = show;
             pomodoroIcon.enabled = show;
+            // Focus cue: green while a focus session runs.
+            bool focusing = p != null && p.Phase == RayneoIdle.Pomodoro.PomodoroPhase.Focus && !p.IsPaused;
+            focusCueText.color = focusing ? (Color)Palette.Accent : Palette.Secondary;
+            focusCueIcon.color = focusing ? Color.white : DimIcon;
             if (!show) return;
             pomodoroText.text = p.RemainingText;
             pomodoroText.color = p.IsPaused ? (Color)Palette.Secondary : p.IsBreak ? (Color)Palette.Main : Palette.Accent;
@@ -451,6 +483,32 @@ namespace RayneoIdle.UI
 
         private RawImage coinIcon;
         private WorkView workView;
+        private RawImage focusCueIcon;
+        private Text focusCueText, timerBigText, timerPhaseText;
+
+        /// <summary>Double chevron pointing down: "swipe down" cue.</summary>
+        private static readonly string[] ChevronDown =
+        {
+            "A.....A",
+            ".A...A.",
+            "..A.A..",
+            "...A...",
+            "A.....A",
+            ".A...A.",
+            "..A.A..",
+            "...A...",
+        };
+
+        /// <summary>Timer-only view is open (Pomodoro panel, swipe down).</summary>
+        public bool TimerOnly => WorkMode && workView.CurrentStyle == WorkView.Style.TimerOnly;
+
+        /// <summary>Pomodoro panel -> timer-only view (toolbar slides away, only the countdown at the top).</summary>
+        public void EnterTimerView()
+        {
+            if (workView == null) return;
+            if (WorkMode) workView.Close();
+            workView.Open(false, WorkView.Style.TimerOnly, returnToPomodoro: true);
+        }
         private RectTransform dockRt;
         private CanvasGroup dockGroup;
         private float dockY; // 0 = shown, DockHiddenY = slid down
@@ -483,10 +541,17 @@ namespace RayneoIdle.UI
         {
             if (workView == null || WorkMode) return;
             workView.Open(byFocus);
-            Toast("Work mode: swipe up for the menu");
+            Toast("Focus mode: swipe up for the menu");
         }
 
-        public void ExitWorkView() => workView?.Close();
+        /// <summary>Leaves focus mode / timer view; from the timer view it goes back to the Pomodoro panel.</summary>
+        public void ExitWorkView()
+        {
+            if (workView == null || !workView.IsOpen) return;
+            bool backToPomodoro = workView.ReturnToPomodoro;
+            workView.Close();
+            if (backToPomodoro) Activate(ToolId.Pomodoro);
+        }
 
         // Work mode: the dock slides down and fades out, then switches off (world-space canvases do not clip,
         // so a slid-out dock would still be drawn). Coin block, badge and chest bar hide; Pomodoro + toasts stay.

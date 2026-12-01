@@ -33,6 +33,10 @@ namespace RayneoIdle.Save
         /// <summary>Daily High bonus counter (local date yyyy-MM-dd + how many were used that day).</summary>
         public string highBonusDay = "";
         public int highBonusCount;
+        /// <summary>Voice to-dos (system timestamps) still to be copied to Notion (offline, or not synced yet).</summary>
+        public System.Collections.Generic.List<long> notionPendingUploads = new System.Collections.Generic.List<long>();
+        /// <summary>Voice to-dos already copied to Notion: hidden in the game, so the task shows only once (as the Notion copy).</summary>
+        public System.Collections.Generic.List<long> notionUploadedVoice = new System.Collections.Generic.List<long>();
 
         /// <summary>Anchor slot names (slot 1..3 = TodoZone Work / Bedroom / Kitchen). Used for the todo prefix (D3).</summary>
         public string[] zoneNames = { "Work", "Bedroom", "Kitchen" };

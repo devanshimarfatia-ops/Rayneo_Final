@@ -86,6 +86,7 @@ namespace RayneoIdle.Todo
             notion = GetComponent<NotionTodoSource>();
             if (notion == null) notion = gameObject.AddComponent<NotionTodoSource>();
             notion.OnTasksChanged += RebuildVisible;
+            notion.OnTasksChanged += UploadPendingVoiceTodos; // a sync worked = online: retry waiting uploads
         }
 
         private void OnEnable()
@@ -203,8 +204,11 @@ namespace RayneoIdle.Todo
         private void RebuildVisible()
         {
             var all = new List<ZoneTodo>();
+            var uploaded = GameSession.Instance?.Data.notionUploadedVoice;
             foreach (var t in unfinished)
             {
+                // Already copied to Notion: the Notion copy is shown instead (no duplicate).
+                if (uploaded != null && notion != null && notion.Configured && uploaded.Contains(t.timestamp)) continue;
                 var zone = ZoneTag.Parse(t.text, Names, out string body);
                 if (ShowInCurrentZone(zone))
                     all.Add(new ZoneTodo { timestamp = t.timestamp, zone = zone, displayText = body, raw = t,
@@ -388,6 +392,60 @@ namespace RayneoIdle.Todo
             var item = new ZoneTodo { timestamp = created.timestamp, zone = zone, displayText = body, raw = created };
             Debug.Log($"{LogTag} created [{zone}] {body}");
             OnTodoCreated?.Invoke(item);
+
+            // Trigger: a voice to-do was created -> also create it in Notion (when set up), so both lists match.
+            var session = GameSession.Instance;
+            if (session != null && notion != null && notion.Configured && notion.Config.voiceToNotion)
+            {
+                session.Data.notionPendingUploads ??= new List<long>();
+                if (!session.Data.notionPendingUploads.Contains(created.timestamp)) session.Data.notionPendingUploads.Add(created.timestamp);
+                session.Save();
+                UploadPendingVoiceTodos();
+            }
+        }
+
+        // ------------------------------------------------------------------ voice -> Notion
+
+        private readonly HashSet<long> uploading = new HashSet<long>();
+
+        /// <summary>
+        /// Copies waiting voice to-dos to Notion (text without the zone prefix, Zone = the anchor name, Priority).
+        /// On success the voice original is hidden in the game and, with removeVoiceCopy, deleted from the RayNeo
+        /// To-do app. Offline: the to-do stays waiting and the next successful sync retries it.
+        /// </summary>
+        private void UploadPendingVoiceTodos()
+        {
+            var session = GameSession.Instance;
+            if (session == null || notion == null || !notion.Configured || !notion.Config.voiceToNotion) return;
+            var pending = session.Data.notionPendingUploads;
+            if (pending == null || pending.Count == 0) return;
+
+            foreach (long ts in pending.ToArray())
+            {
+                if (uploading.Contains(ts)) continue;
+                var t = unfinished.Find(u => u.timestamp == ts);
+                if (t == null) { pending.Remove(ts); continue; } // finished or deleted before it could be copied
+
+                var zone = ZoneTag.Parse(t.text, Names, out string body);
+                string zoneName = zone == TodoZone.General ? null : ZoneDisplayName(zone);
+                var priority = SavedPriority(ts);
+                uploading.Add(ts);
+                notion.CreateTask(body, zoneName, priority, ok =>
+                {
+                    uploading.Remove(ts);
+                    if (!ok) { Debug.LogWarning($"{LogTag} could not copy to Notion yet: {body}"); return; }
+                    pending.Remove(ts);
+                    session.Data.notionUploadedVoice ??= new List<long>();
+                    session.Data.notionUploadedVoice.Add(ts);
+                    session.Data.todoPriorities?.RemoveAll(p => p.key == ts); // priority now lives in Notion
+                    if (notion.Config.removeVoiceCopy && !SystemTodoClient.Delete(ts))
+                        Debug.LogWarning($"{LogTag} voice copy not deleted (stays hidden in the game): {body}");
+                    session.Save();
+                    Debug.Log($"{LogTag} copied to Notion: {body}");
+                    Refresh();
+                });
+            }
+            session.Save();
         }
 
         // ------------------------------------------------------------------ finish

@@ -33,6 +33,11 @@ namespace RayneoIdle.Todo
         public string zoneProperty = "Zone";
         /// <summary>Seconds between automatic syncs.</summary>
         public float pollSeconds = 60f;
+        /// <summary>True: to-dos added by voice in the game are also created in Notion (and appear there).</summary>
+        public bool voiceToNotion = true;
+        /// <summary>True: after the copy is in Notion, the voice original is deleted from the RayNeo To-do app
+        /// (Notion becomes the one list). False: it stays there too (the game still shows it only once).</summary>
+        public bool removeVoiceCopy = true;
 
         public bool IsValid => !string.IsNullOrWhiteSpace(token) &&
                                (!string.IsNullOrWhiteSpace(databaseId) || !string.IsNullOrWhiteSpace(dataSourceId));
@@ -68,6 +73,8 @@ namespace RayneoIdle.Todo
     ///   blocks a frame); the result replaces Tasks, is cached to disk (offline start) and fires OnTasksChanged.
     ///   SetDone / SetPriority (ZoneTodoService) -> local change at once + PATCH the page; on failure LastError
     ///   is set and the next sync restores the real state.
+    ///   CreateTask (ZoneTodoService, after a voice create) -> POST /v1/pages into the data source; the new
+    ///   task is added to Tasks at once.
     /// API: Notion-Version 2025-09-03 (databases contain data sources; queries go to /v1/data_sources/{id}/query).
     /// </summary>
     public class NotionTodoSource : MonoBehaviour
@@ -88,6 +95,7 @@ namespace RayneoIdle.Todo
 
         private List<NotionTask> tasks = new List<NotionTask>();
         private string dataSourceId;
+        private string titlePropertyName; // detected on the first sync (or from the config)
         private float nextSync;
 
         private static string ConfigPath =>
@@ -174,20 +182,8 @@ namespace RayneoIdle.Todo
             Syncing = true;
             nextSync = Time.realtimeSinceStartup + Mathf.Max(15f, Config.pollSeconds);
 
-            // One-time: database id -> its (first) data source id.
-            if (string.IsNullOrEmpty(dataSourceId))
-            {
-                string body = null;
-                yield return Send("GET", "databases/" + Config.databaseId, null, r => body = r);
-                var sources = MiniJson.List(MiniJson.Parse(body), "data_sources");
-                dataSourceId = sources != null && sources.Count > 0 ? MiniJson.Str(sources[0], "id") : null;
-                if (string.IsNullOrEmpty(dataSourceId))
-                {
-                    if (string.IsNullOrEmpty(LastError)) LastError = "database not found (shared with the integration?)";
-                    Syncing = false;
-                    yield break;
-                }
-            }
+            yield return EnsureDataSource();
+            if (string.IsNullOrEmpty(dataSourceId)) { Syncing = false; yield break; }
 
             string filter = Config.doneType == "status"
                 ? $"{{\"property\":{MiniJson.Quote(Config.doneProperty)},\"status\":{{\"does_not_equal\":{MiniJson.Quote(Config.doneValue)}}}}}"
@@ -222,6 +218,62 @@ namespace RayneoIdle.Todo
             OnTasksChanged?.Invoke();
         }
 
+        // One-time: database id -> its (first) data source id.
+        private IEnumerator EnsureDataSource()
+        {
+            if (!string.IsNullOrEmpty(dataSourceId)) yield break;
+            string body = null;
+            yield return Send("GET", "databases/" + Config.databaseId, null, r => body = r);
+            var sources = MiniJson.List(MiniJson.Parse(body), "data_sources");
+            dataSourceId = sources != null && sources.Count > 0 ? MiniJson.Str(sources[0], "id") : null;
+            if (string.IsNullOrEmpty(dataSourceId) && string.IsNullOrEmpty(LastError))
+                LastError = "database not found (shared with the integration?)";
+        }
+
+        // ---------------------------------------------------------------- create
+
+        /// <summary>
+        /// Creates an open task in the Notion database (title, optional Zone and Priority selects).
+        /// onDone(true) when Notion accepted it; the task is then already in Tasks.
+        /// </summary>
+        public void CreateTask(string title, string zoneName, TodoPriority priority, Action<bool> onDone)
+        {
+            if (!Configured || string.IsNullOrWhiteSpace(title)) { onDone?.Invoke(false); return; }
+            StartCoroutine(Create(title.Trim(), zoneName, priority, onDone));
+        }
+
+        private IEnumerator Create(string title, string zoneName, TodoPriority priority, Action<bool> onDone)
+        {
+            yield return EnsureDataSource();
+            if (string.IsNullOrEmpty(dataSourceId)) { onDone?.Invoke(false); yield break; }
+
+            string titleProp = !string.IsNullOrEmpty(Config.titleProperty) ? Config.titleProperty
+                             : !string.IsNullOrEmpty(titlePropertyName) ? titlePropertyName : "Name";
+            var props = new StringBuilder();
+            props.Append(MiniJson.Quote(titleProp)).Append(":{\"title\":[{\"text\":{\"content\":").Append(MiniJson.Quote(title)).Append("}}]}");
+            if (!string.IsNullOrEmpty(Config.priorityProperty) && priority != TodoPriority.Normal)
+            {
+                string pName = priority == TodoPriority.High ? Config.highValue : Config.lowValue;
+                props.Append(',').Append(MiniJson.Quote(Config.priorityProperty)).Append(":{\"select\":{\"name\":").Append(MiniJson.Quote(pName)).Append("}}");
+            }
+            if (!string.IsNullOrEmpty(Config.zoneProperty) && !string.IsNullOrWhiteSpace(zoneName))
+                props.Append(',').Append(MiniJson.Quote(Config.zoneProperty)).Append(":{\"select\":{\"name\":").Append(MiniJson.Quote(zoneName)).Append("}}");
+
+            string json = "{\"parent\":{\"type\":\"data_source_id\",\"data_source_id\":" + MiniJson.Quote(dataSourceId) +
+                          "},\"properties\":{" + props + "}}";
+            string body = null;
+            yield return Send("POST", "pages", json, r => body = r);
+            var created = body != null ? ParsePage(MiniJson.Parse(body)) : null;
+            if (created == null) { onDone?.Invoke(false); yield break; }
+
+            tasks.RemoveAll(t => t.pageId == created.pageId);
+            tasks.Add(created);
+            SaveCache();
+            Debug.Log($"{LogTag} created \"{created.title}\"");
+            OnTasksChanged?.Invoke();
+            onDone?.Invoke(true);
+        }
+
         private NotionTask ParsePage(object page)
         {
             string id = MiniJson.Str(page, "id");
@@ -233,7 +285,7 @@ namespace RayneoIdle.Todo
             if (!string.IsNullOrEmpty(Config.titleProperty)) props.TryGetValue(Config.titleProperty, out titleProp);
             if (titleProp == null)
                 foreach (var kv in props)
-                    if (MiniJson.Str(kv.Value, "type") == "title") { titleProp = kv.Value; break; }
+                    if (MiniJson.Str(kv.Value, "type") == "title") { titleProp = kv.Value; titlePropertyName = kv.Key; break; }
             var sb = new StringBuilder();
             var parts = MiniJson.List(titleProp, "title");
             if (parts != null) foreach (var p in parts) sb.Append(MiniJson.Str(p, "plain_text"));

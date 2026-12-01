@@ -97,8 +97,11 @@ namespace RayneoIdle.UI
                     var t = todos.Visible[item - ActionRows];
                     string zoneTag = t.zone == TodoZone.General || t.zone == todos.CurrentZone ? "" : $"  ({t.zone})";
                     string src = t.source == TodoSource.Notion ? "  [N]" : "";
-                    Color c = t.priority == TodoPriority.Low ? (Color)Palette.Secondary : Palette.Main;
+                    // Priority = text color (amber High, cyan Normal, gray Low); it stays when focused, the
+                    // focus is shown by the row marker.
+                    Color c = TodoPriorities.ColorOf(t.priority);
                     rows[i].Set(TodoPriorities.Marker(t.priority) + Shorten(t.displayText, 28) + zoneTag + src, f, c);
+                    rows[i].text.color = c;
                 }
             }
             emptyText.text = ItemCount == ActionRows ? (NotionOn ? "No to-dos here (add by voice or in Notion)" : "No to-dos here") : "";

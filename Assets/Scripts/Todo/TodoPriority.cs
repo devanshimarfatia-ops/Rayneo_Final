@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace RayneoIdle.Todo
 {
@@ -18,8 +19,28 @@ namespace RayneoIdle.Todo
 
     public static class TodoPriorities
     {
-        /// <summary>Short text marker shown before the to-do ("!! " = High, "" = Normal, "~ " = Low).</summary>
-        public static string Marker(TodoPriority p) => p == TodoPriority.High ? "!! " : p == TodoPriority.Low ? "~ " : "";
+        /// <summary>True: also show text markers ("!! " High, "~ " Low) next to the colors.</summary>
+        public static bool UseSymbols = false;
+
+        /// <summary>Text marker before the to-do; empty unless UseSymbols (priority is shown by color).</summary>
+        public static string Marker(TodoPriority p) =>
+            !UseSymbols ? "" : p == TodoPriority.High ? "!! " : p == TodoPriority.Low ? "~ " : "";
+
+        // Priority colors. Waveguide display: bright, saturated colors only (dark = see-through), red is kept for
+        // destructive warnings, green for focus / coins. High = amber, Normal = the RayNeo cyan (Palette.Main),
+        // Low = the dimmed gray-cyan (Palette.Secondary).
+        public static readonly Color32 HighColor = new Color32(0xFF, 0xC8, 0x3D, 0xFF);
+        public static readonly Color32 NormalColor = new Color32(0x4D, 0xE2, 0xFF, 0xFF);
+        public static readonly Color32 LowColor = new Color32(0x7F, 0xA8, 0xB8, 0xFF);
+
+        public static Color32 ColorOf(TodoPriority p) => p == TodoPriority.High ? HighColor : p == TodoPriority.Low ? LowColor : NormalColor;
+
+        /// <summary>"#RRGGBB" for rich text (&lt;color=...&gt;).</summary>
+        public static string HexOf(TodoPriority p)
+        {
+            var c = ColorOf(p);
+            return $"#{c.r:X2}{c.g:X2}{c.b:X2}";
+        }
 
         public static string Label(TodoPriority p) => p == TodoPriority.High ? "High" : p == TodoPriority.Low ? "Low" : "Normal";
 

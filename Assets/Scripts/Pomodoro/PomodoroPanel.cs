@@ -21,7 +21,7 @@ namespace RayneoIdle.UI
     public class PomodoroPanel : PanelBase
     {
         public override string Name => "Pomodoro";
-        public override string Hint => "Swipe: move   Tap: select   Double tap: back";
+        public override string Hint => "Swipe: move   Tap: select   Swipe down: timer only   Double tap: back";
 
         /// <summary>Red only for destructive warnings (RayNeo spec), same value as SettingsPanel.</summary>
         private static readonly Color WarningRed = new Color32(0xE8, 0x7A, 0x6A, 0xFF);
@@ -181,8 +181,13 @@ namespace RayneoIdle.UI
                 case GameAction.Up:
                     focus = Mathf.Max(0, focus - 1); stopGate.Cancel(); break;
                 case GameAction.Next:
-                case GameAction.Down:
                     focus = Mathf.Min(count - 1, focus + 1); stopGate.Cancel(); break;
+                case GameAction.Down:
+                    // Trigger: swipe down -> panel slides away, only the countdown stays at the top (swipe up = back here).
+                    stopGate.Cancel();
+                    Close();
+                    hud.EnterTimerView();
+                    return;
                 case GameAction.Confirm:
                     Run(cmds[Mathf.Clamp(focus, 0, count - 1)]); break;
             }

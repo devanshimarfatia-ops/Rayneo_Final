@@ -21,8 +21,15 @@ namespace RayneoIdle.UI
     /// </summary>
     public class WorkView : IGameInputHandler
     {
+        /// <summary>Todos = to-do list top left (focus mode). TimerOnly = only the Pomodoro countdown at the top.</summary>
+        public enum Style { Todos, TimerOnly }
+
         private readonly MainHud hud;
         private readonly ZoneTodoService todos;
+
+        public Style CurrentStyle { get; private set; }
+        /// <summary>Opened from the Pomodoro panel: leaving goes back to that panel.</summary>
+        public bool ReturnToPomodoro { get; private set; }
 
         public bool IsOpen { get; private set; }
         /// <summary>Turned on by a Pomodoro focus (its break turns it off again).</summary>
@@ -38,11 +45,13 @@ namespace RayneoIdle.UI
             this.todos = todos;
         }
 
-        public void Open(bool byFocus)
+        public void Open(bool byFocus, Style style = Style.Todos, bool returnToPomodoro = false)
         {
             OpenedByFocus = byFocus;
             if (IsOpen) return;
             IsOpen = true;
+            CurrentStyle = style;
+            ReturnToPomodoro = returnToPomodoro;
             Focus = 0;
             todos?.RefreshAll();
             InputAdapter.Instance?.Push(this);
@@ -53,6 +62,7 @@ namespace RayneoIdle.UI
             if (!IsOpen) return;
             IsOpen = false;
             OpenedByFocus = false;
+            ReturnToPomodoro = false;
             InputAdapter.Instance?.Pop(this);
         }
 
@@ -65,6 +75,7 @@ namespace RayneoIdle.UI
         public bool HandleAction(GameAction action)
         {
             if (!IsOpen || Passive) return false;
+            if (CurrentStyle == Style.TimerOnly) return HandleTimerAction(action);
             int count = todos != null ? todos.Visible.Count : 0;
             switch (action)
             {
@@ -81,6 +92,26 @@ namespace RayneoIdle.UI
                     return true;
             }
             return true; // Down etc.: already in work mode; nothing reaches the hidden toolbar
+        }
+
+        // Timer-only view: swipe up / double tap = back (to the Pomodoro panel), tap = start / pause / resume.
+        private bool HandleTimerAction(GameAction action)
+        {
+            var p = Game.GameSession.Instance?.Pomodoro;
+            switch (action)
+            {
+                case GameAction.Up:
+                case GameAction.Back:
+                    hud.ExitWorkView();
+                    return true;
+                case GameAction.Confirm:
+                    if (p == null) return true;
+                    if (p.IsIdle) { p.StartFocus(); hud.Toast("Focus started"); }
+                    else if (p.IsPaused) { p.Resume(); hud.Toast("Back to it"); }
+                    else if (!p.IsBreak) { p.Pause(); hud.Toast("Paused"); }
+                    return true;
+            }
+            return true;
         }
     }
 }
