@@ -1,8 +1,6 @@
 # Economy Design
 
-Status: not playtested yet; updated continuously. Source of truth for every number and formula: `Economy.xlsx` (sheet Params; all other sheets recalculate from it). This tab summarises its results as of November 1, 2026 (MVP section updated for the MVP Scope decisions D3, D4, D6 and the 10-minute demo; full-design Pomodoro changed to 45 min per GDD 3.3). Section 8 covers the MVP subset (Params column `MVP value`, sheets `MVP Summary` and `MVP Timeline`).
-
-**Sync note (November 21, 2026).** Section 8 now records what the prototype build actually uses. The build differs from the workbook in three ways: the card pool is 54 cards (18 / 18 / 18, decision D6 changed on November 7), blind packs can be bought in the Collection for 3,000, and cosmetics (outfits, colors, pets) are sold for coins at placeholder prices (8.8). The workbook and the pacing results in 8.3–8.5 and 8.7 still assume the 9-card pool and no shop, so they are out of date until the re-tune (open question 11). The workbook itself was not changed in this pass.
+Status: v2, updated December 1, 2026 for GDD v1.1 (Meanwhile). Not playtested yet; updated continuously. Source of truth for every number and formula: `Economy.xlsx`. The v2 full design is modelled on the `Long Run` sheet (8 weeks, one row per day), which reads the v2 block on the Params sheet (rows 77 onward) and the shared values above it. The older sheets (`Sources & Sinks`, `Upgrades`, `Constraint Checks`, `7-Day Sim`, `Timeline`) still model the v1 one-week study (Appendix B); the MVP sheets model the MVP build (section 8).
 
 ## 1. How the Economy Works
 
@@ -11,203 +9,173 @@ Status: not playtested yet; updated continuously. Source of truth for every numb
 **Sources (faucets) → Coins → Sinks (drains)**
 
 - **Passive income**: runs all the time, online and offline (offline capped at 24 h). Coin rate upgrades raise it.
-- **Chests**: the character searches the island one chest at a time. Offline it only finds chests already there (max 3). Each chest gives 3 rewards: coins, a card or a blind pack.
-- **To-do and Pomodoro**: the utility actions. Fixed coins per completion. The Pomodoro is an independent tool: it is not tied to zones and keeps running when the player leaves a zone.
-- **Daily login**: small coins per calendar date, plus cards every 5th day.
+- **Chests**: the explorer searches the island one chest at a time. Offline it only finds chests already there (max 3). Each chest gives 3 rewards: coins, a card or a blind pack. Luck shifts the rewards from coins to cards as the island grows.
+- **To-do and Pomodoro**: the utility actions. Fixed coins per finished todo; 24 coins per active focus minute. Both are productivity tools, separate from the game world.
+- **Trash**: one piece every 30 minutes, also offline; each piece cleared pays a few coins, whether the player or a pet clears it.
+- **Daily login**: small coins per calendar date, plus cards every 5th day (cumulative, no streak).
 - **Duplicate cards**: converted to a few coins.
 
-Coins go to two sinks:
+Coins go to these sinks:
 
-- **Upgrades**: coin rate, exploration, luck. Exponential cost.
-- **Blind packs**: 5 cards each, which complete the collection.
+- **Upgrades** (no level cap): coin rate, exploration, luck. Exponential cost, even effect per level, so every level pays back more slowly (a soft cap).
+- **Pets and pet levels**: pets are the automatic trash clearing. Higher levels clear faster; they also clear offline.
+- **Era buildings**: one key building per era moves the island from wild land to stone age, iron age and cyber island.
+- **Blind packs**: 5 cards each.
+- **Looks and decorations**: cosmetic, no stat effect.
 
-Cards are the long-term goal. The collection is the visible progress; coins are the means.
+Cards are not spent. The Discovery Archive is the long-term goal: Blueprints unlock rare decorations by being owned (free, not consumed), and each completed set raises a monument. Cards give no stat bonus.
 
 ### 1.2 Design targets (all numbers are derived from these)
 
 | Target | Value | Why |
 |---|---|---|
-| Unit of price | 1 h of base passive = 100 coins | Every price reads as "hours of idling", easy to reason about |
-| Utility share of daily coins | >= 25% at start, >= 20% fully upgraded | Utility-first positioning: real work must visibly pay |
+| Unit of price | 1 h of base passive = 100 coins | Every price reads as "hours of idling" |
+| Utility share of daily coins | >= 25% on day 1, about 20% in week 8 (>= 19%) | Utility first: real work must visibly pay. Upgrades have no cap, so the share slowly falls |
 | Passive share of daily coins | 20-35% at start | Idle genre: progress while away, but it must not make work pointless |
 | First upgrade | In session 1 | Teach the spend loop during onboarding |
-| First blind pack | Day 1 | GDD onboarding opens a pack |
-| A chest is waiting | At most session starts | "Something happened while I was away" pulls the player back |
-| Collection (9 cards) complete | Not before about day 7 | One-week MVP study; the last card is a chase |
-| All upgrades bought | After week 1 | Spending stays meaningful through the study |
-| No coin loop | Packs never pay for packs | GDD 5 rule |
+| First pet | Within the first week (about day 4) | Hands the trash chore over early (Phase 2 risk PR1) |
+| Pets keep the island clean | Before day 35 (model: day 26) | Automation is earned, not given |
+| Stone age | Within week 1 (model: day 5) | The first visible change of the island comes early |
+| Monuments | Spread out: Life Traces first, then Blueprints, then System Memory | Three separate highlights instead of one |
+| Soft ending | About week 8: cyber island and the Meme reveal | Decided December 1, 2026 |
+| No coin loop | Packs never pay for packs | GDD rule |
 
 ### 1.3 Typical player (assumption)
 
-- 3 sessions a day of 30 min each (08:00, 14:00, 21:00).
-- 10 h overnight gap.
-- 5 To-dos and 2 Pomodoros (2 x 25 min) a day.
-- 25% of coins spent on packs, the rest on upgrades, cheapest first.
+- The app stays on through a 1-3 h work block; about 3 short check-ins a day, 10 h overnight gap. Chest finds: about 4.8 a day at base discovery time (from the v1 session model).
+- 5 To-dos and 2 Pomodoros (2 x 25 min) a day; all trash cleared (by hand early, by pets later).
+- Spending: 1 shop pack a day; the rest split 45% upgrades (coin rate 50%, exploration 25%, luck 25%), 35% era buildings, 10% pets and pet levels, 10% looks and decorations.
 
 Replace this profile with real usage after device tests.
 
 ## 2. Parameters
 
+Shared values (unchanged from v1):
+
 | Parameter | Value | Why |
 |---|---|---|
-| Base passive rate | 100 coins/h | Anchor unit. 2,400/day = about 33% of a base day (target 20-35%). |
+| Base passive rate | 100 coins/h | Anchor unit. 2,400/day = about 35% of day 1. |
 | Offline cap | 24 h continuous | GDD 6. No extra reward for staying away longer. |
-| To-do reward | 250 | Worth 2.5 h of passive. 5/day = 17% of income. |
-| Rewarded To-dos per day | 10 | Voice todos are free to create; cap = 2x typical use. **Not in GDD yet.** |
-| Pomodoro | 25 min (default), 600 coins | GDD 3.3 v1.0.2 default 25 / 5 (was 45; Phase 2 Scope P7); optional 50 / 10 preset at the same rate. The player can pause (clock stops) and stop. 24 coins per focus minute: worth 6 h of passive, about 2.4 To-dos. |
-| Pomodoro daily cap | 100 rewarded focus minutes a day (max 2,400) | The timer cannot check real focus. Typical use (2 x 25 min) stays below it (check 20) |
-| Pomodoro early end (including skip) | >= 30% active (7.5 of 25 min), paid pro rata | Skip = ending the current work segment early, same rule as early end. Below 30%: no reward, and the game shows a confirmation prompt saying that ending now gives no reward. Decided: at >= 30% the reward is pro rata to active focus time (same coins per minute as a full session, so short sessions are no exploit); full completion pays the full reward. |
-| Daily login | 300 + 3 cards every 5th day | Worth 3 h of passive; about 4% of income. |
-| Chests on island | 3 | GDD 4. Also caps offline finds. |
-| Rewards per chest | 3 | GDD 4. |
-| Discovery time | 5 h per chest | About 5 chests/day: 1 after a 6 h day gap, 2 after the night. |
-| Chest slot weights | coins 78% / card 20% / pack 2% | Card budget of about 5 draws/day from chests for a 9-card pool. |
-| Coin reward | 150 per slot | Worth 1.5 h of passive; worst chest = 450. |
-| Tutorial chest | 500 coins + 1 Common + 1 pack | 500 + 1 To-do + 30 min passive = 800 >= first upgrade (500). |
-| Blind pack | 5 cards, 3,000 coins | Worth 30 h of passive = 0.4 base days. First shop pack on day 2. |
-| Card pool | 5 Common / 3 Treasured / 1 Special | Fills the 3x3 gallery (8 artworks exist, 1 needed). |
-| Rarity weights | 79% / 20% / 1% | Special at 1% sets "complete around day 7". |
-| Special pity | After 100 draws without a new Special, the next draw is a new Special | With 1 Special: guaranteed by draw 100, which caps bad luck at about day 8. |
-| Duplicate values | 50 / 100 / 250 | Far below pack price; 5 Specials = 1,250 < 3,000. |
-| Coin rate upgrade | 500 x 1.45^(L-1), 10 levels, +10 coins/h each | Max = 2x income; payback grows from 50 h to about 1,400 h. |
-| Exploration upgrade | 800 x 1.5^(L-1), 5 levels, -8% discovery each | Max -40% time = about +60% chests/day. |
-| Luck upgrade | 1,000 x 1.6^(L-1), 5 levels, +1.5% card and +0.4% pack weight each | Collector upgrade; steepest curve. |
+| To-do reward | 250 | Worth 2.5 h of passive. |
+| Rewarded To-dos per day | 10 | Voice todos are free to create; cap = 2x typical use. |
+| Pomodoro | 24 coins per active focus minute (25 min = 600) | 30% early-end rule, paid pro rata; at most 100 rewarded minutes a day (section 8.10). |
+| Daily login | 300 + 3 cards every 5th day | Worth 3 h of passive. |
+| Chests on island / rewards per chest | 3 / 3 | GDD 4. |
+| Discovery time | 5 h per chest | About 5 chests a day. |
+| Coin reward | 150 per slot | Worst chest = 450. |
+| Blind pack | 5 cards, 3,000 coins | Worth 30 h of passive. |
+| Duplicate values | 50 / 100 / 250 | 5 Specials = 1,250 < 3,000. |
+
+v2 values (Params rows 77 onward):
+
+| Parameter | Value | Why |
+|---|---|---|
+| Card pool | 54 = 3 sets of 18 (Life Traces / Blueprints / System Memory) | GDD 4.1: the three rarities are the three archive types. |
+| Rarity weights | 72% / 21% / 7% | Life Traces set done around day 6-9, Blueprints around day 18-24, System Memory around day 43-50. |
+| Special pity | 70 draws without a new System Memory card, then the next draw is one | Caps bad luck at 18 x 70 = 1,260 draws, about day 56. |
+| Chest slot weights (luck 0) | coins 70% / card 25% / pack 5% | The archive fills over 8 weeks; about 1.5 cards per chest at the start. |
+| Coin rate upgrade | 500 x 1.45^(L-1), +10 coins/h each, no cap | Payback slows every level. |
+| Exploration upgrade | 800 x 1.5^(L-1); discovery time x 0.92 per level, no cap | Never reaches 0. |
+| Luck upgrade | 1,000 x 1.6^(L-1); coin weight x 0.95 per level, no cap; the freed weight goes 80% to cards, 20% to packs | The coin weight never reaches 0, so the worst chest is still 3 coin rewards. This is the "chest contents shift from coins to cards" (GDD 4). |
+| Auto exploration | 1,000 coins, one-time | Bought on day 1; manual exploration pay is open (GDD Q21). |
+| Trash | 48 a day, 5 coins each | Also paid when a pet clears it. |
+| First pet | 1,500 | Cheapest pet in the build. |
+| Pet levels | Level L+1 costs 500 x 1.5^(L-1); clears one trash every 60 x 0.9^(L-1) min; no cap | Level 1 cancels half of the regrowth; level 8 (29 min) keeps the island clean. Several pets add up; pets clear offline too (24 h cap). |
+| Era buildings | Stone age 8,000; iron age 40,000; cyber island 95,000 | Day 5, about day 21, about day 52. |
 
 Exploration and luck never change the passive rate (GDD 5).
 
-## 3. Sources and Sinks
+## 3. Sources and Sinks (Long Run)
 
-### 3.1 Sources (typical day, day 2+)
+### 3.1 Sources per day
 
-| Source | Coins/day at start | Share | Coins/day fully upgraded | Share | Coins per hour (24 h day) at start |
-|---|---|---|---|---|---|
-| Passive | 2,400 | 31% | 4,800 | 44% | 100 |
-| Chest coins | 1,685 | 22% | 2,363 | 22% | 70 |
-| To-do | 1,250 | 16% | 1,250 | 12% | 52 |
-| Pomodoro (2 x 25 min) | 1,200 | 15% | 1,200 | 11% | 50 |
-| Daily login | 300 | 4% | 300 | 3% | 13 |
-| Duplicates | 918 | 12% | 918 | 8% | 38 |
-| **Total** | **7,753** | | **10,832** | | **323** |
+| Source | Day 1 | Day 28 | Day 56 |
+|---|---|---|---|
+| Passive | 2,400 | 4,560 | 5,280 |
+| Chest coins | 1,512 | 1,929 | 2,057 |
+| Duplicates | 0 | 1,790 | 2,257 |
+| Trash | 240 | 240 | 240 |
+| To-do | 1,250 | 1,250 | 1,250 |
+| Pomodoro (2 x 25 min) | 1,200 | 1,200 | 1,200 |
+| Daily login | 300 | 300 | 300 |
+| **Total** | **6,902** | **11,269** | **12,584** |
+| Utility share (To-do + Pomodoro) | 35.5% | 21.7% | 19.5% |
 
-- Utility share (To-do + Pomodoro): **32% at start, 23% fully upgraded** (workbook, November 30; was 32% / 22% with 1 x 45 min).
-- Per online hour (1.5 h/day) the base day is worth about 4,890 coins.
-- Chests: 4.8/day at start, 7.7/day with max exploration.
+About 617,000 coins are earned in 8 weeks. Card draws per day grow from about 13 to 30 as exploration and luck rise.
 
 ### 3.2 Sinks
 
-| Sink | Coins | Days of base income |
+| Sink | Coins | Notes |
 |---|---|---|
-| Coin rate, all 10 levels | 44,540 | 6.1 |
-| Exploration, all 5 levels | 10,550 | 1.4 |
-| Luck, all 5 levels | 15,810 | 2.2 |
-| **All upgrades** | **70,900** | **9.7** |
-| One blind pack | 3,000 | 0.4 |
-| Skins: character skin colors, pets, island skins / decorations | Out of MVP; prices not set | - |
+| Shop packs | 3,000 a day in the model | About 168,000 in 8 weeks |
+| Era buildings | 143,000 in total (8,000 + 40,000 + 95,000) | The model reaches cyber island on day 52 |
+| Upgrades | No cap; about 200,000 budgeted by day 56 | Coin rate 12, exploration 8, luck 7 on day 56 |
+| Pets and pet levels | About 45,000 budgeted by day 56 | Pet level 10 |
+| Looks and decorations | 10% of free coins (about 45,000) | Prices in 8.8 are placeholders |
 
-Skins (character skin colors, pets, island skins and decorations) are cosmetic shop items with no stat effect. There is only one island; island themes are sold as island skins. Because skins have no stat effect, they never change passive income, chests or luck. They are a late sink for coins once upgrades run out; price them after the post-MVP pool size is known.
+## 4. Upgrade and Pet Curves (no level cap)
 
-## 4. Upgrade Curve
+Cost of level L = ROUND(Base x Growth^(L-1), -1). Levels 1-12 shown; the curves continue.
 
-Cost of level L = ROUND(Base x Growth^(L-1), -1). The effect grows linearly while the cost grows exponentially, so every upgrade pays back more slowly than the one before.
+| Level | Coin rate cost | Coins/h after | Exploration cost | Discovery h after | Luck cost | Slot weights after (coins / card / pack) | Pet cost (level L) | Pet min per trash |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 500 | 110 | 800 | 4.60 | 1,000 | 66.5% / 27.8% / 5.7% | 1,500 (buy) | 60.0 |
+| 2 | 720 | 120 | 1,200 | 4.23 | 1,600 | 63.2% / 30.5% / 6.4% | 500 | 54.0 |
+| 3 | 1,050 | 130 | 1,800 | 3.89 | 2,560 | 60.0% / 33.0% / 7.0% | 750 | 48.6 |
+| 4 | 1,520 | 140 | 2,700 | 3.58 | 4,100 | 57.0% / 35.4% / 7.6% | 1,120 | 43.7 |
+| 5 | 2,210 | 150 | 4,050 | 3.30 | 6,550 | 54.2% / 37.7% / 8.2% | 1,690 | 39.4 |
+| 6 | 3,200 | 160 | 6,080 | 3.03 | 10,490 | 51.5% / 39.8% / 8.7% | 2,530 | 35.4 |
+| 7 | 4,650 | 170 | 9,110 | 2.79 | 16,780 | 48.9% / 41.9% / 9.2% | 3,800 | 31.9 |
+| 8 | 6,740 | 180 | 13,670 | 2.57 | 26,840 | 46.4% / 43.8% / 9.7% | 5,700 | 28.7 |
+| 9 | 9,770 | 190 | 20,500 | 2.36 | 42,950 | 44.1% / 45.7% / 10.2% | 8,540 | 25.8 |
+| 10 | 14,170 | 200 | 30,750 | 2.17 | 68,720 | 41.9% / 47.5% / 10.6% | 12,810 | 23.2 |
+| 11 | 20,540 | 210 | 46,130 | 2.00 | 109,950 | 39.8% / 49.1% / 11.0% | 19,220 | 20.9 |
+| 12 | 29,790 | 220 | 69,200 | 1.84 | 175,920 | 37.8% / 50.7% / 11.4% | 28,830 | 18.8 |
 
-| Level | Coin rate cost | Coins/h after | Exploration cost | Discovery h after | Luck cost | Card / pack weight after |
-|---|---|---|---|---|---|---|
-| 1 | 500 | 110 | 800 | 4.6 | 1,000 | 21.5% / 2.4% |
-| 2 | 730 | 120 | 1,200 | 4.2 | 1,600 | 23.0% / 2.8% |
-| 3 | 1,050 | 130 | 1,800 | 3.8 | 2,560 | 24.5% / 3.2% |
-| 4 | 1,520 | 140 | 2,700 | 3.4 | 4,100 | 26.0% / 3.6% |
-| 5 | 2,210 | 150 | 4,050 | 3.0 | 6,550 | 27.5% / 4.0% |
-| 6 | 3,200 | 160 | - | - | - | - |
-| 7 | 4,650 | 170 | - | - | - | - |
-| 8 | 6,740 | 180 | - | - | - | - |
-| 9 | 9,770 | 190 | - | - | - | - |
-| 10 | 14,170 | 200 | - | - | - | - |
+Trash regrows at one per 30 min, so a single pet keeps the island clean from level 8.
 
-## 5. Chests, Packs, Rarity and Duplicates
+## 5. Chests, Packs, Archive and Duplicates
 
-### 5.1 Chest reward slots (each chest rolls 3 slots)
+- Each chest rolls 3 slots (weights in section 4). The worst chest is 3 coin slots = 450 coins at every luck level.
+- Each card drawn is Common / Treasured / Special at 72% / 21% / 7%, then a uniform card of that set (18 each). Pity: after 70 draws without a new System Memory card, the next draw is one the player does not own.
+- Duplicates pay 50 / 100 / 250. Expected duplicate value per pack is far below the pack price, so packs never fund packs.
+- Blueprints cost nothing to use: owning one unlocks its rare decoration. A completed set raises its monument for free.
 
-| Slot result | Weight (luck 0) | Weight (luck 5) | Payout |
-|---|---|---|---|
-| Coins | 78% | 68.5% | 150 coins |
-| Card | 20% | 27.5% | 1 card |
-| Blind pack | 2% | 4% | 5 cards |
+## 6. Constraint Checks (Long Run)
 
-- Expected per chest at luck 0: 2.3 coin slots (351 coins) and 0.9 cards.
-- Worst chest: 3 coin slots = 450 coins (GDD floor).
-
-### 5.2 Rarity (per card drawn, packs included)
-
-| Rarity | Cards in pool | Weight | Chance of one specific card |
-|---|---|---|---|
-| Common (silver-gray) | 5 | 79% | 15.8% |
-| Treasured (gold) | 3 | 20% | 6.7% |
-| Special (purple) | 1 | 1% | 1.0% (guaranteed by draw 100) |
-
-### 5.3 Duplicates
-
-| Rarity | Coins per duplicate | 5 duplicates vs pack price |
-|---|---|---|
-| Common | 50 | 250 < 3,000 |
-| Treasured | 100 | 500 < 3,000 |
-| Special | 250 | 1,250 < 3,000 |
-
-Expected duplicate return per pack is 310 coins (about 10% of the price), so packs can never fund packs.
-
-## 6. Constraint Checks
-
-All 20 checks pass with the current parameters (`Constraint Checks` sheet; check 20 "typical daily focus fits the Pomodoro cap" added November 30: 50 <= 100 min).
+All 10 checks pass (`Long Run` sheet, column AM).
 
 | Rule | Result | Values |
 |---|---|---|
-| 5 Special duplicates < 1 pack | Pass | 1,250 < 3,000 |
-| Duplicate value rises with rarity | Pass | 50 < 100 < 250 |
-| Minimum chest = 3 coin rewards (coin weight > 0 at max luck) | Pass | 450 coins; coin weight 68.5% |
-| Offline = rate x min(t, 24 h) | Pass | 30 h away pays 2,400; 8 h pays 800 |
-| No loop: all-Special pack of duplicates < pack price | Pass | 1,250 < 3,000 |
-| No loop: expected duplicate return < pack price | Pass | 310 < 3,000 |
+| Stone age within week 1 | Pass | Day 5 |
+| Cyber island in week 8 (day 49-56) | Pass | Day 52 |
+| Meme reveal in weeks 7-8 (day 42-56) | Pass | Day 43 (17.5 of 18 expected); all 18 by day 56 |
+| Monuments are spread out | Pass | Day 6 < day 18 < day 43 |
+| Utility share >= 25% on day 1 | Pass | 35.5% |
+| Utility share >= 19% on day 56 | Pass | 19.5% |
+| Pets keep the island clean before day 35 | Pass | Day 26 |
+| Worst chest is still 3 coin rewards | Pass | Coin weight 48.9% on day 56 |
 | Rarity weights sum to 100% | Pass | 100% |
-| Exploration / luck do not change passive rate | Pass | - |
-| Utility share >= 25% at start | Pass | 31.6% |
-| Utility share >= 20% fully upgraded | Pass | 22.6% |
-| Passive share >= 20% at start | Pass | 32.7% |
-| Pomodoro early end pays no more per minute than full | Pass | 24 = 24 coins/min |
-| To-do cap covers typical use | Pass | 10 >= 5 |
-| First upgrade in session 1 | Pass | 800 >= 500 |
-| First blind pack on day 1 | Pass | Tutorial pack |
-| Collection not finished before about day 7 | Pass | P(complete after day 6) = 49% |
-| Collection close by day 7 | Pass | 8.5 of 9 cards expected |
-| Upgrades not all bought in week 1 | Pass | 17 of 20 |
+| No loop: 5 Special duplicates < 1 pack | Pass | 1,250 < 3,000 |
 
-## 7. Seven-Day Pacing
+## 7. Eight-Week Pacing (expected values, end of week)
 
-### 7.1 Daily summary (expected values)
+| Week | Income that day | Coins earned (total) | Utility share | Coin rate / exploration / luck | Pet level (min per trash) | Era | Life Traces / Blueprints / System Memory owned | Sets complete |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 9,255 | 58,350 | 26.5% | 5 / 3 / 2 | 3 (48.6) | Stone age | 17.8 / 12.9 / 6.1 | 1 |
+| 2 | 10,251 | 127,805 | 23.9% | 7 / 4 / 4 | 6 (35.4) | Stone age | 18 / 16.9 / 10.8 | 1 |
+| 3 | 10,759 | 202,299 | 22.8% | 9 / 5 / 4 | 7 (31.9) | Iron age | 18 / 17.8 / 14.0 | 2 |
+| 4 | 11,269 | 280,622 | 21.7% | 9 / 6 / 5 | 8 (28.7) | Iron age | 18 / 18 / 15.9 | 2 |
+| 5 | 11,794 | 361,824 | 20.8% | 10 / 7 / 6 | 8 (28.7) | Iron age | 18 / 18 / 16.9 | 2 |
+| 6 | 12,039 | 445,124 | 20.4% | 11 / 7 / 6 | 9 (25.8) | Iron age | 18 / 18 / 17.5 | 2 |
+| 7 | 12,354 | 530,344 | 19.8% | 11 / 8 / 7 | 9 (25.8) | Iron age | 18 / 18 / 17.8 | 3 |
+| 8 | 12,584 | 617,216 | 19.5% | 12 / 8 / 7 | 10 (23.2) | Cyber island | 18 / 18 / 18 | 3 |
 
-| Day | Coins earned | Upgrades owned (end) | Coin rate lvl | Shop packs (total) | Chests found | Cards owned (of 9) | P(complete) |
-|---|---|---|---|---|---|---|---|
-| 1 | 5,513 | 5 | 3 | 0 | 2.8 + tutorial | 5.3 | 0% |
-| 2 | 7,719 | 8 | 4 | 1 | 5.2 | 7.2 | 5% |
-| 3 | 8,378 | 11 | 5 | 1 | 5.7 | 7.6 | 12% |
-| 4 | 8,630 | 13 | 6 | 2 | 6.3 | 8.1 | 25% |
-| 5 | 9,495 | 15 | 6 | 3 | 7.1 | 8.3 | 39% |
-| 6 | 9,885 | 16 | 7 | 4 | 7.7 | 8.5 | 49% |
-| 7 | 10,051 | 17 | 7 | 4 | 7.7 | 8.5 | 54% |
+Milestones (first day): first pet day 4, stone age day 5, Life Traces set day 6, Blueprints set day 18, iron age day 21, pets keep the island clean day 26, System Memory (Meme reveal) day 43, cyber island day 52.
 
-### 7.2 Time-lapse milestones (`Timeline` sheet, hourly, hour 0 = install at 08:00)
+## 8. MVP Subset (build history)
 
-| Hour | Day / time | Event |
-|---|---|---|
-| 0 | Day 1 08:00 | Install, tutorial chest, first upgrade |
-| 6 | Day 1 14:00 | First island chest opened; half the collection (mostly from the tutorial pack) |
-| 24 | Day 2 08:00 | Three chests waiting after the night |
-| 37 | Day 2 21:00 | First shop pack |
-| 48 | Day 3 08:00 | 10 upgrades owned, coin rate level 5 |
-| 144 | Day 7 08:00 | Collection complete for half of players |
-| 167 | Day 8 07:00 | End: 42 chests opened, 62,423 coins earned, 17 upgrades |
-
-The Timeline sheet has one row per hour (168 rows). It holds coin balance, cumulative coins per source, chests found and opened, expected cards owned, upgrade levels and an event label, ready for an animated chart.
-
-## 8. MVP Subset
+Kept as the record of the MVP build (November 2026). "Open question 11" below refers to the re-tune, which the v2 Long Run model (sections 1-7) now covers for the full design.
 
 The MVP build (Section 9.3, Production Scope) cuts several systems that the full economy relies on. The MVP numbers are in the `MVP value` column on the Params sheet. The `MVP Summary` and `MVP Timeline` sheets recalculate from that column, so the full design above is unchanged.
 
@@ -416,19 +384,17 @@ Workbook (November 30): `Pomo_Work_Min` 45 -> 25 and `Pomos_Per_Day` 1 -> 2 in b
 ## 9. Open Questions
 
 1. **To-do farming.** Accept a daily cap of 10 rewarded To-dos? Also consider no reward for a To-do completed less than 1 min after creation.
-2. **Chest weights vs GDD example.** GDD example 50:35:15 completes a 9-card pool on day 1. Keep 78:20:2 (full) and 73:22:5 (MVP), or grow the pool to about 40 cards.
-3. **Card pool size.** 9 cards last about one week. A longer study needs about 24-30 cards and a retune.
-4. **After the collection is complete**, every draw becomes duplicate coins and packs lose their purpose. MVP: acceptable. Later: new card pool or seasonal pool, new island skin.
-5. **Login clock abuse.** Changing the system date grants extra login days. Accept for the MVP, or require monotonic time.
-6. **Utility rewards do not scale.** Passive doubles with upgrades while To-do and Pomodoro stay fixed (utility share falls from 32% to 22%). Option: pay "N hours of current passive rate". Decide before adding coin-rate levels.
-7. **Player profile is a guess.** Session count and gap lengths drive chest count most. Replace it with device-test data.
-8. **Expected values only.** With rare Specials (1% full, 3.3% per card in the MVP), individual players differ by several days. Run a Monte Carlo pass before the user study.
-9. **Full-design card pool.** The MVP pool is 3 / 3 / 3 (D6). The full-design column still uses 5 / 3 / 1 with 79 / 20 / 1. Align it once the post-MVP pool size is known (see question 3).
-10. **Tutorial chest and the 3 slots.** This draft assumes the tutorial chest is separate from the 3 island chest slots, and normal search starts with 0 found chests when onboarding ends. Confirm with the island design (W3). The build does this: onboarding places the tutorial chest in a free chest area, but it does not count as one of the 3 island chest slots, and normal search starts at 0 found chests when onboarding ends.
-11. **Re-tune for the build (TO DESIGN).** 54 cards (18 / 18 / 18), shop packs, cosmetics, trash coins and the Pomodoro (8.10) are in the build but not in the workbook. Re-model rarity weights, pity, chest weights, pack price and the collection pace target, and add the cosmetic sink. This also depends on the opening-engagement redesign (GDD Q4), which may change the coin scale.
-12. **Cosmetic prices.** The prices in 8.8 are placeholders. Derive them from a target (e.g. one cosmetic per 1-2 days of play) during the re-tune.
+2. **Login clock abuse.** Changing the system date grants extra login days. Accept, or require monotonic time.
+3. **Utility rewards do not scale.** Upgrades have no cap, so the utility share falls from 35% (day 1) to 19.5% (day 56). Option: pay "N hours of current passive rate" for To-dos and focus. Decide before the playtest.
+4. **Player profile is a guess.** Session count, gaps and spending shares drive the pacing. Replace them with device-test data.
+5. **Expected values only.** With 7% System Memory and pity at 70, individual players differ by weeks. Run a Monte Carlo pass before the user study.
+6. **Manual exploration and chest unlock (GDD Q19, Q21).** The Long Run model assumes auto exploration and chest finding from day 1. How much a manual trip pays, and when chest finding unlocks, are not modelled yet.
+7. **Decoration and look prices.** Only the three era buildings are priced. Normal buildings, decorations and looks (8.8 placeholders) need prices from a target, e.g. one cosmetic every 1-2 days.
+8. **After the soft ending.** No-cap upgrades and decorations keep a coin sink, but every draw becomes a duplicate. Later: a new archive set or a new cycle after the cyber era.
+9. **Tutorial chest and the 3 slots.** The build places the tutorial chest in a free chest area but does not count it as one of the 3 island slots; normal search starts at 0 found chests when onboarding ends.
+10. **v1 sheets.** `Sources & Sinks`, `Upgrades`, `Constraint Checks`, `7-Day Sim`, `Timeline` and the MVP sheets still model v1 and the MVP. Decide whether to retire them once Long Run is playtested.
 
-## Appendix: working notes
+## Appendix A: working notes (v1 derivation)
 
 Merged from the former Economy_Draft_Notes.md (2026-11-22). How the numbers were derived and how to change them.
 
@@ -470,6 +436,7 @@ Merged from the former Economy_Draft_Notes.md (2026-11-22). How the numbers were
 | Timeline | One row per hour (168), for the time-lapse demo. Light-blue headers = chart series; Events column = caption text; milestones under the table |
 | MVP Summary | MVP subset: daily pacing, sources/sinks, 10-minute demo (fresh install) coin flow, demo tiers 1x / 60x / 1800x, QA reference per game hour, 22 MVP checks, Coin Rate ladder. Reads Params column F (`M_` names) |
 | MVP Timeline | Same hourly model on the MVP column |
+| Long Run | v2 full design: 8 weeks, one row per day (income by source, upgrade / pet / era levels from the spending shares, expected archive cards per set), milestones and 10 checks in columns AL:AM. Reads Params rows 77+ (`V2_` names) |
 
 MVP subset: Params column F holds the MVP value of every parameter. Orange = changed for the MVP (with the reason in column G); green = same as full. Change the full design in column B and the MVP follows, except for the orange cells.
 
@@ -479,6 +446,8 @@ Pity model: `Pity_Special` = N draws without a new Special -> the next draw is a
 
 ### A.4 Change log
 
+- 2026-12-01 (Yaxin, GDD v1.1): v2 full design for an 8-week soft ending. 54 cards = 3 archive sets of 18 (rarity 72 / 21 / 7, pity 70); chest weights 70 / 25 / 5; upgrades without a level cap (exponential cost, even effect; exploration and luck multiplicative so they never reach 0 or 100%); pets are the automatic trash clearing with levels (60 min x 0.9 per level, offline too); era buildings 8,000 / 40,000 / 95,000; Blueprints unlock rare decorations free; monuments per set; cards give no stat bonus. Workbook: new Params block (rows 77+) and Long Run sheet, 10 of 10 checks pass. Game renamed Meanwhile.
+
 - 2026-11-30 (Yaxin, Phase 2 Scope P7 / P8): the build has a working Pomodoro (section 8.10). Default 25 / 5 with a 15-min long break after every 4, optional 50 / 10; 24 coins per focus minute (full-design rate); 30% early-end rule also for a real exit; daily cap of 100 rewarded focus minutes; demo speed capped at 60x. Replaces the 200-coin placeholder. Workbook: `Pomo_Work_Min` 25, `Pomos_Per_Day` 2 (both columns), new `Pomo_Daily_Cap_Min` 100 and check 20; full-design checks all pass; MVP check "Coin Rate not maxed in week 1" fails (level 20 on day 7), left to the re-tune.
 - 2026-11-21 (doc sync with the prototype, workbook unchanged): the build uses 54 cards (18 / 18 / 18, D6 changed 11-07), sells blind packs (3,000) in the Collection and cosmetics at placeholder prices (section 8.8). Pity worst case corrected to draw 78 for 3 Specials (the 26th draw is forced). The workbook's MVP pacing still assumes 9 cards and no shop: re-tune pending (open question 11).
 - 2026-11-01 (GDD 3.3): full-design Pomodoro is an independent tool (not tied to zones, keeps running when the player leaves a zone), default 45 min, pause and skip allowed. `Pomo_Work_Min` 25 -> 45. New `Pomo_Coins_Per_Min` = 24 (unchanged rule); `Pomo_Reward` is now derived (45 x 24 = 1,080, was 600). Profile `Pomos_Per_Day` 2 -> 1, so daily focus time stays about the same (50 -> 45 min) and fits in 1.5 h online. Early end and skip follow one rule: >= 30% active (13.5 min), paid pro rata. Utility share 31.8% at start, 22.4% fully upgraded; all checks still pass. MVP is unchanged (Pomodoro icon only).
@@ -486,3 +455,139 @@ Pity model: `Pity_Special` = N draws without a new Special -> the next draw is a
 - 2026-11-01 (Yaxin): open question 1 closed. Early end or skip at >= 30% pays pro rata to active focus time (same coins per minute); below 30% pays nothing (with the warning prompt); full completion pays the full reward. Matches `Pomo_Prorate` = 1, so no number or check changed. Remaining open questions renumbered.
 - 2026-11-01: pets are a shop cosmetic counted as skins (no stat effect); listed under the skins sink, prices not set.
 - 2026-11-01 (Yaxin): only one island; island themes are island skins sold in the shop. Cosmetics sink = character skin colors, pets, island skins / decorations (no stat effect, prices not set). Open questions reworded from "new island" to "new card pool or seasonal pool, new island skin".
+
+## Appendix B: v1 one-week study model (November 2026)
+
+The v1 full-design model: a 9-card pool (5 / 3 / 1), capped upgrades and a one-week study. Kept for reference; the workbook sheets Sources & Sinks, Upgrades, Constraint Checks, 7-Day Sim and Timeline still compute it.
+
+### B.3 Sources and Sinks
+
+#### 3.1 Sources (typical day, day 2+)
+
+| Source | Coins/day at start | Share | Coins/day fully upgraded | Share | Coins per hour (24 h day) at start |
+|---|---|---|---|---|---|
+| Passive | 2,400 | 31% | 4,800 | 44% | 100 |
+| Chest coins | 1,685 | 22% | 2,363 | 22% | 70 |
+| To-do | 1,250 | 16% | 1,250 | 12% | 52 |
+| Pomodoro (2 x 25 min) | 1,200 | 15% | 1,200 | 11% | 50 |
+| Daily login | 300 | 4% | 300 | 3% | 13 |
+| Duplicates | 918 | 12% | 918 | 8% | 38 |
+| **Total** | **7,753** | | **10,832** | | **323** |
+
+- Utility share (To-do + Pomodoro): **32% at start, 23% fully upgraded** (workbook, November 30; was 32% / 22% with 1 x 45 min).
+- Per online hour (1.5 h/day) the base day is worth about 4,890 coins.
+- Chests: 4.8/day at start, 7.7/day with max exploration.
+
+#### 3.2 Sinks
+
+| Sink | Coins | Days of base income |
+|---|---|---|
+| Coin rate, all 10 levels | 44,540 | 6.1 |
+| Exploration, all 5 levels | 10,550 | 1.4 |
+| Luck, all 5 levels | 15,810 | 2.2 |
+| **All upgrades** | **70,900** | **9.7** |
+| One blind pack | 3,000 | 0.4 |
+| Skins: character skin colors, pets, island skins / decorations | Out of MVP; prices not set | - |
+
+Skins (character skin colors, pets, island skins and decorations) are cosmetic shop items with no stat effect. There is only one island; island themes are sold as island skins. Because skins have no stat effect, they never change passive income, chests or luck. They are a late sink for coins once upgrades run out; price them after the post-MVP pool size is known.
+
+### B.4 Upgrade Curve
+
+Cost of level L = ROUND(Base x Growth^(L-1), -1). The effect grows linearly while the cost grows exponentially, so every upgrade pays back more slowly than the one before.
+
+| Level | Coin rate cost | Coins/h after | Exploration cost | Discovery h after | Luck cost | Card / pack weight after |
+|---|---|---|---|---|---|---|
+| 1 | 500 | 110 | 800 | 4.6 | 1,000 | 21.5% / 2.4% |
+| 2 | 730 | 120 | 1,200 | 4.2 | 1,600 | 23.0% / 2.8% |
+| 3 | 1,050 | 130 | 1,800 | 3.8 | 2,560 | 24.5% / 3.2% |
+| 4 | 1,520 | 140 | 2,700 | 3.4 | 4,100 | 26.0% / 3.6% |
+| 5 | 2,210 | 150 | 4,050 | 3.0 | 6,550 | 27.5% / 4.0% |
+| 6 | 3,200 | 160 | - | - | - | - |
+| 7 | 4,650 | 170 | - | - | - | - |
+| 8 | 6,740 | 180 | - | - | - | - |
+| 9 | 9,770 | 190 | - | - | - | - |
+| 10 | 14,170 | 200 | - | - | - | - |
+
+### B.5 Chests, Packs, Rarity and Duplicates
+
+#### 5.1 Chest reward slots (each chest rolls 3 slots)
+
+| Slot result | Weight (luck 0) | Weight (luck 5) | Payout |
+|---|---|---|---|
+| Coins | 78% | 68.5% | 150 coins |
+| Card | 20% | 27.5% | 1 card |
+| Blind pack | 2% | 4% | 5 cards |
+
+- Expected per chest at luck 0: 2.3 coin slots (351 coins) and 0.9 cards.
+- Worst chest: 3 coin slots = 450 coins (GDD floor).
+
+#### 5.2 Rarity (per card drawn, packs included)
+
+| Rarity | Cards in pool | Weight | Chance of one specific card |
+|---|---|---|---|
+| Common (silver-gray) | 5 | 79% | 15.8% |
+| Treasured (gold) | 3 | 20% | 6.7% |
+| Special (purple) | 1 | 1% | 1.0% (guaranteed by draw 100) |
+
+#### 5.3 Duplicates
+
+| Rarity | Coins per duplicate | 5 duplicates vs pack price |
+|---|---|---|
+| Common | 50 | 250 < 3,000 |
+| Treasured | 100 | 500 < 3,000 |
+| Special | 250 | 1,250 < 3,000 |
+
+Expected duplicate return per pack is 310 coins (about 10% of the price), so packs can never fund packs.
+
+### B.6 Constraint Checks
+
+All 20 checks pass with the current parameters (`Constraint Checks` sheet; check 20 "typical daily focus fits the Pomodoro cap" added November 30: 50 <= 100 min).
+
+| Rule | Result | Values |
+|---|---|---|
+| 5 Special duplicates < 1 pack | Pass | 1,250 < 3,000 |
+| Duplicate value rises with rarity | Pass | 50 < 100 < 250 |
+| Minimum chest = 3 coin rewards (coin weight > 0 at max luck) | Pass | 450 coins; coin weight 68.5% |
+| Offline = rate x min(t, 24 h) | Pass | 30 h away pays 2,400; 8 h pays 800 |
+| No loop: all-Special pack of duplicates < pack price | Pass | 1,250 < 3,000 |
+| No loop: expected duplicate return < pack price | Pass | 310 < 3,000 |
+| Rarity weights sum to 100% | Pass | 100% |
+| Exploration / luck do not change passive rate | Pass | - |
+| Utility share >= 25% at start | Pass | 31.6% |
+| Utility share >= 20% fully upgraded | Pass | 22.6% |
+| Passive share >= 20% at start | Pass | 32.7% |
+| Pomodoro early end pays no more per minute than full | Pass | 24 = 24 coins/min |
+| To-do cap covers typical use | Pass | 10 >= 5 |
+| First upgrade in session 1 | Pass | 800 >= 500 |
+| First blind pack on day 1 | Pass | Tutorial pack |
+| Collection not finished before about day 7 | Pass | P(complete after day 6) = 49% |
+| Collection close by day 7 | Pass | 8.5 of 9 cards expected |
+| Upgrades not all bought in week 1 | Pass | 17 of 20 |
+
+### B.7 Seven-Day Pacing
+
+#### 7.1 Daily summary (expected values)
+
+| Day | Coins earned | Upgrades owned (end) | Coin rate lvl | Shop packs (total) | Chests found | Cards owned (of 9) | P(complete) |
+|---|---|---|---|---|---|---|---|
+| 1 | 5,513 | 5 | 3 | 0 | 2.8 + tutorial | 5.3 | 0% |
+| 2 | 7,719 | 8 | 4 | 1 | 5.2 | 7.2 | 5% |
+| 3 | 8,378 | 11 | 5 | 1 | 5.7 | 7.6 | 12% |
+| 4 | 8,630 | 13 | 6 | 2 | 6.3 | 8.1 | 25% |
+| 5 | 9,495 | 15 | 6 | 3 | 7.1 | 8.3 | 39% |
+| 6 | 9,885 | 16 | 7 | 4 | 7.7 | 8.5 | 49% |
+| 7 | 10,051 | 17 | 7 | 4 | 7.7 | 8.5 | 54% |
+
+#### 7.2 Time-lapse milestones (`Timeline` sheet, hourly, hour 0 = install at 08:00)
+
+| Hour | Day / time | Event |
+|---|---|---|
+| 0 | Day 1 08:00 | Install, tutorial chest, first upgrade |
+| 6 | Day 1 14:00 | First island chest opened; half the collection (mostly from the tutorial pack) |
+| 24 | Day 2 08:00 | Three chests waiting after the night |
+| 37 | Day 2 21:00 | First shop pack |
+| 48 | Day 3 08:00 | 10 upgrades owned, coin rate level 5 |
+| 144 | Day 7 08:00 | Collection complete for half of players |
+| 167 | Day 8 07:00 | End: 42 chests opened, 62,423 coins earned, 17 upgrades |
+
+The Timeline sheet has one row per hour (168 rows). It holds coin balance, cumulative coins per source, chests found and opened, expected cards owned, upgrade levels and an event label, ready for an animated chart.
