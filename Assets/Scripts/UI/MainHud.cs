@@ -110,7 +110,7 @@ namespace RayneoIdle.UI
                 new Vector2(UiFactory.CanvasWidthPx, UiFactory.CanvasHeightPx));
 
             // top-left: coins
-            UiFactory.CreatePixelImage(mainRt, "Coin icon", PixelCanvas.FromSprite(PixelSprites.Coin), 3f,
+            coinIcon = UiFactory.CreatePixelImage(mainRt, "Coin icon", PixelCanvas.FromSprite(PixelSprites.Coin), 3f,
                 new Vector2(0, 1), new Vector2(0, 1), new Vector2(m, -m - 2));
             coinsText = UiFactory.CreateText(mainRt, "Coins", 24, Palette.Accent, TextAnchor.UpperLeft,
                 new Vector2(0, 1), new Vector2(0, 1), new Vector2(m + 32, -m), new Vector2(320, 30));
@@ -143,6 +143,11 @@ namespace RayneoIdle.UI
             framePc.RectOutline(0, 0, framePc.Width, framePc.Height, Palette.Accent);
             frameFocusTex = framePc.ToTexture();
 
+            // Dock = toolbar slots + label. Its own rect so work mode can slide it down (zone list and arrow stay).
+            dockRt = UiFactory.CreateRect(toolbarRt, "Dock", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero,
+                new Vector2(UiFactory.CanvasWidthPx, UiFactory.CanvasHeightPx));
+            dockGroup = dockRt.gameObject.AddComponent<CanvasGroup>();
+
             AddTool(ToolId.Anchors, "Anchors", PixelSprites.IconAnchor);
             AddTool(ToolId.Todo, "To-do", PixelSprites.IconTodo);
             AddTool(ToolId.Collection, "Collection", PixelSprites.IconChest);
@@ -154,12 +159,12 @@ namespace RayneoIdle.UI
             for (int i = 0; i < tools.Count; i++)
             {
                 float x = -total / 2 + i * (SlotPx + SlotGapPx);
-                tools[i].frame = UiFactory.CreatePixelImage(toolbarRt, $"Slot {tools[i].id}", frameFocusTex, IconPxPerTexel,
+                tools[i].frame = UiFactory.CreatePixelImage(dockRt, $"Slot {tools[i].id}", frameFocusTex, IconPxPerTexel,
                     new Vector2(0.5f, 0), new Vector2(0, 0), new Vector2(x, m));
-                tools[i].image = UiFactory.CreatePixelImage(toolbarRt, $"Icon {tools[i].id}", PixelCanvas.FromSprite(tools[i].icon), IconPxPerTexel,
+                tools[i].image = UiFactory.CreatePixelImage(dockRt, $"Icon {tools[i].id}", PixelCanvas.FromSprite(tools[i].icon), IconPxPerTexel,
                     new Vector2(0.5f, 0), new Vector2(0, 0), new Vector2(x + 4, m + 4));
             }
-            labelText = UiFactory.CreateText(toolbarRt, "Tool label", UiFactory.AuxFont, Palette.Main, TextAnchor.LowerCenter,
+            labelText = UiFactory.CreateText(dockRt, "Tool label", UiFactory.AuxFont, Palette.Main, TextAnchor.LowerCenter,
                 new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, m + SlotPx + 6), new Vector2(240, 24));
             // upper left, under the coins: current zone + its first todos (demo step 4: "shown at upper left").
             // In toolbarRt, so it hides while a panel uses the center zone.
@@ -186,6 +191,9 @@ namespace RayneoIdle.UI
                 new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(12, 0));
             barFill.rectTransform.sizeDelta = new Vector2(0, BarHeightPx - 8);
 
+            // Work mode: state + input (layout below in UpdateWorkLayout / UpdateZoneTodos).
+            workView = new WorkView(this, todoService);
+
             SetFocus(0);
         }
 
@@ -206,12 +214,39 @@ namespace RayneoIdle.UI
             if (todoService == null) { zoneHeader.text = ""; zoneTodos.text = ""; return; }
             var zone = todoService.CurrentZone;
             var list = todoService.Visible;
+            float m = UiFactory.MarginPx;
+            if (WorkMode)
+            {
+                // Work mode: the list takes the top-left corner (coins are hidden), up to 5 rows, focus marked.
+                zoneHeader.rectTransform.anchoredPosition = new Vector2(m, -m);
+                zoneTodos.rectTransform.anchoredPosition = new Vector2(m, -m - 26);
+                zoneTodos.rectTransform.sizeDelta = new Vector2(360, 140);
+                zoneHeader.text = zone == Todo.TodoZone.General ? "To-do" : todoService.ZoneDisplayName(zone);
+                workView.ClampFocus();
+                int first = Mathf.Clamp(workView.Focus - 2, 0, Mathf.Max(0, list.Count - 5));
+                var wb = new System.Text.StringBuilder();
+                for (int i = first; i < list.Count && i < first + 5; i++)
+                {
+                    string s = list[i].displayText;
+                    string line = Todo.TodoPriorities.Marker(list[i].priority) + (s.Length > 28 ? s.Substring(0, 27) + "…" : s);
+                    if (i == workView.Focus) wb.AppendLine($"<color=#44FF66>> {line}</color>");
+                    else if (list[i].priority == Todo.TodoPriority.Low) wb.AppendLine($"<color=#7FA8B8>- {line}</color>");
+                    else wb.AppendLine("- " + line);
+                }
+                if (list.Count == 0) wb.Append("<color=#7FA8B8>No to-dos here</color>");
+                else if (list.Count > first + 5) wb.Append($"<color=#7FA8B8>+{list.Count - first - 5} more</color>");
+                zoneTodos.text = wb.ToString().TrimEnd();
+                return;
+            }
+            zoneHeader.rectTransform.anchoredPosition = new Vector2(m, -m - 62);
+            zoneTodos.rectTransform.anchoredPosition = new Vector2(m, -m - 86);
+            zoneTodos.rectTransform.sizeDelta = new Vector2(300, 80);
             zoneHeader.text = zone == Todo.TodoZone.General ? (list.Count > 0 ? "To-do" : "") : todoService.ZoneDisplayName(zone);
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < list.Count && i < 3; i++)
             {
                 string s = list[i].displayText;
-                sb.AppendLine("- " + (s.Length > 24 ? s.Substring(0, 23) + "…" : s));
+                sb.AppendLine("- " + Todo.TodoPriorities.Marker(list[i].priority) + (s.Length > 24 ? s.Substring(0, 23) + "…" : s));
             }
             if (list.Count > 3) sb.Append($"+{list.Count - 3} more");
             zoneTodos.text = sb.ToString().TrimEnd();
@@ -220,7 +255,7 @@ namespace RayneoIdle.UI
         private void UpdateProgress(bool mapVisible)
         {
             // Map in view: the map shows its own progress row above it, so the HUD row hides (device test 4).
-            bool show = map != null && map.ShowProgress && !panelOpen && !CardOpen && !mapVisible;
+            bool show = map != null && map.ShowProgress && !panelOpen && !CardOpen && !mapVisible && !WorkMode;
             progressRt.gameObject.SetActive(show);
             if (!show) return;
             progressRt.anchoredPosition = new Vector2(0, mapVisible ? ProgressMapViewY : ProgressAboveToolbarY);
@@ -268,6 +303,9 @@ namespace RayneoIdle.UI
                 {
                     if (p == RayneoIdle.Pomodoro.PomodoroPhase.ShortBreak) Toast($"Break {session.Config.pomodoroShortBreakMinutes:0} min");
                     else if (p == RayneoIdle.Pomodoro.PomodoroPhase.LongBreak) Toast($"Long break {session.Config.pomodoroLongBreakMinutes:0} min");
+                    // Trigger: focus starts -> work view; its break -> back to the normal HUD (only if focus opened it).
+                    if (p == RayneoIdle.Pomodoro.PomodoroPhase.Focus && session.Config.workViewDuringFocus) EnterWorkView(true);
+                    else if (p != RayneoIdle.Pomodoro.PomodoroPhase.Focus && workView.OpenedByFocus) ExitWorkView();
                 };
                 pomodoro.OnBreakCompleted += () => Toast("Break over");
             }
@@ -310,10 +348,13 @@ namespace RayneoIdle.UI
             // Arrow only, no text (Yaxin): also forced on by onboarding while it asks the user to look right.
             bool showArrow = map != null && (chestWaiting || ForceMapArrow) && !mapVisible
                              && Mathf.Repeat(Time.unscaledTime, arrowBlinkSeconds * 2) < arrowBlinkSeconds;
-            arrow.enabled = showArrow;
+            arrow.enabled = showArrow && !WorkMode;
             arrowLabel.text = "";
 
             labelText.text = tools[focus].label;
+            workView.Passive = mapVisible || panelOpen || CardOpen;
+            HandleWorkKey();
+            UpdateWorkLayout();
             UpdatePomodoro();
             UpdateZoneTodos();
             UpdateProgress(mapVisible);
@@ -343,6 +384,8 @@ namespace RayneoIdle.UI
                 case GameAction.Prev: SetFocus(focus - 1); return true;
                 case GameAction.Next: SetFocus(focus + 1); return true;
                 case GameAction.Confirm: Activate(tools[focus].id); return true;
+                // Trigger: swipe down on the main HUD -> work mode (toolbar slides away, to-dos stay on the left).
+                case GameAction.Down: EnterWorkView(); return true;
                 default: return false;
             }
         }
@@ -402,6 +445,76 @@ namespace RayneoIdle.UI
         {
             toolbarRt.gameObject.SetActive(!panelOpen && !CardOpen); // tutorial cards also need the space
             this.panelOpen = panelOpen;
+        }
+
+        // ================================================================ work view
+
+        private RawImage coinIcon;
+        private WorkView workView;
+        private RectTransform dockRt;
+        private CanvasGroup dockGroup;
+        private float dockY; // 0 = shown, DockHiddenY = slid down
+
+        [Header("Work mode")]
+        [Tooltip("Optional hardware button that toggles work mode (e.g. a button on the glasses, if Android reports " +
+                 "it to apps). None = gestures only. Turn on Log Keys to see which KeyCode a button sends.")]
+        [SerializeField] private KeyCode workToggleKey = KeyCode.None;
+        [Tooltip("Logs every key / button the app receives ([HUD] key ...), to find the KeyCode for Work Toggle Key.")]
+        [SerializeField] private bool logKeys = false;
+        [Tooltip("Pixels per second the toolbar slides.")]
+        [SerializeField] private float dockSlideSpeed = 700f;
+
+        private float DockHiddenY => -(UiFactory.MarginPx + SlotPx + 40f);
+
+        private void HandleWorkKey()
+        {
+            if (logKeys && Input.anyKeyDown)
+                foreach (KeyCode k in System.Enum.GetValues(typeof(KeyCode)))
+                    if (Input.GetKeyDown(k)) Debug.Log($"{LogTag} key {k}");
+            if (workToggleKey == KeyCode.None || !Input.GetKeyDown(workToggleKey)) return;
+            if (WorkMode) ExitWorkView(); else EnterWorkView();
+        }
+
+        /// <summary>The work view is open (minimal HUD while working).</summary>
+        public bool WorkMode => workView != null && workView.IsOpen;
+
+        /// <summary>Opens the work view. byFocus: opened by a Pomodoro focus start (its break closes it again).</summary>
+        public void EnterWorkView(bool byFocus = false)
+        {
+            if (workView == null || WorkMode) return;
+            workView.Open(byFocus);
+            Toast("Work mode: swipe up for the menu");
+        }
+
+        public void ExitWorkView() => workView?.Close();
+
+        // Work mode: the dock slides down and fades out, then switches off (world-space canvases do not clip,
+        // so a slid-out dock would still be drawn). Coin block, badge and chest bar hide; Pomodoro + toasts stay.
+        private void UpdateWorkLayout()
+        {
+            bool work = WorkMode;
+            float target = work ? DockHiddenY : 0f;
+            if (!work && !dockRt.gameObject.activeSelf) dockRt.gameObject.SetActive(true);
+            dockY = Mathf.MoveTowards(dockY, target, dockSlideSpeed * Time.unscaledDeltaTime);
+            dockRt.anchoredPosition = new Vector2(0, dockY);
+            dockGroup.alpha = 1f - Mathf.Clamp01(dockY / DockHiddenY);
+            if (work && Mathf.Approximately(dockY, target) && dockRt.gameObject.activeSelf) dockRt.gameObject.SetActive(false);
+
+            coinIcon.enabled = !work;
+            coinsText.enabled = !work;
+            rateText.enabled = !work;
+            badgeText.enabled = !work;
+            if (work) progressRt.gameObject.SetActive(false);
+
+            // Toasts: top center normally; in work mode at the bottom (the dock's free space), clear of the list.
+            var tr = toastText.rectTransform;
+            var anchor = work ? new Vector2(0.5f, 0) : new Vector2(0.5f, 1);
+            if (tr.anchorMin != anchor)
+            {
+                tr.anchorMin = tr.anchorMax = tr.pivot = anchor;
+                tr.anchoredPosition = new Vector2(0, work ? UiFactory.MarginPx : -UiFactory.MarginPx);
+                toastText.alignment = work ? TextAnchor.LowerCenter : TextAnchor.UpperCenter;
+            }
         }
 
         private bool panelOpen;

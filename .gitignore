@@ -30,3 +30,4 @@ sysinfo.txt
 *.unitypackage
 *.app
 crashlytics-build.properties
+notion.local.json

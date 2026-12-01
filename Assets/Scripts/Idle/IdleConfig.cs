@@ -31,6 +31,14 @@ namespace RayneoIdle.Idle
         // ---------- To-do ----------
         /// <summary>Coins for finishing one To-do.</summary>
         public double todoReward = 320;
+        /// <summary>High priority to-do: reward x this, for the first <see cref="todoHighBonusPerDay"/> High finishes a day.</summary>
+        public double todoHighMultiplier = 2;
+        /// <summary>Low priority to-do: reward x this.</summary>
+        public double todoLowMultiplier = 0.5;
+        /// <summary>Daily cap of High bonuses, so marking everything High does not pay (later High finishes pay like Normal).</summary>
+        public int todoHighBonusPerDay = 3;
+        /// <summary>True: the work view (zone name on top, to-dos at the bottom) opens by itself when a Pomodoro focus starts.</summary>
+        public bool workViewDuringFocus = true;
 
         // ---------- Pomodoro (focus timer tool) ----------
         /// <summary>Minutes of one focus session.</summary>

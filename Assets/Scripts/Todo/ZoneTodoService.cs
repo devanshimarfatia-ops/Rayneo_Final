@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RayneoIdle.Game;
 using RayneoIdle.Zones;
 using UnityEngine;
@@ -9,11 +10,17 @@ namespace RayneoIdle.Todo
     /// <summary>A system todo as the game shows it.</summary>
     public struct ZoneTodo
     {
+        /// <summary>Key: system to-do = creation timestamp; Notion task = NotionTodoSource.KeyOf(page id) (negative).</summary>
         public long timestamp;
         public TodoZone zone;
         /// <summary>Text without the "(Zone)-" prefix.</summary>
         public string displayText;
+        /// <summary>System to-do only.</summary>
         public RemoteTodo raw;
+        public TodoPriority priority;
+        public TodoSource source;
+        /// <summary>Notion task only.</summary>
+        public NotionTask notion;
     }
 
     /// <summary>
@@ -25,6 +32,12 @@ namespace RayneoIdle.Todo
     /// - New todo: StartVoiceCreate() opens the system voice screen; our app pauses. On resume the list is
     ///   re-read and any new timestamp is renamed to "(Zone)-text" with todoEdit (unless the zone is General).
     /// - Finish: todoSetFinished + IdleCore.RewardTodo(), paid once per todo timestamp (saved list).
+    /// - Notion (NotionTodoSource, optional): open tasks of a Notion database are merged into the same list.
+    ///   Zone = the task's Zone select (anchor name) or a "(Zone)-" title prefix; priority = its Priority select.
+    ///   Finishing ticks Done in Notion.
+    /// - Priority: Notion tasks keep it in Notion; voice to-dos in SaveData.todoPriorities. The list is sorted
+    ///   High -> Normal -> Low, oldest first inside a priority. The reward is scaled by priority (IdleConfig:
+    ///   todoHighMultiplier for the first todoHighBonusPerDay High finishes of a day, todoLowMultiplier).
     /// </summary>
     public class ZoneTodoService : MonoBehaviour
     {
@@ -63,6 +76,17 @@ namespace RayneoIdle.Todo
         private TodoZone voiceZone;
 
         private bool modeBound;
+        private NotionTodoSource notion;
+
+        /// <summary>The Notion source (always present; Configured = false without notion.json).</summary>
+        public NotionTodoSource Notion => notion;
+
+        private void Awake()
+        {
+            notion = GetComponent<NotionTodoSource>();
+            if (notion == null) notion = gameObject.AddComponent<NotionTodoSource>();
+            notion.OnTasksChanged += RebuildVisible;
+        }
 
         private void OnEnable()
         {
@@ -166,17 +190,107 @@ namespace RayneoIdle.Todo
             RebuildVisible();
         }
 
+        /// <summary>Refresh + ask Notion for a sync (async; the list updates again when it arrives).</summary>
+        public void RefreshAll()
+        {
+            Refresh();
+            notion?.RequestSync();
+        }
+
+        private bool ShowInCurrentZone(TodoZone zone) =>
+            zone == CurrentZone || (zone == TodoZone.General && (CurrentZone == TodoZone.General || showGeneralInsideZones));
+
         private void RebuildVisible()
         {
-            visible.Clear();
+            var all = new List<ZoneTodo>();
             foreach (var t in unfinished)
             {
                 var zone = ZoneTag.Parse(t.text, Names, out string body);
-                bool show = zone == CurrentZone || (zone == TodoZone.General && (CurrentZone == TodoZone.General || showGeneralInsideZones));
-                if (show) visible.Add(new ZoneTodo { timestamp = t.timestamp, zone = zone, displayText = body, raw = t });
+                if (ShowInCurrentZone(zone))
+                    all.Add(new ZoneTodo { timestamp = t.timestamp, zone = zone, displayText = body, raw = t,
+                                           priority = SavedPriority(t.timestamp), source = TodoSource.System });
             }
-            visible.Sort((a, b) => a.timestamp.CompareTo(b.timestamp));
+            if (notion != null && notion.Configured)
+            {
+                foreach (var n in notion.Tasks)
+                {
+                    // Zone: the Zone select (anchor name or default name), else a "(Zone)-" title prefix.
+                    var zone = ZoneTag.Parse(n.title, Names, out string body);
+                    if (!string.IsNullOrWhiteSpace(n.zoneName)) zone = ZoneFromName(n.zoneName);
+                    if (ShowInCurrentZone(zone))
+                        all.Add(new ZoneTodo { timestamp = n.key, zone = zone, displayText = body, priority = notion.PriorityOf(n),
+                                               source = TodoSource.Notion, notion = n });
+                }
+            }
+            // High first; inside a priority voice to-dos oldest first, then Notion in database order (stable sort).
+            visible.Clear();
+            visible.AddRange(all.Select((t, i) => (t, i))
+                                .OrderByDescending(x => x.t.priority)
+                                .ThenBy(x => x.t.source == TodoSource.System ? x.t.timestamp : long.MaxValue)
+                                .ThenBy(x => x.i)
+                                .Select(x => x.t));
             OnListChanged?.Invoke();
+        }
+
+        /// <summary>Anchor name ("Desk", "Work", ...) to zone; unknown names = General.</summary>
+        private TodoZone ZoneFromName(string name)
+        {
+            var z = ZoneTag.Parse($"({name})-x", Names, out _);
+            return z;
+        }
+
+        // ------------------------------------------------------------------ priority
+
+        private TodoPriority SavedPriority(long key)
+        {
+            var list = GameSession.Instance?.Data.todoPriorities;
+            if (list == null) return TodoPriority.Normal;
+            var e = list.Find(p => p.key == key);
+            return e != null ? (TodoPriority)e.priority : TodoPriority.Normal;
+        }
+
+        /// <summary>Sets a to-do's priority: written to Notion for Notion tasks, saved in the game for voice to-dos.</summary>
+        public void SetPriority(ZoneTodo todo, TodoPriority priority)
+        {
+            if (todo.source == TodoSource.Notion)
+            {
+                notion.SetPriority(todo.notion, priority); // fires OnTasksChanged -> RebuildVisible
+                return;
+            }
+            var session = GameSession.Instance;
+            if (session == null) return;
+            session.Data.todoPriorities ??= new List<TodoPriorityEntry>();
+            var list = session.Data.todoPriorities;
+            list.RemoveAll(p => p.key == todo.timestamp);
+            if (priority != TodoPriority.Normal) list.Add(new TodoPriorityEntry { key = todo.timestamp, priority = (int)priority });
+            session.Save();
+            RebuildVisible();
+        }
+
+        /// <summary>High finishes left today that still get the High multiplier.</summary>
+        public int HighBonusLeftToday
+        {
+            get
+            {
+                var s = GameSession.Instance;
+                if (s == null) return 0;
+                int used = s.Data.highBonusDay == Today ? s.Data.highBonusCount : 0;
+                return Mathf.Max(0, s.Config.todoHighBonusPerDay - used);
+            }
+        }
+
+        private static string Today => DateTime.Now.ToString("yyyy-MM-dd");
+
+        // Reward multiplier for a finish; uses up one daily High bonus.
+        private double TakeMultiplier(TodoPriority p, GameSession s)
+        {
+            var cfg = s.Config;
+            if (p == TodoPriority.Low) return cfg.todoLowMultiplier;
+            if (p != TodoPriority.High) return 1.0;
+            if (s.Data.highBonusDay != Today) { s.Data.highBonusDay = Today; s.Data.highBonusCount = 0; }
+            if (s.Data.highBonusCount >= cfg.todoHighBonusPerDay) return 1.0; // cap reached: pays like Normal
+            s.Data.highBonusCount++;
+            return cfg.todoHighMultiplier;
         }
 
         // ------------------------------------------------------------------ create (voice)
@@ -278,10 +392,15 @@ namespace RayneoIdle.Todo
 
         // ------------------------------------------------------------------ finish
 
-        /// <summary>Marks the todo finished in the system app and pays the To-do reward once.</summary>
+        /// <summary>Marks the todo finished (system app or Notion) and pays the To-do reward once, scaled by priority.</summary>
         public double Finish(ZoneTodo todo)
         {
-            if (!SystemTodoClient.SetFinished(todo.timestamp))
+            if (todo.source == TodoSource.Notion)
+            {
+                if (notion == null || todo.notion == null) return -1;
+                notion.SetDone(todo.notion); // optimistic: removed from the list at once, PATCH in the background
+            }
+            else if (!SystemTodoClient.SetFinished(todo.timestamp))
             {
                 Debug.LogWarning($"{LogTag} todoSetFinished failed for {todo.timestamp}");
                 return -1;
@@ -295,12 +414,13 @@ namespace RayneoIdle.Todo
                 if (!rewarded.Contains(todo.timestamp))
                 {
                     rewarded.Add(todo.timestamp);
-                    paid = session.Core.RewardTodo();
+                    paid = session.Core.RewardTodo(TakeMultiplier(todo.priority, session));
+                    session.Data.todoPriorities?.RemoveAll(p => p.key == todo.timestamp);
                     session.Save();
                 }
             }
 
-            Debug.Log($"{LogTag} finished [{todo.zone}] {todo.displayText}, +{paid}");
+            Debug.Log($"{LogTag} finished [{todo.zone}] {todo.displayText} ({todo.priority}, {todo.source}), +{paid}");
             Refresh();
             OnTodoFinished?.Invoke(todo, paid);
             return paid;

@@ -18,6 +18,10 @@ namespace RayneoIdle.UI
     public class StartScreen : PanelBase
     {
         public override string Name => "Start";
+
+        /// <summary>Shown on the start screen.</summary>
+        public const string GameName = "Isle Do";
+        public const string Tagline = "Finish real to-dos, grow your island";
         public override string Hint => showingSettle ? "Tap to continue" : "Tap: start";
 
         /// <summary>Start was pressed: the game (and onboarding) may begin.</summary>
@@ -58,6 +62,14 @@ namespace RayneoIdle.UI
             startBox.big.text = "";
             startBox.name.text = "Start";
             startBox.name.fontSize = 30;
+
+            // Game name above the Start button, tagline under it (the three-box layout leaves both bands free).
+            var gameTitle = UiFactory.CreateText(startRt, "Game title", 36, Palette.Accent, TextAnchor.UpperCenter,
+                new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -12), new Vector2(PanelSize.x - 2 * Pad, 48));
+            gameTitle.text = GameName;
+            var tagline = UiFactory.CreateText(startRt, "Tagline", UiFactory.AuxFont, Palette.Secondary, TextAnchor.UpperCenter,
+                new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -BoxTop - BoxSize.y - 14), new Vector2(PanelSize.x - 2 * Pad, 26));
+            tagline.text = Tagline;
             startBox.name.color = Palette.Accent;
             startBox.name.rectTransform.anchoredPosition = new Vector2(0, 20);
             startBox.status.text = "";

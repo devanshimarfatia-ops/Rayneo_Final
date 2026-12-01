@@ -28,6 +28,11 @@ namespace RayneoIdle.Save
         /// and finished again, or finished in the system app and seen again here.
         /// </summary>
         public System.Collections.Generic.List<long> rewardedTodoTimestamps = new System.Collections.Generic.List<long>();
+        /// <summary>Priority of voice to-dos (the system To-do app has none). Normal = no entry.</summary>
+        public System.Collections.Generic.List<Todo.TodoPriorityEntry> todoPriorities = new System.Collections.Generic.List<Todo.TodoPriorityEntry>();
+        /// <summary>Daily High bonus counter (local date yyyy-MM-dd + how many were used that day).</summary>
+        public string highBonusDay = "";
+        public int highBonusCount;
 
         /// <summary>Anchor slot names (slot 1..3 = TodoZone Work / Bedroom / Kitchen). Used for the todo prefix (D3).</summary>
         public string[] zoneNames = { "Work", "Bedroom", "Kitchen" };

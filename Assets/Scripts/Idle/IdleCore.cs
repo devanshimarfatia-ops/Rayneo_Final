@@ -227,11 +227,15 @@ namespace RayneoIdle.Idle
         }
 
         /// <summary>Trigger: a To-do was marked finished in game (W7). Pays Config.todoReward.</summary>
-        public double RewardTodo()
+        public double RewardTodo() => RewardTodo(1.0);
+
+        /// <summary>To-do reward scaled by priority (ZoneTodoService picks the multiplier).</summary>
+        public double RewardTodo(double multiplier)
         {
             State.totalTodosRewarded++;
-            AddCoins(Config.todoReward, CoinSource.Todo);
-            return Config.todoReward;
+            double coins = System.Math.Round(Config.todoReward * System.Math.Max(0, multiplier));
+            AddCoins(coins, CoinSource.Todo);
+            return coins;
         }
 
         /// <summary>Trigger: the explorer finished clearing trash. Pays Config.trashCoinsPerUnit per trash unit.</summary>
