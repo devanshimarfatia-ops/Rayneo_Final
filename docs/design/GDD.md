@@ -712,52 +712,38 @@ Shenzhen Tomato Software Technology. (n.d.). *Focus To-Do: Focus timer & tasks* 
 
 # Design History
 
-This is the living design document of Meanwhile from version 1.1 on, also used as the Milestone D submission. English and Chinese versions are kept in sync. Versions up to 1.0.2 are in the previous GDD document; the MVP Scope, Phase 2 Scope and Economy Design tabs follow this tab. Open questions are marked **TO CONFIRM** or **TO VERIFY** and listed in 15.2, because the design is still in progress.
-
 ## Version 2.0 (December 2, 2026): Milestone D submission
 
-- The Milestone D submission. Everything below was added after version 1.4 on the same day.
-- APA references for the reference games, linked from the 1.2 heading. A new Usability Test tab records the Notion to-do link from Devanshi's branch: implemented in code, not yet verified on the glasses.
-- 2.4 describes one playtest step by step; 3.1 opens with the System binding; 15.3 lists external devices and apps, cloud sync and health status.
-- Roadmap: art unification, music and sound, the System's AI voice and a numbers-and-feel pass; final delivery at the end of April 2027.
-- Open items closed on December 2: Q5, Q6, Q7, Q8, Q9, Q11, Q12, Q15, Q16, Q19 and Q21. New sections: 9.6 Notifications and reminders, 9.7 Recovery and accessibility, 11.6 Privacy and 11.7 Tracking loss and permissions. The System speaks with an AI voice.
-- Long semicolon-chained paragraphs became bullet lists; Figure 11 shows the map sidebar concept; the one-sentence pitch now ends with the Player becoming the creator god.
+- Milestone D submission: APA references, the Usability Test tab (Notion), a playtest procedure, the roadmap focus, most open items closed, long paragraphs turned into bullet lists.
 
 ## Version 1.4 (December 2, 2026)
 
-- The System narrates the whole onboarding as a kaomoji face in a square frame; the HUD starts empty and each part appears when it is taught. Onboarding order: island first (clear 3 pieces of trash, search the empty ground, tutorial chest, a pack with one duplicate, the first upgrade), then the tools.
-- No tide: trash is scrap in the ruins of a city that an apocalyptic disaster wiped out; the island starts covered in 48 pieces.
-- The Player's upgrades move to the map's right sidebar (price on each box, one tap buys); Profile keeps Look and Pets.
-- Buildings: three per era on fixed plots, each with one bonus (coins, exploration, real-work coins); a new era's building replaces the old one; the era building unlocks the next era's buildings. Era buildings 8,000 / 30,000 / 45,000 / 70,000.
-- Player-facing terms: progress bar (was search bar), landmark (was era building), Wilderness Age (was wild land); the ages are capitalized names (Stone Age, Iron Age, Gunpowder Age, Cyber-Interstellar Age) and "age" replaces "era" as the generic word. The English opening lines were rewritten for English-speaking players.
+- System-led onboarding, no tide, upgrades on the map sidebar, buildings and landmarks, player-facing terms.
+
 ## Version 1.3 (December 1, 2026)
-- World: the Player wakes up among the ruins; the System is the narrator NPC; at the soft ending the Player becomes the creator god of this world, side by side with Meme, the god of emotions.
-- Eras: wild land, stone age, iron age, gunpowder age, cyber-interstellar age; era buildings 8,000 / 30,000 / 40,000 / 65,000.
-- The gold cards are now Odd Records (funny or absurd human deeds), story only; the rare Blueprint decorations are removed. Each monument shows the date and day it was earned.
-- Pets clear trash only while the app is open and sleep offline, so the 24 h offline cap holds.
+
+- Waking in the ruins, the creator god and Meme, five ages, Odd Records, pets sleep offline.
+
 ## Version 1.2 (December 1, 2026)
 
-- Restructured to read like a manual: overview, experience goals, world, core loop told as a day of play, then one chapter per system, and production chapters at the end. The question-and-answer section and the template sections that did not apply were removed.
-- Economy v2: soft ending in about 8 weeks, upgrades without a level cap, pets with levels that also clear offline.
-- The character on the island is the Player (you), no separate avatar or explorer. The game stays 2D (no 3D island). A more unified, warmer palette is planned for when the lenses support full color; final art will be drawn by the team.
+- Rewritten as a manual; economy v2; the Player is the island character; 2D only.
 
-## Version 1.1 (December 1, 2026): Milestone D submission
+## Version 1.1 (December 1, 2026)
 
-- Game renamed to **Meanwhile** (was "Meanwhile Isle").
-- Added experience goals (MDA, emotional goals), world and narrative (the System, Meme), characters and entities, the Discovery Archive card structure, monuments, a soft ending, audio direction, Semester 2 demo plan and roadmap, development challenges, and four diagrams.
+- Renamed to Meanwhile; new chapters for goals, world, entities, archive, ending, audio, demo and roadmap.
 
 ## Version 1.0.2 (November 30, 2026)
 
-- Pomodoro: default 25 / 5 with a long break after every 4, optional 50 / 10 preset; 24 coins per focus minute, 30% early-end rule, daily cap of 100 rewarded minutes.
+- Pomodoro lengths and rewards.
 
 ## Version 1.0 (November 22, 2026)
 
-- Phase 2: trash and gradual automation, map size and map pointer, clear-trash onboarding step. The MVP loop runs on the glasses.
+- Phase 2: trash, automation and the map pointer.
 
 ## Version 0.9 (November 21, 2026)
 
-- Synced with the prototype: HUD layout, body-following map, anchor slots, Start screen and offline earnings window, reward window, 54-card set, Profile, RayNeo palette.
+- Synced with the prototype.
 
 ## Version 0.8 (November 1, 2026)
 
-- Card reveal and silhouettes, zone-tagged To-dos, real exit vs pause, time source, Reset.
+- Card reveal, zone to-dos, exit vs pause, time source, Reset.
