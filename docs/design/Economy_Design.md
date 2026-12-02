@@ -1,6 +1,6 @@
 # Economy Design
 
-Status: v2, updated December 1, 2026 for GDD v1.1 (Meanwhile). Not playtested yet; updated continuously. Source of truth for every number and formula: `Economy.xlsx`. The v2 full design is modelled on the `Long Run` sheet (8 weeks, one row per day), which reads the v2 block on the Params sheet (rows 77 onward) and the shared values above it. The older sheets (`Sources & Sinks`, `Upgrades`, `Constraint Checks`, `7-Day Sim`, `Timeline`) still model the v1 one-week study (Appendix B); the MVP sheets model the MVP build (section 8).
+Status: v2, updated December 2, 2026 for GDD v1.4 (Meanwhile). Not playtested yet; updated continuously. Source of truth for every number and formula: `Economy.xlsx`. The v2 full design is modelled on the `Long Run` sheet (8 weeks, one row per day), which reads the v2 block on the Params sheet (rows 77 onward) and the shared values above it. The older sheets (`Sources & Sinks`, `Upgrades`, `Constraint Checks`, `7-Day Sim`, `Timeline`) still model the v1 one-week study (Appendix B); the MVP sheets model the MVP build (section 8).
 
 ## 1. How the Economy Works
 
@@ -17,13 +17,13 @@ Status: v2, updated December 1, 2026 for GDD v1.1 (Meanwhile). Not playtested ye
 
 Coins go to these sinks:
 
-- **Upgrades** (no level cap): coin rate, exploration, luck. Exponential cost, even effect per level, so every level pays back more slowly (a soft cap).
-- **Pets and pet levels**: pets are the automatic trash clearing. Higher levels clear faster; they also clear offline.
-- **Era buildings**: one key building per era moves the island from wild land to stone age, iron age and cyber island.
+- **Upgrades** (no level cap): coin rate, exploration, luck. Exponential cost, even effect per level, so every level pays back more slowly (a soft cap). They upgrade the Player only and sit in the map's right sidebar.
+- **Pets and pet levels**: pets are the automatic trash clearing. Higher levels clear faster. They clear only while the app is open (they sleep offline), so a day away still fills the island and the 24 h cap holds.
+- **Buildings and eras**: each era has three buildings on fixed plots (passive coins, exploration, real-work coins), each with one bonus that the next era's building replaces, plus the era building that moves the island from wild land to stone age, iron age, gunpowder age and cyber-interstellar age and unlocks the next era's buildings.
 - **Blind packs**: 5 cards each.
 - **Looks and decorations**: cosmetic, no stat effect.
 
-Cards are not spent. The Discovery Archive is the long-term goal: Blueprints unlock rare decorations by being owned (free, not consumed), and each completed set raises a monument. Cards give no stat bonus.
+Cards are not spent. The Discovery Archive is the long-term goal: each completed set raises a monument that shows the date and day it was earned. Cards give no stat bonus.
 
 ### 1.2 Design targets (all numbers are derived from these)
 
@@ -34,17 +34,17 @@ Cards are not spent. The Discovery Archive is the long-term goal: Blueprints unl
 | Passive share of daily coins | 20-35% at start | Idle genre: progress while away, but it must not make work pointless |
 | First upgrade | In session 1 | Teach the spend loop during onboarding |
 | First pet | Within the first week (about day 4) | Hands the trash chore over early (Phase 2 risk PR1) |
-| Pets keep the island clean | Before day 35 (model: day 26) | Automation is earned, not given |
+| Pets keep the island clean | Before day 35 (model: day 25) | Automation is earned, not given |
 | Stone age | Within week 1 (model: day 5) | The first visible change of the island comes early |
-| Monuments | Spread out: Life Traces first, then Blueprints, then System Memory | Three separate highlights instead of one |
-| Soft ending | About week 8: cyber island and the Meme reveal | Decided December 1, 2026 |
+| Monuments | Spread out: Life Traces first, then Odd Records, then System Memory | Three separate highlights instead of one |
+| Soft ending | About week 8: cyber-interstellar age and the Meme reveal | Decided December 1, 2026 |
 | No coin loop | Packs never pay for packs | GDD rule |
 
 ### 1.3 Typical player (assumption)
 
 - The app stays on through a 1-3 h work block; about 3 short check-ins a day, 10 h overnight gap. Chest finds: about 4.8 a day at base discovery time (from the v1 session model).
 - 5 To-dos and 2 Pomodoros (2 x 25 min) a day; all trash cleared (by hand early, by pets later).
-- Spending: 1 shop pack a day; the rest split 45% upgrades (coin rate 50%, exploration 25%, luck 25%), 35% era buildings, 10% pets and pet levels, 10% looks and decorations.
+- Spending: 1 shop pack a day; the rest split 35% upgrades (coin rate 50%, exploration 25%, luck 25%), 10% buildings, 35% era buildings, 10% pets and pet levels, 10% looks and decorations.
 
 Replace this profile with real usage after device tests.
 
@@ -70,8 +70,8 @@ v2 values (Params rows 77 onward):
 
 | Parameter | Value | Why |
 |---|---|---|
-| Card pool | 54 = 3 sets of 18 (Life Traces / Blueprints / System Memory) | GDD 4.1: the three rarities are the three archive types. |
-| Rarity weights | 72% / 21% / 7% | Life Traces set done around day 6-9, Blueprints around day 18-24, System Memory around day 43-50. |
+| Card pool | 54 = 3 sets of 18 (Life Traces / Odd Records / System Memory) | GDD 4.1: the three rarities are the three archive types. |
+| Rarity weights | 72% / 21% / 7% | Life Traces set done around day 6-9, Odd Records around day 18-24, System Memory around day 43-50. |
 | Special pity | 70 draws without a new System Memory card, then the next draw is one | Caps bad luck at 18 x 70 = 1,260 draws, about day 56. |
 | Chest slot weights (luck 0) | coins 70% / card 25% / pack 5% | The archive fills over 8 weeks; about 1.5 cards per chest at the start. |
 | Coin rate upgrade | 500 x 1.45^(L-1), +10 coins/h each, no cap | Payback slows every level. |
@@ -80,8 +80,9 @@ v2 values (Params rows 77 onward):
 | Auto exploration | 1,000 coins, one-time | Bought on day 1; manual exploration pay is open (GDD Q21). |
 | Trash | 48 a day, 5 coins each | Also paid when a pet clears it. |
 | First pet | 1,500 | Cheapest pet in the build. |
-| Pet levels | Level L+1 costs 500 x 1.5^(L-1); clears one trash every 60 x 0.9^(L-1) min; no cap | Level 1 cancels half of the regrowth; level 8 (29 min) keeps the island clean. Several pets add up; pets clear offline too (24 h cap). |
-| Era buildings | Stone age 8,000; iron age 40,000; cyber island 95,000 | Day 5, about day 21, about day 52. |
+| Pet levels | Level L+1 costs 500 x 1.5^(L-1); clears one trash every 60 x 0.9^(L-1) min; no cap | Level 1 cancels half of the regrowth; level 8 (29 min) keeps the island clean. Several pets add up; pets clear only while the app is open (they sleep offline). |
+| Era buildings | Stone age 8,000; iron age 30,000; gunpowder age 45,000; cyber-interstellar age 70,000 | Day 5, about day 17, about day 32, about day 52. |
+| Buildings | 3 per era on fixed plots; 500 / 2,500 / 3,500 / 5,000 / 8,000 each; bonus +5% / 8% / 10% / 12% / 15% | Plot 1 passive coins, plot 2 chests found, plot 3 to-do and Pomodoro coins. A new era's building replaces the old one and its bonus. Bought in plot order; each era's three are done before the next era (day 4 / 15 / 27 / 43). |
 
 Exploration and luck never change the passive rate (GDD 5).
 
@@ -91,27 +92,28 @@ Exploration and luck never change the passive rate (GDD 5).
 
 | Source | Day 1 | Day 28 | Day 56 |
 |---|---|---|---|
-| Passive | 2,400 | 4,560 | 5,280 |
-| Chest coins | 1,512 | 1,929 | 2,057 |
-| Duplicates | 0 | 1,790 | 2,257 |
+| Passive | 2,400 | 5,016 | 5,796 |
+| Chest coins | 1,512 | 2,122 | 2,426 |
+| Duplicates | 0 | 1,928 | 2,369 |
 | Trash | 240 | 240 | 240 |
-| To-do | 1,250 | 1,250 | 1,250 |
-| Pomodoro (2 x 25 min) | 1,200 | 1,200 | 1,200 |
+| To-do | 1,250 | 1,375 | 1,400 |
+| Pomodoro (2 x 25 min) | 1,200 | 1,320 | 1,344 |
 | Daily login | 300 | 300 | 300 |
-| **Total** | **6,902** | **11,269** | **12,584** |
-| Utility share (To-do + Pomodoro) | 35.5% | 21.7% | 19.5% |
+| **Total** | **6,902** | **12,301** | **13,875** |
+| Utility share (To-do + Pomodoro) | 35.5% | 21.9% | 19.8% |
 
-About 617,000 coins are earned in 8 weeks. Card draws per day grow from about 13 to 30 as exploration and luck rise.
+About 658,000 coins are earned in 8 weeks. Building bonuses raise passive, chest and real-work coins by up to 15%. Card draws per day grow from about 13 to 30 as exploration and luck rise.
 
 ### 3.2 Sinks
 
 | Sink | Coins | Notes |
 |---|---|---|
 | Shop packs | 3,000 a day in the model | About 168,000 in 8 weeks |
-| Era buildings | 143,000 in total (8,000 + 40,000 + 95,000) | The model reaches cyber island on day 52 |
-| Upgrades | No cap; about 200,000 budgeted by day 56 | Coin rate 12, exploration 8, luck 7 on day 56 |
-| Pets and pet levels | About 45,000 budgeted by day 56 | Pet level 10 |
-| Looks and decorations | 10% of free coins (about 45,000) | Prices in 8.8 are placeholders |
+| Era buildings | 153,000 in total (8,000 + 30,000 + 45,000 + 70,000) | The model reaches the cyber-interstellar age on day 52 |
+| Buildings | 42,500 spent by day 56 (10% share, about 49,000) | All three buildings of each era before the next era; the cyber-interstellar ones come after the soft ending |
+| Upgrades | No cap; about 172,000 budgeted by day 56 | Coin rate 11, exploration 8, luck 6 on day 56 |
+| Pets and pet levels | About 49,000 budgeted by day 56 | Pet level 10 |
+| Looks and decorations | 10% of free coins (about 49,000) | Prices in 8.8 are placeholders |
 
 ## 4. Upgrade and Pet Curves (no level cap)
 
@@ -132,46 +134,47 @@ Cost of level L = ROUND(Base x Growth^(L-1), -1). Levels 1-12 shown; the curves 
 | 11 | 20,540 | 210 | 46,130 | 2.00 | 109,950 | 39.8% / 49.1% / 11.0% | 19,220 | 20.9 |
 | 12 | 29,790 | 220 | 69,200 | 1.84 | 175,920 | 37.8% / 50.7% / 11.4% | 28,830 | 18.8 |
 
-Trash regrows at one per 30 min, so a single pet keeps the island clean from level 8.
+Trash regrows at one per 30 min, so a single pet keeps the island clean from level 8 while the app is open. Pets sleep offline, so a day away still fills the island (24 h cap).
 
 ## 5. Chests, Packs, Archive and Duplicates
 
 - Each chest rolls 3 slots (weights in section 4). The worst chest is 3 coin slots = 450 coins at every luck level.
 - Each card drawn is Common / Treasured / Special at 72% / 21% / 7%, then a uniform card of that set (18 each). Pity: after 70 draws without a new System Memory card, the next draw is one the player does not own.
 - Duplicates pay 50 / 100 / 250. Expected duplicate value per pack is far below the pack price, so packs never fund packs.
-- Blueprints cost nothing to use: owning one unlocks its rare decoration. A completed set raises its monument for free.
+- A completed set raises its monument for free; the monument shows the date and day it was earned.
 
 ## 6. Constraint Checks (Long Run)
 
-All 10 checks pass (`Long Run` sheet, column AM).
+All 11 checks pass (`Long Run` sheet, column AM).
 
 | Rule | Result | Values |
 |---|---|---|
 | Stone age within week 1 | Pass | Day 5 |
-| Cyber island in week 8 (day 49-56) | Pass | Day 52 |
-| Meme reveal in weeks 7-8 (day 42-56) | Pass | Day 43 (17.5 of 18 expected); all 18 by day 56 |
-| Monuments are spread out | Pass | Day 6 < day 18 < day 43 |
+| Cyber-interstellar age in week 8 (day 49-56) | Pass | Day 52 |
+| Meme reveal in weeks 7-8 (day 42-56) | Pass | Day 42 (17.5 of 18 expected); all 18 by day 56 |
+| Monuments are spread out | Pass | Day 6 < day 18 < day 42 |
 | Utility share >= 25% on day 1 | Pass | 35.5% |
-| Utility share >= 19% on day 56 | Pass | 19.5% |
-| Pets keep the island clean before day 35 | Pass | Day 26 |
-| Worst chest is still 3 coin rewards | Pass | Coin weight 48.9% on day 56 |
+| Utility share >= 19% on day 56 | Pass | 19.8% |
+| Pets keep the island clean (app open) before day 35 | Pass | Day 25 |
+| Worst chest is still 3 coin rewards | Pass | Coin weight 51.5% on day 56 |
 | Rarity weights sum to 100% | Pass | 100% |
 | No loop: 5 Special duplicates < 1 pack | Pass | 1,250 < 3,000 |
+| Each era's 3 buildings are done before the next era | Pass | Day 4 / 15 / 27 / 43, before day 5 / 17 / 32 / 52 |
 
 ## 7. Eight-Week Pacing (expected values, end of week)
 
-| Week | Income that day | Coins earned (total) | Utility share | Coin rate / exploration / luck | Pet level (min per trash) | Era | Life Traces / Blueprints / System Memory owned | Sets complete |
+| Week | Income that day | Coins earned (total) | Utility share | Coin rate / exploration / luck | Pet level (min per trash) | Era | Life Traces / Odd Records / System Memory owned | Sets complete |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 9,255 | 58,350 | 26.5% | 5 / 3 / 2 | 3 (48.6) | Stone age | 17.8 / 12.9 / 6.1 | 1 |
-| 2 | 10,251 | 127,805 | 23.9% | 7 / 4 / 4 | 6 (35.4) | Stone age | 18 / 16.9 / 10.8 | 1 |
-| 3 | 10,759 | 202,299 | 22.8% | 9 / 5 / 4 | 7 (31.9) | Iron age | 18 / 17.8 / 14.0 | 2 |
-| 4 | 11,269 | 280,622 | 21.7% | 9 / 6 / 5 | 8 (28.7) | Iron age | 18 / 18 / 15.9 | 2 |
-| 5 | 11,794 | 361,824 | 20.8% | 10 / 7 / 6 | 8 (28.7) | Iron age | 18 / 18 / 16.9 | 2 |
-| 6 | 12,039 | 445,124 | 20.4% | 11 / 7 / 6 | 9 (25.8) | Iron age | 18 / 18 / 17.5 | 2 |
-| 7 | 12,354 | 530,344 | 19.8% | 11 / 8 / 7 | 9 (25.8) | Iron age | 18 / 18 / 17.8 | 3 |
-| 8 | 12,584 | 617,216 | 19.5% | 12 / 8 / 7 | 10 (23.2) | Cyber island | 18 / 18 / 18 | 3 |
+| 1 | 9,419 | 59,135 | 27.3% | 5 / 2 / 2 | 3 (48.6) | Stone age | 17.8 / 12.8 / 6.1 | 1 |
+| 2 | 10,922 | 130,998 | 23.6% | 7 / 4 / 3 | 6 (35.4) | Stone age | 18 / 16.9 / 10.8 | 1 |
+| 3 | 11,631 | 209,760 | 22.7% | 8 / 5 / 4 | 7 (31.9) | Iron age | 18 / 17.8 / 14.0 | 2 |
+| 4 | 12,301 | 292,945 | 21.9% | 9 / 6 / 5 | 8 (28.7) | Iron age | 18 / 18 / 15.9 | 2 |
+| 5 | 12,670 | 379,905 | 21.3% | 10 / 6 / 5 | 9 (25.8) | Gunpowder age | 18 / 18 / 17.0 | 2 |
+| 6 | 13,051 | 470,439 | 20.6% | 10 / 7 / 6 | 9 (25.8) | Gunpowder age | 18 / 18 / 17.5 | 3 |
+| 7 | 13,371 | 563,178 | 20.5% | 11 / 7 / 6 | 10 (23.2) | Gunpowder age | 18 / 18 / 17.8 | 3 |
+| 8 | 13,875 | 658,431 | 19.8% | 11 / 8 / 6 | 10 (23.2) | Cyber-interstellar age | 18 / 18 / 18 | 3 |
 
-Milestones (first day): first pet day 4, stone age day 5, Life Traces set day 6, Blueprints set day 18, iron age day 21, pets keep the island clean day 26, System Memory (Meme reveal) day 43, cyber island day 52.
+Milestones (first day): first pet day 4, stone age day 5, Life Traces set day 6, Odd Records set day 18, iron age day 17, pets keep the island clean (app open) day 25, gunpowder age day 32, System Memory (Meme reveal) day 42, cyber-interstellar age day 52. Buildings: all three of each era by day 4 (wild land), 15 (stone age), 27 (iron age) and 43 (gunpowder age).
 
 ## 8. MVP Subset (build history)
 
@@ -385,12 +388,12 @@ Workbook (November 30): `Pomo_Work_Min` 45 -> 25 and `Pomos_Per_Day` 1 -> 2 in b
 
 1. **To-do farming.** Accept a daily cap of 10 rewarded To-dos? Also consider no reward for a To-do completed less than 1 min after creation.
 2. **Login clock abuse.** Changing the system date grants extra login days. Accept, or require monotonic time.
-3. **Utility rewards do not scale.** Upgrades have no cap, so the utility share falls from 35% (day 1) to 19.5% (day 56). Option: pay "N hours of current passive rate" for To-dos and focus. Decide before the playtest.
+3. **Utility rewards do not scale.** Upgrades have no cap, so the utility share falls from 35% (day 1) to 19.8% (day 56). Option: pay "N hours of current passive rate" for To-dos and focus. Decide before the playtest.
 4. **Player profile is a guess.** Session count, gaps and spending shares drive the pacing. Replace them with device-test data.
 5. **Expected values only.** With 7% System Memory and pity at 70, individual players differ by weeks. Run a Monte Carlo pass before the user study.
 6. **Manual exploration and chest unlock (GDD Q19, Q21).** The Long Run model assumes auto exploration and chest finding from day 1. How much a manual trip pays, and when chest finding unlocks, are not modelled yet.
-7. **Decoration and look prices.** Only the three era buildings are priced. Normal buildings, decorations and looks (8.8 placeholders) need prices from a target, e.g. one cosmetic every 1-2 days.
-8. **After the soft ending.** No-cap upgrades and decorations keep a coin sink, but every draw becomes a duplicate. Later: a new archive set or a new cycle after the cyber era.
+7. **Decoration and look prices.** The four era buildings and the 15 normal buildings are priced. Decorations and looks (8.8 placeholders) need prices from a target, e.g. one cosmetic every 1-2 days.
+8. **After the soft ending.** No-cap upgrades and decorations keep a coin sink, but every draw becomes a duplicate. Later: a new archive set or a new cycle after the cyber-interstellar age.
 9. **Tutorial chest and the 3 slots.** The build places the tutorial chest in a free chest area but does not count it as one of the 3 island slots; normal search starts at 0 found chests when onboarding ends.
 10. **v1 sheets.** `Sources & Sinks`, `Upgrades`, `Constraint Checks`, `7-Day Sim`, `Timeline` and the MVP sheets still model v1 and the MVP. Decide whether to retire them once Long Run is playtested.
 
@@ -436,7 +439,7 @@ Merged from the former Economy_Draft_Notes.md (2026-11-22). How the numbers were
 | Timeline | One row per hour (168), for the time-lapse demo. Light-blue headers = chart series; Events column = caption text; milestones under the table |
 | MVP Summary | MVP subset: daily pacing, sources/sinks, 10-minute demo (fresh install) coin flow, demo tiers 1x / 60x / 1800x, QA reference per game hour, 22 MVP checks, Coin Rate ladder. Reads Params column F (`M_` names) |
 | MVP Timeline | Same hourly model on the MVP column |
-| Long Run | v2 full design: 8 weeks, one row per day (income by source, upgrade / pet / era levels from the spending shares, expected archive cards per set), milestones and 10 checks in columns AL:AM. Reads Params rows 77+ (`V2_` names) |
+| Long Run | v2 full design: 8 weeks, one row per day (income by source, upgrade / pet / era levels from the spending shares, expected archive cards per set), building columns AO:BB, milestones and 11 checks in columns AL:AM. Reads Params rows 77+ (`V2_` names) |
 
 MVP subset: Params column F holds the MVP value of every parameter. Orange = changed for the MVP (with the reason in column G); green = same as full. Change the full design in column B and the MVP follows, except for the orange cells.
 
@@ -445,6 +448,9 @@ MVP state (MVP Scope, 2026-11-01): tutorial chest is back (GDD 2.1 onboarding is
 Pity model: `Pity_Special` = N draws without a new Special -> the next draw is a new Special. Expected Specials owned = max(random-draw estimate, min(pool, INT(draws / N))); complete for sure at N x Special pool draws. With 1 Special (full design) this is the same as "guaranteed by draw N".
 
 ### A.4 Change log
+
+- 2026-12-02 (Yaxin, GDD v1.4): buildings. Each era has 3 buildings on fixed plots (passive coins, exploration, real-work coins), +5 / 8 / 10 / 12 / 15% from wild land to the cyber-interstellar age, 500 / 2,500 / 3,500 / 5,000 / 8,000 each; a new era's building replaces the old one and its bonus; the next era's buildings unlock with the era building. New spending share V2_Share_Bld 10%, taken from upgrades (45% → 35%). Era buildings 8,000 / 30,000 / 45,000 / 70,000 keep the eras on day 5 / 17 / 32 / 52. Workbook: Params rows 110–121, Long Run columns AO:BB, new check row 27; 11/11 checks pass.
+- 2026-12-01 (Yaxin, GDD v1.3): eras are wild land, stone age, iron age, gunpowder age and cyber-interstellar age; era buildings 8,000 / 30,000 / 40,000 / 65,000 (iron age day 18, gunpowder age day 32, cyber-interstellar age day 52; workbook: Params row 101 V2_Era_Gunpowder, Long Run milestones, 10/10 checks pass). Pets clear only while the app is open (they sleep offline), so the 24 h offline cap holds; trash coins are unchanged (the pile is cleared on return). Gold cards renamed Odd Records, story only (no rare decorations). Monuments show the date and day they were earned.
 
 - 2026-12-01 (Yaxin, GDD v1.1): v2 full design for an 8-week soft ending. 54 cards = 3 archive sets of 18 (rarity 72 / 21 / 7, pity 70); chest weights 70 / 25 / 5; upgrades without a level cap (exponential cost, even effect; exploration and luck multiplicative so they never reach 0 or 100%); pets are the automatic trash clearing with levels (60 min x 0.9 per level, offline too); era buildings 8,000 / 40,000 / 95,000; Blueprints unlock rare decorations free; monuments per set; cards give no stat bonus. Workbook: new Params block (rows 77+) and Long Run sheet, 10 of 10 checks pass. Game renamed Meanwhile.
 

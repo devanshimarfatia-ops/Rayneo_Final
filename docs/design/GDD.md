@@ -1,6 +1,6 @@
 # MEANWHILE — GAME DESIGN DOCUMENT
 
-> Markdown copy of the GDD tab of the master Google Doc (v1.2, December 1, 2026):
+> Markdown copy of the GDD tab of the master Google Doc (v1.4, December 2, 2026):
 > https://docs.google.com/document/d/1M0-JiutaV7crka1j7X2FPgBEb-IcvrzbYqLmHxaefw4
 > The other tabs are mirrored in MVP_Scope.md, Phase2_Scope.md and Economy_Design.md. Figures are only in the Google Doc.
 
@@ -8,7 +8,7 @@
 
 # 1. Overview
 
-Meanwhile is a lightweight AR idle game for the RayNeo X3 Pro glasses. You wear the glasses while you work. A small island floats to your right, and you are on it too: your Player character explores, clears washed-up scrap, finds chests and slowly builds a new civilization. Finishing your real to-dos and focus sessions earns the coins that make the island grow. **In one sentence: a lightweight AR productivity companion that helps you manage daily tasks while a small island explores, earns coins and uncovers collectibles beside you.**
+Meanwhile is a lightweight AR idle game for the RayNeo X3 Pro glasses. You wear the glasses while you work. A small island floats to your right, and you are on it too: your Player character explores, clears scrap from the ruins, finds chests and slowly builds a new civilization. Finishing your real to-dos and focus sessions earns the coins that make the island grow. **In one sentence: a lightweight AR productivity companion that helps you manage daily tasks while a small island explores, earns coins and uncovers collectibles beside you.**
 
 | Item | Value |
 |---|---|
@@ -52,7 +52,7 @@ The pillars say what the game must not do. This chapter says what the player sho
 | 1 | Submission (pastime) | A low-effort companion that runs in the corner of your view while you do real work |
 | 2 | Discovery | Finding chests, opening blind packs, filling in silhouettes in the Discovery Archive |
 | 3 | Fantasy | Building a new civilization on a lost island while you work |
-| 4 | Expression | Making the island and your Player yours: outfits, pets, decorations, rare Blueprint decorations |
+| 4 | Expression | Making the island and your Player yours: outfits, pets, decorations |
 | 5 | Narrative (light) | A short opening dialogue, then the System's lost identity pieced together from cards |
 | Not a goal | Challenge, Fellowship | No skill tests or fail states; no multiplayer |
 
@@ -80,7 +80,7 @@ The pillars say what the game must not do. This chapter says what the player sho
 | Trash: one per 30 min, aim + tap to clear, a full map pauses exploring | Short, satisfying check-ins; a reason to look at the island early on | E5, E6 |
 | Manual exploration first, auto exploration upgrade, pets clear trash | The player hands chores to automation they earned | E5 |
 | Chests in dashed "?" areas; blind packs of 5; silhouettes; three rarities | Checking back to see what was found; "one more pack" | Discovery; E3, E4 |
-| Three archive types: Life Traces tell stories, Blueprints unlock rare decorations, System Memory reveals the System | Every card has a reason to be wanted | Narrative, Expression; E4, E7 |
+| Three archive types: Life Traces tell the old residents' daily life, Odd Records tell funny and absurd human deeds, System Memory reveals the System | Every card has a reason to be wanted | Narrative, Expression; E4, E7 |
 | Upgrades with no level cap; duplicates convert to coins | Steady, visible growth; nothing is wasted | E1, E6 |
 | The System speaks only at key story moments | Its rare lines feel like events; everyday play stays quiet | E7 |
 | Daily login by calendar day, cumulative | Return when convenient; a missed day costs nothing | E2 |
@@ -93,18 +93,18 @@ Playtests ask players to rate E1 (rewarded for work), E2 (stress or guilt on ret
 
 ## 3.1 Two of you
 
-On the island you are the **Player**: the character who lands on a lost island and does the hands-on work there, digging, clearing and building. You decide what to buy, upgrade and build, and the Player carries on while you look away. While the real you focuses on real work, the Player works on the island at the same time. Both of you are building a civilization; the real one is just slower. This is the double meaning of "Meanwhile". In this document "the Player" (capital P) is that character on the map; "the player" or "you" is the person wearing the glasses.
+On the island you are the **Player**: the character who wakes up among the ruins of a lost island and does the hands-on work there, digging, clearing and building. You decide what to buy, upgrade and build, and the Player carries on while you look away. While the real you focuses on real work, the Player works on the island at the same time. Both of you are building a civilization; the real one is just slower. This is the double meaning of "Meanwhile". In this document "the Player" (capital P) is that character on the map; "the player" or "you" is the person wearing the glasses.
 
 ## 3.2 The lost island
 
-A cyber city once stood on the island. It is gone; the surface has returned to wild land, and the old residents' sealed chests lie buried below. The tide keeps washing the old city's scrap ashore. The goal is not to restore the old city but to build a new island with what it left. The Player may dig up a circuit board early, but with stone tools the island can only build huts; the eras follow the island's own tools: wild land, stone age, iron age, cyber island. The player never sees an era list: the System announces each new era, and the map's upgrade and build icons show what comes next.
+A cyber city once stood on the island. An apocalyptic disaster wiped it out; the surface has returned to wild land, and the old residents' sealed chests lie buried below. Its scrap keeps turning up in the ruins. The goal is not to restore the old city but to build a new island with what it left. The Player may dig up a circuit board early, but with stone tools the island can only build huts; the eras follow the island's own tools: wild land, stone age, iron age, gunpowder age, cyber-interstellar age. The player never sees an era list: the System announces each new era, and the next era building on the map's sidebar shows what comes next.
 
 ## 3.3 The System and Meme
 
-As in "system" web novels (LitRPG), the Player arrives bound to a System: a floating panel only the host can see. On AR glasses this is literal, because the HUD is the System panel over the player's real life. The System is an AI from the old city that has forgotten who it is and believes it is a serious system. It is in fact the last thing that survived in the city's terminals: a collection of cat meme stickers, the stickers the residents sent each other for every feeling. Together they are **Meme, the god of emotions**, the city's source of joy and comfort, still trying to bring the world back.
+As in "system" web novels (LitRPG), the Player wakes up bound to a System: a floating panel only the host can see. On AR glasses this is literal, because the HUD is the System panel over the player's real life. The System is an AI from the old city that has forgotten who it is and believes it is a serious system. It is in fact the last thing that survived in the city's terminals: a collection of cat meme stickers, the stickers the residents sent each other for every feeling. Together they are **Meme, the god of emotions**, the city's source of joy and comfort, still trying to bring the world back.
 
-- **It rarely speaks:** only at key story moments (opening, System Memory cards, era changes, completed sets, the final reveal). Everyday events use plain HUD toasts.
-- **Voice:** deadpan and brief, with an occasional dry joke. It calls the player "Host".
+- **It guides the whole onboarding; after that it rarely speaks:** only at key story moments (System Memory cards, era changes, completed sets, the final reveal). Everyday events use plain HUD toasts.
+- **Look and voice:** a kaomoji face in a square frame that changes with its mood, its lines shown as subtitles under the frame. It talks little, in short lines; its feelings leak (it cries, it gets excited) and it covers them with a cough ("Ahem."). It calls the player "Host".
 - **It never punishes and never orders:** no forced quests, no penalties. The contrast with the genre is part of the joke.
 - **Tools stay tools:** To-do and Pomodoro are productivity tools, separate from the game world; the System does not rename or comment on them.
 
@@ -123,19 +123,19 @@ The parallel with the player's real work stays light. It appears in three places
 
 ## 4.1 A day with Meanwhile
 
-**The first 30 seconds.** The player puts on the glasses. The System wakes up in a short dialogue, binds its host and admits that its memory is incomplete. A tutorial hint teaches tap, swipe and double tap.
+**The first 30 seconds.** The player puts on the glasses. At first there is only a line of subtitles; then the System's face appears in its frame, cries with relief that someone is awake, coughs and leads the player's head to the right. The island draws itself, and the Player sits up among the ruins. The island is covered in scrap.
 
-**The first 5 minutes.** The player names and places a first work zone at their desk, adds a to-do by voice and turns right: the island is there. Three pieces of trash lie on it. The player aims at each one and taps; the Player walks over and clears it, a few coins float up, and one piece grows back on purpose. A hint says that pets will clear trash later. The Player finds the tutorial chest, which gives coins, a card and a blind pack of five cards. The player sees the first cards fill silhouettes in the archive and meets the Pomodoro.
+**The first 5 minutes.** The System guides every step. The player aims at three pieces of trash and taps; the Player clears them, coins float up and a patch of empty ground appears. Searching it turns up the tutorial chest: coins, a card and a blind pack. The pack holds four new cards and one duplicate, which turns into coins; the archive shows the rest as silhouettes. The player buys the first coin-rate upgrade on the map's sidebar and learns that an era building moves the island to the next era. Then the System turns the player back to the room: name and place a first work zone, add a to-do by voice, swipe through the toolbar and meet the Pomodoro.
 
-**The first hour.** The player works. The HUD shows the clock, coins and the zone's to-dos at the upper left; the island stays out of view. Finishing a to-do pays coins; a 25-minute focus session pays 600. At a break the player turns right, sends the Player to explore, clears a new piece of trash and buys the first coin-rate upgrade.
+**The first hour.** The player works. The HUD shows the clock, coins and the zone's to-dos at the upper left; the island stays out of view. Finishing a to-do pays coins; a 25-minute focus session pays 600. At a break the player turns right, sends the Player to explore, clears a new piece of trash and buys the first building, a campfire.
 
-**A work day.** The app stays on through one or two work blocks. Each break is a short visit: clear trash, open a found chest, buy something. Within the first week the player buys auto exploration and a first pet, and the island reaches the stone age.
+**A work day.** The app stays on through one or two work blocks. Each break is a short visit: clear trash, open a found chest, buy something. Within the first week the player buys auto exploration, a first pet and the three wild-land buildings, and the island reaches the stone age.
 
-**Coming back after a day away.** On the next launch the offline window shows the time away, coins earned and chests found. Trash has piled up and exploring has paused, but nothing is lost. Clearing one piece starts exploring again, and a pet keeps the island clean as it levels up.
+**Coming back after a day away.** On the next launch the offline window shows the time away, coins earned and chests found. Trash has piled up and exploring has paused, but nothing is lost. Clearing one piece starts exploring again, and the pets wake up and help; while the app is open, a levelled pet keeps the island clean.
 
 ## 4.2 Winning, losing and the soft ending
 
-There is no way to lose. Trash is the only pressure: a full island (48 pieces, one day) only pauses exploring. The game has a soft ending: completing the three archive sets raises three monuments, the last one reveals Meme, and the island reaches the cyber era, after about 8 weeks of daily use. The game keeps running afterwards: the island keeps working and the player can keep upgrading (no level cap) and decorating.
+There is no way to lose. Trash is the only pressure: a full island (48 pieces, one day) only pauses exploring. The game has a soft ending: completing the three archive sets raises three monuments, the last one reveals Meme, and the island reaches the cyber-interstellar age, after about 8 weeks of daily use. By then the Player has become the creator god of this world, side by side with Meme, the god of emotions. The game keeps running afterwards: the island keeps working and the player can keep upgrading (no level cap) and decorating.
 
 # 5. Systems
 
@@ -153,11 +153,11 @@ Each system below is described the same way: the rule, its numbers, the edge cas
 
 ## 5.2 Trash and pets
 
-**Rule.** Trash (old-city scrap) washes up one piece every 30 minutes, also while the app is closed. The player aims at a piece and taps; the Player stops exploring, walks there and clears it, and the coins float over its head. Several taps queue up, and trash beats exploring. Pets are the automatic trash clearing: a pet is bought in Profile, follows the Player and clears trash on its own, online and offline. Levelling a pet makes it faster.
+**Rule.** Trash (scrap from the ruins) turns up one piece every 30 minutes, also while the app is closed. The player aims at a piece and taps; the Player stops exploring, walks there and clears it, and the coins float over its head. Several taps queue up, and trash beats exploring. Pets are the automatic trash clearing: a pet is bought in Profile, follows the Player and clears trash on its own while the app is open; while the app is closed, pets sleep. Levelling a pet makes it faster.
 
 **Numbers.** 48 pieces = 24 h = full; 5 coins per piece (also when a pet clears it); first pet 1,500 coins; a level-1 pet clears one piece every 60 min, each level multiplies the interval by 0.9; level 8 (29 min) outpaces regrowth; level L+1 costs 500 x 1.5^(L-1); no level cap.
 
-**Edge cases.** A full island pauses exploring until one piece is cleared; nothing is lost. Several pets add up. Pets clear offline up to the 24 h cap. Trash style is 48 single pieces (recommended) or 12 piles of 4, a display setting.
+**Edge cases.** A full island pauses exploring until one piece is cleared; nothing is lost. Several pets add up. Pets do not clear offline, so a day away still fills the island and the 24 h offline cap holds; after the return, the pets wake up and help clear. Trash style is 48 single pieces (recommended) or 12 piles of 4, a display setting.
 
 **Connects to.** Exploration (paused while full), onboarding (the clear-trash step and the pet hint), economy (a small coin source and the pet sink).
 
@@ -168,14 +168,14 @@ Each system below is described the same way: the rule, its numbers, the edge cas
 | Rarity | Archive type | Content | Why collect it |
 |---|---|---|---|
 | Common (silver) | Life Traces | Everyday things of the old residents: a note, a ticket, a toy | One line of story each; the full set raises the residents' monument |
-| Treasured (gold) | Blueprints | Designs of old-city buildings and objects | Owning one unlocks a matching rare decoration (free, not consumed); the full set raises a city landmark |
+| Treasured (gold) | Odd Records | Funny or absurd deeds of the old humans | One line of story each; the full set raises the Odd Records monument |
 | Special (purple) | System Memory | One cat meme sticker each, one emotion each (smug, sleepy, panicking, proud...) | Each adds a line to the System's story; all 18 reveal Meme and raise the statue of Meme |
 
 **Numbers.** 18 cards per set; rarity weights 72% / 21% / 7%; pity: after 70 draws without a new System Memory card the next draw is one; blind pack 5 cards, 3,000 coins in the shop; duplicates pay 50 / 100 / 250.
 
 **Edge cases.** Five Special duplicates (1,250) are always worth less than one pack, so packs never pay for packs. Cards are revealed directly, with no mosaic or fade. An unopened pack waits in the Collection. The statue of Meme uses an openly licensed cat meme with credit (Q11).
 
-**Connects to.** Chests and luck (draws), economy (duplicates, pack sink), story (System Memory, monuments), decorations (Blueprints).
+**Connects to.** Chests and luck (draws), economy (duplicates, pack sink), story (all three sets, monuments).
 
 ## 5.4 Productivity tools
 
@@ -213,21 +213,23 @@ Coins are the only currency, priced in "hours of idling": 100 coins = 1 hour of 
 | Session 1 | Tutorial chest and first blind pack; first coin-rate upgrade |
 | Day 1 | Auto exploration |
 | About day 4 | First pet |
+| About day 4 | All three wild-land buildings |
 | About day 5 | Stone age |
 | About day 6 | Life Traces set complete: first monument |
-| About day 18 | Blueprints set complete: second monument |
-| About day 21 | Iron age |
-| About day 26 | Pets keep the island clean |
-| About day 43 to 50 | System Memory complete: the Meme reveal and the statue |
-| About day 52 | Cyber island: the soft ending |
+| About day 18 | Odd Records set complete: second monument |
+| About day 17 | Iron age |
+| About day 25 | Pets keep the island clean while the app is open |
+| About day 32 | Gunpowder age |
+| About day 42 to 50 | System Memory complete: the Meme reveal and the statue |
+| About day 52 | Cyber-interstellar age: the soft ending; the Player becomes the creator god of this world |
 
 ## 6.2 Upgrades without a cap
 
-Three upgrades have no level cap: coin rate (+10 coins/h per level), exploration (discovery time x 0.92 per level) and luck (coin weight x 0.95 per level, the freed weight going to cards and packs). Costs grow exponentially (500 x 1.45^(L-1), 800 x 1.5^(L-1), 1,000 x 1.6^(L-1)), so every level pays back more slowly. Exploration and luck never change the passive rate.
+Three upgrades have no level cap: coin rate (+10 coins/h per level), exploration (discovery time x 0.92 per level) and luck (coin weight x 0.95 per level, the freed weight going to cards and packs). Costs grow exponentially (500 x 1.45^(L-1), 800 x 1.5^(L-1), 1,000 x 1.6^(L-1)), so every level pays back more slowly. Exploration and luck never change the passive rate. The three upgrades belong to the Player and have nothing to do with buildings or eras. They sit in the map's right sidebar, one square box each with its price on it (coin rate and luck with an up arrow, exploration with a running figure); one tap buys a level.
 
 ## 6.3 Eras, looks and decorations
 
-Each era needs one key building: stone age 8,000, iron age 40,000, cyber island 95,000 coins. Looks (outfits, colors) and normal decorations are cosmetic coin sinks; Blueprint decorations are free once the card is owned. Island skins are sold later.
+Each era has three buildings on fixed plots and one era building in the center of the island. Each plot keeps one kind of bonus that grows from era to era: plot 1 passive coins, plot 2 exploration (more chests), plot 3 real-work coins (to-dos and Pomodoro), +5% / 8% / 10% / 12% / 15% from wild land to the cyber-interstellar age, at 500 / 2,500 / 3,500 / 5,000 / 8,000 coins each. A new era's building replaces the old one on its plot, and its bonus replaces the old bonus. The era building (stone age 8,000, iron age 30,000, gunpowder age 45,000, cyber-interstellar age 70,000 coins) moves the island to the next era and unlocks that era's buildings, which cannot be bought earlier. Buildings are bought from the Buildings box at the bottom of the map's sidebar; for the era building the player picks one of three designs. Looks (outfits, colors) and decorations are cosmetic coin sinks. Island skins are sold later.
 
 Full numbers, the 8-week Long Run model and its checks are in the **Economy Design** tab and Economy.xlsx.
 
@@ -249,26 +251,26 @@ The HUD uses a 640 x 480 reference canvas inside a 30 degree field of view. The 
 
 - **Three chest areas,** each with a dashed "?" outline while searched.
 - **Trash** anywhere on the land.
-- **Building plots** that fill as the island advances through the eras, and **three monument plots** for the completed archive sets.
+- **Three building plots** and the central era plot, rebuilt in each era, and **three monument plots** for the completed archive sets.
 - **A search bar** below the island: "Treasure hunt 42%", or "Tap to open" when a found chest is aimed at.
 
 ## 7.3 The island across eras
 
-The island starts as wild land with only the tutorial chest. Buildings bought with coins move it to the stone age, the iron age and finally the cyber island; each era changes the buildings on the map, and the System announces it. Monuments rise on their plots as the archive sets are completed.
+The island starts as wild land with only the tutorial chest. Era buildings bought with coins move it to the stone age, the iron age, the gunpowder age and finally the cyber-interstellar age; each era changes the buildings on the map, and the System announces it. Monuments rise on their plots as the archive sets are completed. Each monument shows when it was earned: the date and the day number (for example “Mar 3, 2027 · Day 18”).
 
 # 8. Characters and Entities
 
-There are **no enemies and no NPCs** to talk to. The only character with a voice is the System.
+There are **no enemies and no NPCs** to talk to. The System is the only NPC: a narrator with a voice, not someone to talk to.
 
 | Entity | What it is | Look | Behaviour |
 |---|---|---|---|
 | Player | You, on the island | Small line-art walker; outfits and colors from Profile | Idle, walking, searching, clearing trash, opening chests |
-| System | Old-city AI that forgot it is Meme, the god of emotions (a collection of cat meme stickers) | Blinking terminal portrait in dialogue; otherwise one [SYSTEM] line in the toast zone | Speaks only at key story moments; identity revealed by System Memory cards |
-| Pets | Companions bought with coins in Profile; no backstory | Small line-art animals following the Player | Follow the Player and clear trash, faster with each level |
-| Trash | Old-city scrap washed ashore by the tide | Small scrap pieces, or piles of 4 | One per 30 min; 48 = full = exploring paused |
+| System | Old-city AI that forgot it is Meme, the god of emotions (a collection of cat meme stickers) | Kaomoji face in a square frame with subtitles under it; outside dialogue, one [SYSTEM] line in the toast zone | Narrator NPC; guides the whole onboarding, then speaks only at key story moments; identity revealed by System Memory cards |
+| Pets | Companions bought with coins in Profile; no backstory | Small line-art animals following the Player | Follow the Player and clear trash while the app is open (they sleep offline), faster with each level |
+| Trash | Scrap in the ruins of the lost city | Small scrap pieces, or piles of 4 | One per 30 min; 48 = full = exploring paused |
 | Chests | Sealed caches the old residents buried | Chest icon; a dashed "?" area while searched | Hidden, found, opened; three areas |
-| Buildings and decorations | What the island builds in each era | Line art on the map | Bought with coins; rare ones unlocked by Blueprints |
-| Monuments | Three landmarks, one per completed archive set | Large line-art landmarks | Residents' monument, city landmark, statue of Meme |
+| Buildings and decorations | Three buildings per era on fixed plots, one bonus each, plus the central era building; decorations are cosmetic | Line art on the map | Bought with coins; a new era's building replaces the old one |
+| Monuments | Three landmarks, one per completed archive set | Large line-art landmarks | Residents' monument, Odd Records monument, statue of Meme; each shows the date and day it was earned |
 
 **Customizing the Player.** Outfits (including male and female clothes) and clothing colors are chosen in Profile; some are free, the rest are bought with coins, and a locked option previews on the Player before buying. Looks have no stat effect. A pet counts as a look and also clears trash.
 
@@ -295,7 +297,7 @@ The upper left shows the clock, coins, coins per hour and the current zone's to-
 
 ## 9.3 Toolbar and panels
 
-Six icons at the bottom: Anchors, To-do, Collection, Profile, Pomodoro and Settings. Swiping moves the focus, the focused icon shows its label, and a tap opens its panel over the HUD. Panels with sections use three boxes side by side (Collection: three rarities; Profile: Skills, Look, Pets; Anchors: slots). Lists show at most six items at a time. Modal windows (reward window, confirmations) take input until closed.
+Six icons at the bottom: Anchors, To-do, Collection, Profile, Pomodoro and Settings. Swiping moves the focus, the focused icon shows its label, and a tap opens its panel over the HUD. Panels with sections use boxes side by side (Collection: three rarities; Profile: Look, Pets; Anchors: slots). Lists show at most six items at a time. Modal windows (reward window, confirmations) take input until closed. Upgrades and buildings are not in the toolbar: they sit in the map's right sidebar (6.2, 6.3).
 
 ## 9.4 Map pointer
 
@@ -306,7 +308,7 @@ Looking at the map shows a reticle (the SDK gaze dot is hidden). Aiming at a che
 
 ## 9.5 Dialogue and onboarding
 
-The opening and the final reveal use a dialogue box in the bottom zone, with the speaker's pixel portrait on the left (the System: a blinking terminal icon). One short line per page; tap advances, double tap skips. Reference for the presentation: the Steam game 呓语小镇. After the opening, onboarding shows one framed hint per step ("TUTORIAL k/n") with a blinking arrow over the toolbar icon to use: controls, first zone, first to-do (voice, or an existing todo offline), toolbar, turn right, clear 3 trash, the pet hint, tutorial chest, blind pack, collection, Pomodoro. Skip is available at any time, and the current step is saved.
+The System is a kaomoji face in a square frame; its lines appear as subtitles under the frame, one short line per page; tap advances, double tap skips. The HUD starts empty, and each part appears when it is taught: the coins with the first piece of trash, the search bar with the first search, the toolbar icons one by one. Onboarding order: the opening (the frame leads the player's head to the map, and the Player sits up among ruins covered in scrap); clear 3 pieces of trash; search the empty ground; the tutorial chest; the blind pack (one fixed duplicate shows how duplicates turn into coins); the first upgrade on the map's sidebar and the idea of eras; then back to the room: first work zone, first to-do (voice, or an existing to-do offline), toolbar, Pomodoro, end. Skip is available at any time, and the current step is saved. The opening lines are in Appendix C.
 
 # 10. Art and Audio
 
@@ -438,8 +440,8 @@ Device-only bugs (one buffer week in Phase 4); the volume of card art (54 cards;
 |---|---|---|
 | Opening engagement | Trash clearing and gradual automation | Playtests found the MVP too passive |
 | Story | Two of you; the System is Meme; the System speaks only at key moments | Gives the cards and eras a reason, without distracting from work |
-| Cards | Three archive types = three rarities, 18 each; no stat bonus; Blueprints unlock decorations without being spent | Collecting has a story reason and never shrinks the collection |
-| Pets | Pets are the automatic trash clearing, with levels, also offline | One clear path from manual to automatic |
+| Cards | Three archive types = three rarities, 18 each; no stat bonus; cards are never spent | Collecting has a story reason and never shrinks the collection |
+| Pets | Pets are the automatic trash clearing, with levels, only while the app is open | One clear path from manual to automatic |
 | Economy v2 | Soft ending in about 8 weeks; upgrades without a level cap | A long enough arc for Semester 2 playtests |
 | Pomodoro | 25 / 5 default, 50 / 10 preset; 24 coins per active minute, 30% rule, 100 min daily cap | No study shows one length is best; the cap removes farming |
 
@@ -461,15 +463,15 @@ Device-only bugs (one buffer week in Phase 4); the volume of card art (54 cards;
 | Q15 | Tracking loss, recalibration, permissions, privacy | Open |
 | Q16 | Playtest targets, measures, results | Open |
 | Q19 | When chest finding unlocks | Open (the content shift is now the luck upgrade) |
-| Q20 | Pets and trash | Closed: pets are the automatic clearing, with levels, also offline |
+| Q20 | Pets and trash | Closed: pets are the automatic clearing, with levels, only while the app is open (they sleep offline) |
 | Q21 | Manual exploration pay | Open (era unlocks closed: era buildings, no era list for the player) |
-| New | Which Blueprints unlock which decorations; monument designs; final System lines | Open |
+| New | Odd Records card texts; monument designs; final System lines for each era | Open |
 
 ## 15.3 Later ideas
 
 - Short break-time puzzles (riddles, brain teasers) during rests
 - Island skins (Zen garden, seasons), exploration routes, trash types
-- A new cycle after the cyber era
+- A new cycle after the cyber-interstellar age
 
 # Appendix A. Objects
 
@@ -478,8 +480,8 @@ Device-only bugs (one buffer week in Phase 4); the volume of card art (54 cards;
 | Chest | Three areas, three rewards each (coins, card or blind pack); worst case three coin rewards |
 | Blind pack | Five cards; from chests, login or the shop |
 | Trash | One per 30 min, also offline; 48 = full; clearing pays a little |
-| Building or decoration | Bought with coins; move the island through the eras; rare ones unlocked by Blueprints |
-| Monument | Raised by a completed archive set |
+| Building or decoration | Three buildings per era on fixed plots, one bonus each, replaced in the next era; the era building moves the island to the next era |
+| Monument | Raised by a completed archive set; shows the date and day it was earned |
 
 Cards are listed by type in 5.3; the final list of 54 is open (Q10).
 
@@ -494,24 +496,30 @@ Prototype screenshots from the glasses' HUD (November 2026). Trash, the map reti
 *Figure 8. Reward window: a blind pack opening into five cards.*
 
 [Figure: panel_profile.png]
-*Figure 9. Profile: Skills, Look and Pets boxes.*
+*Figure 9. Profile: Skills, Look and Pets boxes (prototype; the upgrades have since moved to the map's sidebar).*
 
 [Figure: start_settle.png]
 *Figure 10. Offline earnings window on return.*
 
 # Appendix C. Story Lines
 
-## Opening dialogue (draft, final lines TO CONFIRM)
+## Opening dialogue (draft)
 
-- [SYSTEM] ...Power restored. Scanning.
-- [SYSTEM] Life form detected. Binding host.
-- [SYSTEM] Host bound. Welcome. I am the System.
-- [SYSTEM] A city stood here once. Now: wild land.
-- [SYSTEM] Host has landed. The island works while you work.
-- [SYSTEM] Objective: build a new civilization. No rush.
-- [SYSTEM] My memory is... incomplete. Please ignore that.
-- [SYSTEM] First, the controls. Tap to continue.
+- Host, Host! You're finally awake! Host!
+- (╥﹏╥) Sob... The last life signal I picked up was a seagull sitting on a terminal.
+- [￣^￣] Ahem. Welcome, connection established. I am the System still running on this island.
+- [・_・]→ Please look to your right, Host. (The frame leads the player's head to the map; the island draws itself.)
+- (ﾉ≧∀≦)ﾉ Fate must have brought you to this world! (The Player sits up among the ruins.)
+- (╥﹏╥) This is wonderful... sob...
+- [￣^￣] Ahem. Back to business. Thank you for coming, my Host.
+- [・_・] A city stood under your feet once.
 
+- [・_・] An apocalyptic disaster left only these ruins of an old civilization.
+- [・_・;] No one has looked after this place in a very long time...
+- (ﾟДﾟ) Whoa. It's all trash. (48 pieces of scrap cover the island.)
+- (˙▿˙) With you here, maybe a city can rise again.
+- [・_・] What it becomes is up to you.
+- [・.・]… But first, this place needs a clean-up. Start with the three pieces next to you. Which one first, Host?
 ## System moments (draft lines)
 
 | Trigger | Line |
@@ -524,7 +532,7 @@ Prototype screenshots from the glasses' HUD (November 2026). Trash, the map reti
 
 # Appendix D. Economy Summary
 
-v2 values (December 1, 2026), not yet playtested. Full tables, the 8-week Long Run model and its checks: Economy Design tab; source Economy.xlsx.
+v2 values (December 2, 2026), not yet playtested. Full tables, the 8-week Long Run model and its checks: Economy Design tab; source Economy.xlsx.
 
 | Parameter | Value |
 |---|---|
@@ -536,14 +544,26 @@ v2 values (December 1, 2026), not yet playtested. Full tables, the 8-week Long R
 | Cards | 3 sets of 18; rarity 72% / 21% / 7%; pity 70 |
 | Blind pack | 5 cards, 3,000 coins |
 | Daily login | 300 coins, 3 cards every 5th day |
-| Upgrades | Coin rate, exploration, luck; no level cap |
+| Upgrades | Coin rate, exploration, luck; no level cap; on the map's right sidebar |
 | Pets | First pet 1,500; level-1 clears one trash per 60 min, x0.9 per level |
-| Era buildings | 8,000 / 40,000 / 95,000 |
+| Era buildings | 8,000 / 30,000 / 45,000 / 70,000 |
+| Buildings | 3 per era; 500 / 2,500 / 3,500 / 5,000 / 8,000 each; bonus +5% / 8% / 10% / 12% / 15% |
 
 # Design History
 
 This is the living design document of Meanwhile from version 1.1 on, also used as the Milestone D submission. English and Chinese versions are kept in sync. Versions up to 1.0.2 are in the previous GDD document; the MVP Scope, Phase 2 Scope and Economy Design tabs follow this tab. Open questions are marked **TO CONFIRM** or **TO VERIFY** and listed in 15.2, because the design is still in progress.
 
+## Version 1.4 (December 2, 2026)
+
+- The System narrates the whole onboarding as a kaomoji face in a square frame; the HUD starts empty and each part appears when it is taught. Onboarding order: island first (clear 3 pieces of trash, search the empty ground, tutorial chest, a pack with one duplicate, the first upgrade), then the tools.
+- No tide: trash is scrap in the ruins of a city that an apocalyptic disaster wiped out; the island starts covered in 48 pieces.
+- The Player's upgrades move to the map's right sidebar (price on each box, one tap buys); Profile keeps Look and Pets.
+- Buildings: three per era on fixed plots, each with one bonus (coins, exploration, real-work coins); a new era's building replaces the old one; the era building unlocks the next era's buildings. Era buildings 8,000 / 30,000 / 45,000 / 70,000.
+## Version 1.3 (December 1, 2026)
+- World: the Player wakes up among the ruins; the System is the narrator NPC; at the soft ending the Player becomes the creator god of this world, side by side with Meme, the god of emotions.
+- Eras: wild land, stone age, iron age, gunpowder age, cyber-interstellar age; era buildings 8,000 / 30,000 / 40,000 / 65,000.
+- The gold cards are now Odd Records (funny or absurd human deeds), story only; the rare Blueprint decorations are removed. Each monument shows the date and day it was earned.
+- Pets clear trash only while the app is open and sleep offline, so the 24 h offline cap holds.
 ## Version 1.2 (December 1, 2026)
 
 - Restructured to read like a manual: overview, experience goals, world, core loop told as a day of play, then one chapter per system, and production chapters at the end. The question-and-answer section and the template sections that did not apply were removed.
