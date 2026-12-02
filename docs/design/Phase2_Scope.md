@@ -18,13 +18,13 @@ Built in the MVP: idle core, offline settle, island map with chests, cards and c
 | Trash | Trash on the map; tap orders the explorer to clear it (exploring pauses), coins float over his head; regrowth one per 30 min incl. offline; 48 = full = 24 h; full map stops exploring; saved | Trash types, decorations dirtied by trash | Partly: errand, coins and display done; regrowth, blocking and save open |
 | Exploration | Manual exploration first (tap sends the explorer), early upgrade unlocks automatic exploration | Exploration routes | Open |
 | Pets | Pets pick up trash on their own; pet levels make them faster (level 1: one per 60 min, x0.9 per level); they clear only while the app is open and sleep offline, so the 24 h cap holds; onboarding says "save coins for a pet, then level it up" | Different pet abilities | Open |
-| Chests | Only the tutorial chest early; an upgrade unlocks chest finding; chest contents shift from coins to cards with progress | Luck / era tuning | Open |
-| Eras | — | Wild land → stone age → iron age → gunpowder age → cyber-interstellar age, via era buildings | Later |
+| Chests | Only the tutorial chest early; an upgrade unlocks chest finding; chest contents shift from coins to cards with progress | Luck / age tuning | Open |
+| Ages | — | Wilderness Age → Stone Age → Iron Age → Gunpowder Age → Cyber-Interstellar Age, via landmarks | Later |
 | Onboarding | Swipe step with visible feedback; double tap taught in the anchor step; anchor: name first, then place, clear "placed" check; clear 3 trash and see one regrow | Replay tutorial | Partly: swipe, double tap and anchor done; trash step open |
 | Settings | Map size S / M / L (default M) and Trash style (48 pieces recommended, 12 piles) saved per device; panels stay open while the player looks at the map | More display options | Done |
 | HUD clock | Time at the upper left beside the coins, same level (GDD 3.1) | Clock styles | Open |
 | Pomodoro | Toolbar tool (was "Coming soon", MVP D7): focus 25 min, break 5 min, long break 15 min after every 4 focus sessions; Start / Pause / Resume / Skip break / Stop (Stop during focus needs a second tap); countdown at the HUD upper right while the panel is closed; saved, keeps running while the app is paused; "Long focus" 50 / 10 preset in Settings; reward per focus minute with the 30% rule and a daily cap (P7, P8) | Rest reminder (GDD Q8) | Done (build; rules P7 / P8 added November 30, not device-tested) |
-| Economy | Re-tune for 54 cards, shop packs, cosmetics, trash coins, Pomodoro, manual vs auto exploration, pets, eras; upgrades without a level cap; soft ending in about 8 weeks | — | Partly: v2 model in the workbook (Long Run sheet, December 1; Economy tab sections 1-7); manual exploration pay and decoration prices open; not playtested |
+| Economy | Re-tune for 54 cards, shop packs, cosmetics, trash coins, Pomodoro, manual vs auto exploration, pets, ages; upgrades without a level cap; soft ending in about 8 weeks | — | Partly: v2 model in the workbook (Long Run sheet, December 1; Economy tab sections 1-7); manual exploration pay and decoration prices open; not playtested |
 
 ## P.4 Decisions
 
@@ -39,7 +39,7 @@ Built in the MVP: idle core, offline settle, island map with chests, cards and c
 | P7 | Pomodoro length (November 30) | Default 25 min focus / 5 min break, 15 min long break after every 4 focus sessions (classic Pomodoro, as built). Optional "Long focus" preset in Settings: 50 min focus / 10 min break, 15 min long break after every 2 (same 100-min cycle). Replaces the GDD 3.3 default of 45 / 15. Why: no study shows one length is best; fixed breaks did as well as or better than self-chosen breaks (Biwer et al. 2023, Smits et al. 2025); workplace data shows some people focus longer (DeskTime). Rewards are paid per focus minute, so the preset does not change the economy. |
 | P8 | Pomodoro reward (November 30) | 24 coins per active focus minute (25 min = 600); early end at >= 30% active pays pro rata, below 30% nothing (Stop warns); a real exit is an early end at the exit time, then the timer resets; app pause keeps the timer running; at most 100 rewarded focus minutes per day; demo speed at most 60x. Economy tab 8.10. |
 | P9 | Pets and trash (December 1) | Pets are the automatic trash clearing (no separate auto-clean upgrade). Level 1 clears one trash every 60 min, each level x0.9; level 8 (29 min) outpaces regrowth. Pets clear only while the app is open and sleep offline (decided December 1), so a day away still fills the island and the 24 h cap holds; several pets add up. Pet-cleared trash pays the same coins. Closes GDD Q20. |
-| P10 | Economy v2 (December 1) | Soft ending (three archive sets, the Meme reveal, cyber-interstellar age) in about 8 weeks. Upgrades have no level cap: exponential cost, even effect; exploration and luck are multiplicative (never 0 or 100%), and luck moves chest weight from coins to cards. Era buildings 8,000 / 30,000 / 45,000 / 70,000 (gunpowder age added December 1; prices raised December 2 when buildings with bonuses were added). Cards 72 / 21 / 7 with pity 70. Economy tab sections 1-7. |
+| P10 | Economy v2 (December 1) | Soft ending (three archive sets, the Meme reveal, Cyber-Interstellar Age) in about 8 weeks. Upgrades have no level cap: exponential cost, even effect; exploration and luck are multiplicative (never 0 or 100%), and luck moves chest weight from coins to cards. Landmarks 8,000 / 30,000 / 45,000 / 70,000 (Gunpowder Age added December 1; prices raised December 2 when buildings with bonuses were added). Cards 72 / 21 / 7 with pity 70. Economy tab sections 1-7. |
 
 ## P.5 Work breakdown
 
@@ -56,7 +56,7 @@ Size: S ≤ 1 day, M 2–3 days, L 4+ days (one person).
 | P-W7 | Manual + auto exploration | Tap to explore, auto-explore upgrade, chest unlock, chest contents shift | L | Open |
 | P-W8 | Pets pick up trash | Pet clears trash on its own, online and offline (24 h cap); pet levels (P9) | M | Open |
 | P-W9 | HUD clock | HH:mm beside the coins | S | Open |
-| P-W10 | Economy re-tune | Workbook update: cards, shop, cosmetics, trash, exploration, pets, eras (P10) | M | Partly: v2 Long Run model done (December 1); playtest numbers open |
+| P-W10 | Economy re-tune | Workbook update: cards, shop, cosmetics, trash, exploration, pets, ages (P10) | M | Partly: v2 Long Run model done (December 1); playtest numbers open |
 | P-W11 | Playtest | Device playtest of the new opening (GDD Q16) | M | Open |
 | P-W12 | Pomodoro timer | PomodoroSystem (wall-clock timer, cycle of 4, saved per slot) + PomodoroPanel (3 phase boxes, progress bar, button row) + HUD countdown + toasts; `CoinSource.Pomodoro` | M | Done (not device-tested) |
 | P-W13 | Pomodoro rules and reward | Align the build with GDD 3.3 and the economy: reward per focus minute, early-end rule, behaviour after a real exit, daily cap; "Long focus" 50 / 10 preset in Settings (P7, P8) | S | Done (logic test; not device-tested) |
