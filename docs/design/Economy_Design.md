@@ -391,7 +391,7 @@ Workbook (November 30): `Pomo_Work_Min` 45 -> 25 and `Pomos_Per_Day` 1 -> 2 in b
 3. **Utility rewards do not scale.** Upgrades have no cap, so the utility share falls from 35% (day 1) to 19.8% (day 56). Option: pay "N hours of current passive rate" for To-dos and focus. Decide before the playtest.
 4. **Player profile is a guess.** Session count, gaps and spending shares drive the pacing. Replace them with device-test data.
 5. **Expected values only.** With 7% System Memory and pity at 70, individual players differ by weeks. Run a Monte Carlo pass before the user study.
-6. **Manual exploration and chest unlock (GDD Q19, Q21).** The Long Run model assumes auto exploration and chest finding from day 1. How much a manual trip pays, and when chest finding unlocks, are not modelled yet.
+6. **Manual exploration and chest unlock (GDD Q21).** The Long Run model assumes auto exploration and chest finding from day 1. How much a manual trip pays is not modeled yet; chest finding is open from the start (GDD 5.1), as the model assumes.
 7. **Decoration and look prices.** The four landmarks and the 15 normal buildings are priced. Decorations and looks (8.8 placeholders) need prices from a target, e.g. one cosmetic every 1-2 days.
 8. **After the soft ending.** No-cap upgrades and decorations keep a coin sink, but every draw becomes a duplicate. Later: a new archive set or a new cycle after the Cyber-Interstellar Age.
 9. **Tutorial chest and the 3 slots.** The build places the tutorial chest in a free chest area but does not count it as one of the 3 island slots; normal search starts at 0 found chests when onboarding ends.

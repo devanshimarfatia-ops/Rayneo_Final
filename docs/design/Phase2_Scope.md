@@ -79,4 +79,4 @@ Size: S ≤ 1 day, M 2–3 days, L 4+ days (one person).
 
 ## P.8 Open questions
 
-GDD Q19 (chest unlock; the contents shift is now the Luck upgrade, P10), Q21 (manual exploration pay), Q16 (playtest targets). Q20 is closed by P9.
+GDD Q21 (manual exploration pay). Q20 is closed by P9; Q16 and Q19 were closed on December 2 (playtest procedure in GDD 2.4; chest finding open from the start).

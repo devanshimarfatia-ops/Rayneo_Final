@@ -89,7 +89,7 @@ The pillars say what the game must not do. This chapter says what the player sho
 
 Each playtest follows the same steps. One session, as an example:
 
-- **Before:** the player brings real work for the day and writes a few to-dos in Notion or the system To-do app. The observer asks how they usually manage their tasks.
+- **Before:** the player brings real work for the day and writes a few to-dos in the system To-do app. The observer asks how they usually manage their tasks.
 - **Work block:** the player works with the glasses on. The observer takes notes and never prompts or helps. What to watch: does the player turn to the island during focus, and when and why? After each finished to-do, ask: "Did that feel like your work was rewarded?"
 - **Break:** watch what the player does on the island and ask: "What did you most want to do just now?"
 - **Away and back:** the player takes off the glasses and comes back the next day. Watch their first reaction to the offline window and ask: "How did coming back feel? Did you feel you had missed or owed anything?" and "Did anything surprise you?"
@@ -112,7 +112,7 @@ A cyber city once stood on the island. An apocalyptic disaster wiped it out; the
 
 The System is an AI from the old city that has forgotten who it is and believes it is a serious system. It is in fact the last thing that survived in the city's terminals: a collection of cat meme stickers, the stickers the residents sent each other for every feeling. Together they are **Meme, the god of emotions**, the city's source of joy and comfort, still trying to bring the world back.
 
-- **It guides the whole onboarding; after that it rarely speaks:** only at key story moments (System Memory cards, age changes, completed sets, the final reveal). Everyday events use plain HUD toasts.
+- **It guides the whole onboarding; after that it rarely speaks:** only at key story moments (System Memory cards, age changes, completed sets, the final reveal) and the rest reminder (9.6). Everyday events use plain HUD toasts.
 - **Look and voice:** a kaomoji face in a square frame that changes with its mood, its lines shown as subtitles under the frame. It talks little, in short lines; its feelings leak (it cries, it gets excited) and it covers them with a cough ("Ahem."). It calls the player "Host".
 - **It never punishes and never orders:** no forced quests, no penalties. The contrast with the genre is part of the joke.
 - **Tools stay tools:** To-do and Pomodoro are productivity tools, separate from the game world; the System does not rename or comment on them.
@@ -152,11 +152,16 @@ Each system below is described the same way: the rule, its numbers, the edge cas
 
 ## 5.1 Exploration and chests
 
-**Rule.** The island has three chest areas. The Player searches one area at a time. While it searches, only the area is shown, outlined with a dashed line and a "?"; when the search time ends, the chest drops into place. The player opens a found chest by aiming at it and tapping. Each chest holds three rewards, each coins, one card or one blind pack. Exploration starts manual: the player sends the Player out with a tap. An early upgrade makes it automatic.
+**Rule.** The island has three chest areas. The Player searches one area at a time. While it searches, only the area is shown, outlined with a dashed line and a "?"; when the search time ends, the chest drops into place. The player opens a found chest by aiming at it and tapping. Each chest holds three rewards, each coins, one card or one blind pack. Exploration starts manual: the player sends the Player out with a tap. An early upgrade makes it automatic. A manual trip finds the same chest as an automatic one and pays no extra coins, so auto exploration only saves taps.
 
-**Numbers.** Discovery time 5 h per chest (about 5 chests a day); slot weights coins 70% / card 25% / pack 5% at luck 0; 150 coins per coin slot; auto exploration 1,000 coins, one time.
+**Numbers.**
 
-**Edge cases.** Early on only the tutorial chest exists; chest finding unlocks with an upgrade (TO CONFIRM, Q19). When all three areas hold a found chest, the search stops until one is opened. Offline, the Player only searches chests already on the map. The worst chest is three coin slots.
+- Discovery time 5 h per chest (about 5 chests a day).
+- Slot weights coins 70% / card 25% / pack 5% at luck 0.
+- 150 coins per coin slot.
+- Auto exploration 1,000 coins, one time.
+
+**Edge cases.** Chest finding is open from the start: onboarding has the Player search the cleared ground and find the tutorial chest, and normal searching follows. When all three areas hold a found chest, the search stops until one is opened. Offline, the Player only searches chests already on the map. The worst chest is three coin slots.
 
 **Connects to.** The exploration upgrade shortens discovery time; luck moves slot weight from coins to cards and packs; trash pauses exploring when the island is full.
 
@@ -164,7 +169,15 @@ Each system below is described the same way: the rule, its numbers, the edge cas
 
 **Rule.** Trash (scrap from the ruins) turns up one piece every 30 minutes, also while the app is closed. The player aims at a piece and taps; the Player stops exploring, walks there and clears it, and the coins float over its head. Several taps queue up, and trash beats exploring. Pets are the automatic trash clearing: a pet is bought in Profile, follows the Player and clears trash on its own while the app is open; while the app is closed, pets sleep. Levelling a pet makes it faster.
 
-**Numbers.** 48 pieces = 24 h = full; 5 coins per piece (also when a pet clears it); first pet 1,500 coins; a level-1 pet clears one piece every 60 min, each level multiplies the interval by 0.9; level 8 (29 min) outpaces regrowth; level L+1 costs 500 x 1.5^(L-1); no level cap.
+**Numbers.**
+
+- 48 pieces = 24 h = full.
+- 5 coins per piece (also when a pet clears it).
+- First pet 1,500 coins.
+- A level-1 pet clears one piece every 60 min, each level multiplies the interval by 0.9.
+- Level 8 (29 min) outpaces regrowth.
+- Level L+1 costs 500 x 1.5^(L-1).
+- No level cap.
 
 **Edge cases.** A full island pauses exploring until one piece is cleared; nothing is lost. Several pets add up. Pets do not clear offline, so a day away still fills the island and the 24 h offline cap holds; after the return, the pets wake up and help clear. Trash style is 48 single pieces (recommended) or 12 piles of 4, a display setting.
 
@@ -180,9 +193,15 @@ Each system below is described the same way: the rule, its numbers, the edge cas
 | Treasured (gold) | Odd Records | Funny or absurd deeds of the old humans | One line of story each; the full set raises the Odd Records monument |
 | Special (purple) | System Memory | One cat meme sticker each, one emotion each (smug, sleepy, panicking, proud...) | Each adds a line to the System's story; all 18 reveal Meme and raise the statue of Meme |
 
-**Numbers.** 18 cards per set; rarity weights 72% / 21% / 7%; pity: after 70 draws without a new System Memory card the next draw is one; blind pack 5 cards, 3,000 coins in the shop; duplicates pay 50 / 100 / 250.
+**Numbers.**
 
-**Edge cases.** Five Special duplicates (1,250) are always worth less than one pack, so packs never pay for packs. Cards are revealed directly, with no mosaic or fade. An unopened pack waits in the Collection. The statue of Meme uses an openly licensed cat meme with credit (Q11).
+- 18 cards per set.
+- Rarity weights 72% / 21% / 7%.
+- Pity: after 70 draws without a new System Memory card the next draw is one.
+- Blind pack 5 cards, 3,000 coins in the shop.
+- Duplicates pay 50 / 100 / 250.
+
+**Edge cases.** Five Special duplicates (1,250) are always worth less than one pack, so packs never pay for packs. Cards are revealed directly, with no mosaic or fade. An unopened pack waits in the Collection. The statue of Meme uses an openly licensed cat meme with credit.
 
 **Connects to.** Chests and luck (draws), economy (duplicates, pack sink), story (all three sets, monuments).
 
@@ -192,17 +211,35 @@ The tools work without the game and stay separate from the game world. They are 
 
 **To-do.** It uses the glasses' system To-do app: create a todo by voice through the system flow (needs network) and finish it in the game; both stay in sync. A todo created inside a work zone is renamed "(Zone)-text", so the zone is stored in the system todo itself and survives a game reset; todos without a tag are General and show everywhere. Each finished todo pays 250 coins once (at most 10 rewarded a day).
 
-**Pomodoro.** Default 25 min focus, 5 min break and a 15 min long break after every 4; a "Long focus" preset runs 50 / 10 with a long break after every 2. The player can pause, skip a break and stop. The timer keeps running while the app is paused; a real exit ends a running focus early. It pays 24 coins per active focus minute (25 min = 600). Ending early after at least 30% pays pro rata; below 30% pays nothing, and a prompt warns first. At most 100 minutes a day are rewarded; after that the timer still works. There are no mandatory breaks.
+**Pomodoro.**
+
+- Default 25 min focus, 5 min break and a 15 min long break after every 4.
+- A "Long focus" preset runs 50 / 10 with a long break after every 2.
+
+The player can pause, skip a break and stop. The timer keeps running while the app is paused; a real exit ends a running focus early. It pays 24 coins per active focus minute (25 min = 600). Ending early after at least 30% pays pro rata; below 30% pays nothing, and a prompt warns first. At most 100 minutes a day are rewarded; after that the timer still works. There are no mandatory breaks.
 
 **Clock.** HH:mm from the glasses' system time, always at the upper left beside the coins.
 
 **Work zones (anchors).** Up to four numbered slots, each with a name and its own to-dos. The player places a zone where they stand (the glasses have no hit test or plane detection) and names it from presets (works offline) or by voice. Entering a zone (within 1 m for 2 s) shows its to-dos; leaving beyond 2 m hides them. Zones never gate income or exploration.
 
+**Overlap and saving.**
+
+- **Overlap:** when two zones overlap, the nearest anchor wins. If the two distances differ by less than 0.5 m, the current zone stays, so the to-dos do not jump back and forth.
+- **Saving:** zone names and their to-dos are always saved. Positions are placed again after each start, because the glasses have no persistent anchors; the player can also pick the current zone by hand in the Anchors panel.
+
+**Offline and errors.** Without network, voice to-dos cannot be created: one toast says so and offers the existing list. An empty list shows one line, "No to-dos here. Add one by voice.", and the island keeps earning. A failed sync or save shows one short toast and retries later; it never blocks play or takes coins away.
+
 ## 5.5 Offline progress and saves
 
 **Rule.** The island keeps working while the app is closed, and the elapsed time is settled once when the player starts the app again. Only closing the app or a system kill counts as a real exit, which shows the offline window on the next start; any pause (voice To-do, screen off, glasses removed) is the same session and is credited silently.
 
-**Numbers.** Offline coins = coin rate x min(time away, 24 h); trash one piece per 30 min up to 48; saves on pause and every 30 s; coins are stored as fractions; the offline window shows 5 decimals.
+**Numbers.**
+
+- Offline coins = coin rate x min(time away, 24 h).
+- Trash one piece per 30 min up to 48.
+- Saves on pause and every 30 s.
+- Coins are stored as fractions.
+- The offline window shows 5 decimals.
 
 **Edge cases.** All time comes from the glasses' system clock in UTC; a clock set backwards counts as zero time. If the app is killed while paused, the next start settles from the pause save. Saves stay on the glasses (no cloud sync); Settings offers Reset with a second confirmation, which clears the game save and zones but not the system to-dos.
 
@@ -299,7 +336,10 @@ The interface follows the RayNeo design rules: black is transparent, short phras
 
 ## 9.2 HUD
 
-The upper left shows the clock, coins, coins per hour and the current zone's to-dos; toasts appear at the top center and hide after 2 to 3 s; the Pomodoro countdown sits at the upper right while its panel is closed; the chest progress bar and the toolbar sit at the bottom.
+- The upper left shows the clock, coins, coins per hour and the current zone's to-dos.
+- Toasts appear at the top center and hide after 2 to 3 s.
+- The Pomodoro countdown sits at the upper right while its panel is closed.
+- The chest progress bar and the toolbar sit at the bottom.
 
 [Figure: hud_forward.png]
 *Figure 5. The HUD on the glasses (prototype, November 2026).*
@@ -317,13 +357,55 @@ Looking at the map shows a reticle (the SDK gaze dot is hidden). Aiming at a che
 
 ## 9.5 Dialogue and onboarding
 
-The System is a kaomoji face in a square frame; its lines appear as subtitles under the frame, one short line per page; tap advances, double tap skips. The HUD starts empty, and each part appears when it is taught: the coins with the first piece of trash, the progress bar with the first search, the toolbar icons one by one. Onboarding order: the opening (the frame leads the player's head to the map, and the Player sits up among ruins covered in scrap); clear 3 pieces of trash; search the empty ground; the tutorial chest; the blind pack (one fixed duplicate shows how duplicates turn into coins); the first upgrade on the map's sidebar and the idea of ages; then back to the room: first work zone, first to-do (voice, or an existing to-do offline), toolbar, Pomodoro, end. Skip is available at any time, and the current step is saved. The opening lines are in Appendix C.
+- The System is a kaomoji face in a square frame.
+- Its lines appear as subtitles under the frame, one short line per page.
+- Tap advances, double tap skips.
+
+The HUD starts empty, and each part appears when it is taught: the coins with the first piece of trash, the progress bar with the first search, the toolbar icons one by one.
+
+Onboarding order:
+
+- The opening (the frame leads the player's head to the map, and the Player sits up among ruins covered in scrap).
+- Clear 3 pieces of trash.
+- Search the empty ground.
+- The tutorial chest.
+- The blind pack (one fixed duplicate shows how duplicates turn into coins).
+- The first upgrade on the map's sidebar and the idea of ages.
+- Then back to the room: first work zone, first to-do (voice, or an existing to-do offline), toolbar, Pomodoro, end.
+
+Skip is available at any time, and the current step is saved. The opening lines are in Appendix C.
+
+## 9.6 Notifications and reminders
+
+**Rewards.** A reward shows as a toast at the top center for 2 to 3 s: "+250" for a finished to-do, "+600" at the end of a focus, "Chest found" with a blinking arrow at the right edge. Several rewards in a row merge into one toast.
+
+**Session summary.** The offline window on return is the summary: time away, coins earned and chests found. While the app is closed the game sends no notifications, so the island never calls the player back. The one exception is optional and off by default: the end of a Pomodoro while the glasses show another app (S-W5).
+
+**Rest reminder.** After 90 minutes of work without a break (no Pomodoro break, glasses on the whole time), the System appears in its dialogue frame with one short line, for example "[・_・] 90 minutes, Host. A short break?" A tap closes it. It shows once per stretch, never repeats or blocks work, and can be turned off in Settings.
+
+## 9.7 Recovery and accessibility
+
+**Recovery.** If the app is killed or crashes before it could save correctly, it restores the most recent save (written every 30 s and on every pause) and settles the time away as usual. A damaged save falls back to its backup.
+
+**Accessibility.**
+
+- Text is at least 16 px, bold or medium.
+- Information never depends on color alone: a card's rarity also shows its name.
+- Every sound has a visual cue, and every System line has subtitles.
+- No action needs fast repeated tapping; everything works with one finger on the temple.
+- The map size can be set to S, M or L.
 
 # 10. Art and Audio
 
 ## 10.1 Visual style
 
-Line art and pixel art on black, in the RayNeo palette: cyan #4DE2FF main, green #44FF66 accent, gray-cyan for secondary text; card rarities in silver, gold and purple; red only for destructive warnings. The display is additive, so black is transparent, and there are no gradients or dark grays. The island is a flat line-art treasure map. The game is and stays 2D: there is no 3D island or 3D character, which also keeps cost and power use low. The current art is placeholder; the final art (sprites, cards, buildings) will be drawn by the team.
+Line art and pixel art on black, in the RayNeo palette:
+
+- Cyan #4DE2FF main, green #44FF66 accent, gray-cyan for secondary text.
+- Card rarities in silver, gold and purple.
+- Red only for destructive warnings.
+
+The display is additive, so black is transparent, and there are no gradients or dark grays. The island is a flat line-art treasure map. The game is and stays 2D: there is no 3D island or 3D character, which also keeps cost and power use low. The current art is placeholder; the final art (sprites, cards, buildings) will be drawn by the team.
 
 **Color later.** The current palette follows what the glasses' optical lenses show well today. When the lenses support full color, the game moves to a more unified, warmer palette; the line-art style and the layout stay the same.
 
@@ -333,7 +415,24 @@ The Player, pets, chests and trash are small 2D sprites. The Player has short fr
 
 ## 10.3 Audio
 
-Sound is light, because the player is working. A few short effects (chest open, pack open, trash cleared, a soft chime when the System appears) are on by default and can be muted in Settings. An optional lo-fi background loop is off by default, since players may already be listening to their own music; its source must be openly licensed or royalty-free, with credits. Sound list and mixing: **TO CONFIRM** (Q12).
+Sound is light, because the player is working. A few short effects (chest open, pack open, trash cleared, a soft chime when the System appears) are on by default and can be muted in Settings.
+
+- An optional lo-fi background loop is off by default, since players may already be listening to their own music.
+- Its source must be openly licensed or royalty-free, with credits.
+
+Sound list:
+
+- Tap and swipe ticks.
+- Trash cleared.
+- Coins.
+- Chest found and opened.
+- Card flip, new card and duplicate.
+- Upgrade and building bought.
+- Age change.
+- Pomodoro start, break and end.
+- The System's chime and voice.
+
+Mixing: effects stay quiet, the voice sits above them, and during a focus only the Pomodoro end makes a sound. The System's lines use an AI voice, which can be turned off in Settings.
 
 # 11. Technical Design
 
@@ -352,7 +451,11 @@ RayNeo X3 Pro, Android, Unity 2022.3.36f1 with the RayNeo OpenXR ARDK 1.1.2. The
 
 ## 11.3 Performance budget
 
-Sustained APL under 13% and peaks under 25%; UI at about 30 fps; at most 4 logic threads; prefer the green channel; 6DoF tracking is high power and is the first thing to cut back.
+- Sustained APL under 13% and peaks under 25%.
+- UI at about 30 fps.
+- At most 4 logic threads.
+- Prefer the green channel.
+- 6DoF tracking is high power and is the first thing to cut back.
 
 ## 11.4 Verified on the device
 
@@ -369,6 +472,16 @@ Sustained APL under 13% and peaks under 25%; UI at about 30 fps; at most 4 logic
 | Screenshots and screen recording interrupt SLAM | Capture HUD snapshots in the Editor; film demos with an external camera |
 | Continuous 6DoF costs power and heat | Power pass in Phase 4; consider 3DoF when zones are not needed (TO VERIFY, Q14) |
 | Tracking loss | TO CONFIRM (Q15) |
+
+## 11.6 Privacy
+
+Everything stays on the glasses: saves and settings. The game has no accounts and no analytics and sends nothing to the team. The only network traffic is the system voice To-do flow. The camera is not used.
+
+## 11.7 Tracking loss and permissions
+
+- **Tracking loss:** the HUD follows the head and is not affected. Zone enter and exit checks pause, and the current zone stays. The map stays where it is and follows the body again when tracking returns.
+- **Recalibration:** Recenter map in Settings; zone positions can be placed again from the Anchors panel.
+- **Permissions:** only network access, for the system voice To-do. The system To-do app asks for the microphone itself. The game asks for no camera, location or other permissions.
 
 # 12. Development Challenges
 
@@ -405,24 +518,47 @@ One pair of glasses with two save slots: slot 1 is empty (fresh start); slot 2 i
 
 ## 13.3 What is in and what is not
 
-**Fully implemented:** onboarding with the opening dialogue and the trash step; the map pointer; trash regrowth (also offline), blocking and saving; manual and auto exploration; chests and the shift toward cards; the 54-card archive with blind packs; upgrades; looks and pets (pets clear trash); to-dos with zone tags; the Pomodoro with rewards; zones within one session; offline progress; the first age change; Settings.
+**Fully implemented:**
 
-**Out of scope for the demo:** ages after the Stone Age; monuments and the Meme reveal (they need weeks of play); island skins; zone persistence across restarts; a multi-slot UI; cloud sync; store page and business model.
+- Onboarding with the opening dialogue and the trash step.
+- The map pointer.
+- Trash regrowth (also offline), blocking and saving.
+- Manual and auto exploration.
+- Chests and the shift toward cards.
+- The 54-card archive with blind packs.
+- Upgrades.
+- Looks and pets (pets clear trash).
+- To-dos with zone tags.
+- The Pomodoro with rewards.
+- Zones within one session.
+- Offline progress.
+- The first age change.
+- Settings.
+
+**Out of scope for the demo:**
+
+- Ages after the Stone Age.
+- Monuments and the Meme reveal (they need weeks of play).
+- Island skins.
+- Zone persistence across restarts.
+- A multi-slot UI.
+- Cloud sync.
+- Store page and business model.
 
 **Fallbacks:** without network, pick an existing todo; on SLAM drift, place the zone again; if the growth segment breaks, stay in slot 2 and show progress with Demo Mode 1800x.
 
 # 14. Roadmap
 
-Final delivery is **April 30, 2027**, after four phases. Dates are planned; owners and daily progress are tracked in the team's Trello board. P-W items come from the Phase 2 work breakdown; S-W items are new for Semester 2.
+Final delivery is **the end of April 2027**, after four phases. Dates are planned; owners and daily progress are tracked in the team's Trello board. P-W items come from the Phase 2 work breakdown; S-W items are new for Semester 2.
 
 ## 14.1 Phases and milestones
 
 | Phase | Dates | Goal | Main work | Milestone |
 |---|---|---|---|---|
-| 1. Systems complete | Jan 5 to Jan 31 | The whole loop is playable | P-W5 trash system; P-W6 onboarding trash step; P-W7 manual + auto exploration and chest unlock; P-W8 pets and pet levels; P-W9 HUD clock; opening dialogue; Pomodoro device test; merge to main | M5: Phase 2 device acceptance passes |
-| 2. Tune and test | Feb 1 to Feb 28 | Numbers and opening feel right | P-W10 economy tuning on device; S-W1 card art and archive text, System lines; S-W2 first age change; P-W11 playtest 1 | M6: playtest results recorded; economy v3 |
-| 3. Content and polish | Mar 1 to Mar 31 | Depth, and fixes from playtest 1 | S-W3 buildings, decorations, more ages, monuments; S-W4 audio; S-W5 notifications; S-W6 rest reminder; S-W7 zone fallback; playtest 2 | M7: content complete, feature freeze March 31 |
-| 4. Ship | Apr 1 to Apr 30 | A stable, low-power final build | S-W8 power and comfort pass; bug fixing; demo save slot and rehearsal; final documents | M8: final build April 23; delivery April 30 |
+| 1. Systems complete | Jan 5 to Jan 31 | The whole loop is playable | P-W5 trash system; P-W6 onboarding trash step; P-W7 manual + auto exploration and chest unlock; P-W8 pets and pet levels; P-W9 HUD clock; opening dialogue; Pomodoro device test; merge to main; art style guide (line widths, palette, pixel sizes, icon style) and a list of every placeholder asset | M5: Phase 2 device acceptance passes |
+| 2. Numbers and feel | Feb 1 to Feb 28 | Numbers and feel are right | P-W10 economy tuning on device; feel pass (tap timing, aim frame, swipe feedback, animation and toast timing); S-W1 card art and archive text, final System lines; S-W2 first age change; SFX list and first sound pass; System AI voice test (pick a voice, generate the first opening lines); P-W11 playtest 1 | M6: playtest results recorded; economy v3 |
+| 3. Art, audio and voice | Mar 1 to Mar 31 | Unified art, sound in place | S-W3 art update and unification: the Player, pets, buildings and landmarks of every age, monuments, 54 cards, kaomoji faces and UI icons, all in final art; S-W4 music and all sound effects; System AI voice for the opening, onboarding and key story lines; playtest 2; if time allows: S-W5 notifications, S-W6 rest reminder, S-W7 zone fallback | M7: content complete, feature freeze March 31 |
+| 4. Ship | Apr 1 to end of April | A stable, low-power final build | Last numbers-and-feel pass from playtest 2; audio mix; S-W8 power and comfort pass; bug fixing; demo save slot and rehearsal; final documents | M8: final build April 23; delivery at the end of April |
 
 ## 14.2 Dependencies
 
@@ -433,13 +569,20 @@ Final delivery is **April 30, 2027**, after four phases. Dates are planned; owne
 | Economy tuning (P-W10) | P-W5, P-W7, P-W8 | Tune only when all sources and sinks exist in the build |
 | First age change (S-W2) | P-W7, P-W10 | Ages are bought at tuned prices |
 | Playtest 1 (P-W11) | M5, P-W10 | Test the complete, tuned loop |
-| Phase 3 polish | M6 results | Playtest findings set priorities |
+| Phase 3 work | M6 results | Playtest findings set priorities |
+| Art update and unification (S-W3) | Art style guide (Phase 1) | Every asset follows one set of rules |
+| System AI voice | Final System lines (S-W1) | Generate only lines that will not change |
+| Audio mix | Sound effects and voice done (S-W4) | Mix the final set together |
+| Last feel pass | Playtest 2 results | The last changes come from real players |
 | Power and comfort pass (S-W8) | Feature freeze (M7) | Measure the final feature set |
 | Demo save slot | M7 | It must hold the final content |
 
 ## 14.3 Schedule risks
 
-Device-only bugs (one buffer week in Phase 4); the volume of card art (54 cards; placeholder art as the fallback); playtest recruiting (start in January).
+- Device-only bugs (one buffer week in Phase 4).
+- The workload of unifying the art (54 cards and every building in five ages; placeholder art is the fallback).
+- The System's AI voice (subtitles only are the fallback).
+- Playtest recruiting (start in January).
 
 # 15. Decisions and Open Questions
 
@@ -459,31 +602,18 @@ Device-only bugs (one buffer week in Phase 4); the volume of card art (54 cards;
 | ID | Item | Status |
 |---|---|---|
 | Q3 | Distribution and business model | Open |
-| Q5 | Reward notifications, session summaries | Open |
-| Q6 | Zone overlap priority and persistence | Open |
-| Q7 | Offline task entry, empty list, error handling | Open |
-| Q8 | Rest reminder after 90 minutes of work | Open |
-| Q9 | Recovery, accessibility, notification presentation | Open |
 | Q10 | Card artwork for the 54 cards | Direction set (three archive types; System Memory = cat stickers); art open |
-| Q11 | Typography, island skins, asset licensing and credits | Open; the Meme statue uses an openly licensed cat meme |
-| Q12 | Audio | Direction set; sound list and mixing open |
 | Q13 | Zone accuracy and restoration; shop, Look, Pets on device | To verify |
 | Q14 | Map viewing comfort, island performance | To verify |
-| Q15 | Tracking loss, recalibration, permissions, privacy | Open |
-| Q16 | Playtest targets, measures, results | Open |
-| Q19 | When chest finding unlocks | Open (the content shift is now the luck upgrade) |
-| Q20 | Pets and trash | Closed: pets are the automatic clearing, with levels, only while the app is open (they sleep offline) |
-| Q21 | Manual exploration pay | Open (age unlocks closed: landmarks, no age list for the player) |
 | New | Odd Records card texts; monument designs; final System lines for each age | Open |
 
 ## 15.3 Later ideas
 
 - A new cycle after the Cyber-Interstellar Age
 - External devices: a smartwatch or phone as a second screen or input, e.g. finishing a to-do or starting a Pomodoro from the watch.
-- External apps: more to-do and calendar sources beside Notion (the Notion link is in the Usability Test tab).
+- External apps: the player's plan in Notion tasks, and later other planning apps, as extra to-do sources (a first Notion link is being tested; see the Usability Test tab).
 - Cloud sync: the save and settings in the cloud, so progress moves to a new pair of glasses or a phone.
 - Health status: data such as steps, sleep or heart rate from a wearable, used for gentle break reminders.
-- Schedule: the day's calendar on the HUD, so the island's rhythm follows the player's plan.
 
 # Appendix A. Objects
 
@@ -591,6 +721,7 @@ This is the living design document of Meanwhile from version 1.1 on, also used a
 - The Player's upgrades move to the map's right sidebar (price on each box, one tap buys); Profile keeps Look and Pets.
 - Buildings: three per era on fixed plots, each with one bonus (coins, exploration, real-work coins); a new era's building replaces the old one; the era building unlocks the next era's buildings. Era buildings 8,000 / 30,000 / 45,000 / 70,000.
 - Player-facing terms: progress bar (was search bar), landmark (was era building), Wilderness Age (was wild land); the ages are capitalized names (Stone Age, Iron Age, Gunpowder Age, Cyber-Interstellar Age) and "age" replaces "era" as the generic word. The English opening lines were rewritten for English-speaking players.
+- Open items closed on December 2: Q5, Q6, Q7, Q8, Q9, Q11, Q12, Q15, Q16, Q19 and Q21. New sections: 9.6 Notifications and reminders, 9.7 Recovery and accessibility, 11.6 Privacy and 11.7 Tracking loss and permissions. The System speaks with an AI voice.
 ## Version 1.3 (December 1, 2026)
 - World: the Player wakes up among the ruins; the System is the narrator NPC; at the soft ending the Player becomes the creator god of this world, side by side with Meme, the god of emotions.
 - Eras: wild land, stone age, iron age, gunpowder age, cyber-interstellar age; era buildings 8,000 / 30,000 / 40,000 / 65,000.
