@@ -27,6 +27,56 @@ Entry template:
 
 ---
 
+## 2026-12-02 - Yaxin - Yaxin-Mu/Prototype-2 (design: GDD v2.0, Milestone D submission)
+**Done**
+- No code changes; design docs only. Master GDD (EN + ZH Google Docs and the shared project-drive copy) went from
+  v1.2 to v2.0, the Milestone D submission. `docs/design/` updated: `GDD.md`, `Economy_Design.md`, `Phase2_Scope.md`,
+  `Economy.xlsx`, new `Usability_Test.md`.
+- GDD v1.2: rewritten as a manual (no Q&A section), clickable cross-references, pagination rules, cover school line.
+- Onboarding (GDD 9.5, Appendix C): the System narrates the whole tutorial as a kaomoji face in a square frame; the HUD
+  starts empty and each part appears when taught. Order: opening, clear 3 trash, search the empty ground, tutorial chest,
+  pack with one fixed duplicate, first upgrade on the map, then anchor, to-do, toolbar, Pomodoro.
+- Upgrades move to the map's right sidebar (price on each box, one tap buys); Profile keeps Look and Pets (Figure 11).
+- Buildings: 3 per age on fixed plots (passive coins, exploration, real-work coins); a new age's building replaces the
+  old one; the landmark (era building) moves to the next age and unlocks its buildings. `Economy.xlsx`: Params rows
+  110-121, Long Run columns AO:BB, new check row 27; landmarks 8,000 / 30,000 / 45,000 / 70,000; ages on day
+  5 / 17 / 32 / 52; 11/11 checks pass.
+- Player-facing terms: progress bar, landmark, Wilderness Age, capitalized age names.
+- New Usability Test tab: Notion to-do integration on `Devanshi_prototype` (commits b0b9aaa, 4e5f201) checked against
+  the code; recorded as implemented in code, not verified on the glasses.
+- Also: APA references for the reference games; 2.4 playtest procedure; 3.1 opens with the System binding; 15.3 later
+  ideas; roadmap focus on art unification, music and sound, the System's AI voice, numbers and feel (delivery end of
+  April 2027); new sections 9.6 Notifications and reminders, 9.7 Recovery and accessibility, 11.6 Privacy, 11.7 Tracking
+  loss and permissions; closed items removed from 15.2; semicolon paragraphs split into bullets; short Design History.
+
+**Decisions** (what + why)
+- No tide: trash is scrap that keeps turning up in the ruins (a tide would make players ask about tide times).
+- Upgrades belong to the Player and sit on the map; buildings and ages are a separate system, so the two never blur.
+- Landmark prices raised (gunpowder 40k to 45k, cyber 65k to 70k) so building bonuses do not pull the ending earlier.
+- Each plot keeps one bonus type across ages, so a newer building never takes a bonus away.
+- The System uses an AI voice (lines can be regenerated cheaply; subtitles always on) and also gives the 90-minute rest
+  reminder in its dialogue frame.
+- Notion stays in the Usability Test tab and in later ideas until it is verified on the glasses.
+- Version 2.0 = Milestone D submission; the English docs do not mention the Chinese copy.
+
+**Device findings** (also copy to DEVICE_FINDINGS.md)
+- None (no device test this session).
+
+**Open issues / blockers**
+- Notion build not run on the glasses yet. Before merging: game name "Isle Do" vs Meanwhile, amber priority color is not
+  in the RayNeo palette, priority coin multipliers are not in `Economy.xlsx`, voice to-dos are deleted from the system
+  To-do app (GDD 5.4 says the two stay in sync), the token is plain text in `notion.json`.
+- Google Sheet "Meanwhile — Economy" still shows the old workbook (needs File > Import > Replace).
+- The Meme reveal lands on day 42, the lower edge of its check.
+- GDD 15.2 still open: Q3 distribution and business model, Q10 card art, Q13 / Q14 device checks, Odd Records texts,
+  monument designs, System lines for each age.
+
+**Next**
+- [ ] Re-import `Economy.xlsx` into the Google Sheet.
+- [ ] Devanshi: confirm the Notion build on the glasses; decide name, color and priority coins before merging.
+- [ ] Code the new onboarding, the map sidebar upgrades and the buildings (P-W cards).
+- [ ] Write the System lines for each age.
+
 ## 2026-11-22 - Yaxin - Yaxin-Mu/Prototype-2 (next phase: trash + map pointer, onboarding rework)
 **Done**
 - New branch `Yaxin-Mu/Prototype-2` from `Yaxin-Mu/Prototype`. Design docs synced with the build (GDD v0.9, EN + ZH
