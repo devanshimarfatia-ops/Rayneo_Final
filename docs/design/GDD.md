@@ -8,7 +8,7 @@
 
 # 1. Overview
 
-Meanwhile is a lightweight AR idle game for the RayNeo X3 Pro glasses. You wear the glasses while you work. A small island floats to your right, and you are on it too: your Player character explores, clears scrap from the ruins, finds chests and slowly builds a new civilization. Finishing your real to-dos and focus sessions earns the coins that make the island grow. **In one sentence: a lightweight AR productivity companion that helps you manage daily tasks while a small island explores, earns coins and uncovers collectibles beside you.**
+Meanwhile is a lightweight AR idle game for the RayNeo X3 Pro glasses. You wear the glasses while you work. A small island floats to your right, and you are on it too: your Player character explores, clears scrap from the ruins, finds chests and slowly builds a new civilization. Finishing your real to-dos and focus sessions earns the coins that make the island grow. **In one sentence: a lightweight AR productivity companion that helps you manage daily tasks while, in a virtual world beside you, you are slowly becoming its creator god!**
 
 | Item | Value |
 |---|---|
@@ -30,16 +30,16 @@ Three rules decide every feature. When a feature breaks one of them, the feature
 - **Never in the way.** The island sits outside the straight-ahead view, nothing blinks for attention, and the System speaks only at key story moments.
 - **Never punish.** There are no fail states, no streaks to lose and no penalty for being away. Coming back after a long day always feels good.
 
-## 1.2 Reference games
+## 1.2 [Reference games](#references)
 
 | Reference | What we take | What we do differently |
 |---|---|---|
-| Spirit City: Lofi Sessions (Mooncube Games, 2024) | Productivity tools, Pomodoro and collection rewards together | Utility first; on AR glasses; the island sits to the right and needs a deliberate head turn |
-| Ropuka's Idle Island (Moczan et al., 2025) | Small-island companionship, coin-funded progression | The island is in real space; real work (zones, timer, to-dos) feeds it |
-| Forest (SeekrTech, 2014) | Focus time turns into visible results | Ongoing idle growth, exploration, chests and cards instead of one tree per session |
-| Focus To-Do (Shenzhen Tomato Software Technology, n.d.) | Tasks and time management in one workflow | On glasses, with voice To-do through the system app: less phone checking |
-| Kingdom Two Crowns (Noio & Coatsink, 2018) | Locked things show as silhouettes and gain detail | Used for the card archive and the ages of the island |
-| Chillquarium (Reber, 2023), Travel Frog (Hit-Point, 2017) | A collection that grows while you are away | The growth is tied to the player's own work |
+| Spirit City: Lofi Sessions | Productivity tools, Pomodoro and collection rewards together | Utility first; on AR glasses; the island sits to the right and needs a deliberate head turn |
+| Ropuka's Idle Island | Small-island companionship, coin-funded progression | The island is in real space; real work (zones, timer, to-dos) feeds it |
+| Forest | Focus time turns into visible results | Ongoing idle growth, exploration, chests and cards instead of one tree per session |
+| Focus To-Do | Tasks and time management in one workflow | On glasses, with voice To-do through the system app: less phone checking |
+| Kingdom Two Crowns | Locked things show as silhouettes and gain detail | Used for the card archive and the ages of the island |
+| Chillquarium, Travel Frog | A collection that grows while you are away | The growth is tied to the player's own work |
 
 # 2. Experience Goals
 
@@ -87,11 +87,20 @@ The pillars say what the game must not do. This chapter says what the player sho
 
 ## 2.4 How we check them
 
-Playtests ask players to rate E1 (rewarded for work), E2 (stress or guilt on return), E3 (surprise on return) and whether the island distracted them from work. Targets and procedure: **TO CONFIRM** (Q16).
+Each playtest follows the same steps. One session, as an example:
+
+- **Before:** the player brings real work for the day and writes a few to-dos in Notion or the system To-do app. The observer asks how they usually manage their tasks.
+- **Work block:** the player works with the glasses on. The observer takes notes and never prompts or helps. What to watch: does the player turn to the island during focus, and when and why? After each finished to-do, ask: "Did that feel like your work was rewarded?"
+- **Break:** watch what the player does on the island and ask: "What did you most want to do just now?"
+- **Away and back:** the player takes off the glasses and comes back the next day. Watch their first reaction to the offline window and ask: "How did coming back feel? Did you feel you had missed or owed anything?" and "Did anything surprise you?"
+- **Closing interview:** was your work rewarded? Did coming back feel calm or stressful? Any surprises? Did the island pull your attention away from work, and when? Are you curious about the System and about what is on the island?
+- **What we record:** the player's own words, the moments they looked at the island during focus and their reaction on return. Remarks or behavior like "I have to go clean it up" or "I kept looking at the island" mean the design needs to change.
 
 # 3. World and Story
 
 ## 3.1 Two of you
+
+As in "system" web novels (LitRPG), the Player wakes up bound to a System: a floating panel only the host can see. On AR glasses this is literal, because the HUD is the System panel over the player's real life.
 
 On the island you are the **Player**: the character who wakes up among the ruins of a lost island and does the hands-on work there, digging, clearing and building. You decide what to buy, upgrade and build, and the Player carries on while you look away. While the real you focuses on real work, the Player works on the island at the same time. Both of you are building a civilization; the real one is just slower. This is the double meaning of "Meanwhile". In this document "the Player" (capital P) is that character on the map; "the player" or "you" is the person wearing the glasses.
 
@@ -101,7 +110,7 @@ A cyber city once stood on the island. An apocalyptic disaster wiped it out; the
 
 ## 3.3 The System and Meme
 
-As in "system" web novels (LitRPG), the Player wakes up bound to a System: a floating panel only the host can see. On AR glasses this is literal, because the HUD is the System panel over the player's real life. The System is an AI from the old city that has forgotten who it is and believes it is a serious system. It is in fact the last thing that survived in the city's terminals: a collection of cat meme stickers, the stickers the residents sent each other for every feeling. Together they are **Meme, the god of emotions**, the city's source of joy and comfort, still trying to bring the world back.
+The System is an AI from the old city that has forgotten who it is and believes it is a serious system. It is in fact the last thing that survived in the city's terminals: a collection of cat meme stickers, the stickers the residents sent each other for every feeling. Together they are **Meme, the god of emotions**, the city's source of joy and comfort, still trying to bring the world back.
 
 - **It guides the whole onboarding; after that it rarely speaks:** only at key story moments (System Memory cards, age changes, completed sets, the final reveal). Everyday events use plain HUD toasts.
 - **Look and voice:** a kaomoji face in a square frame that changes with its mood, its lines shown as subtitles under the frame. It talks little, in short lines; its feelings leak (it cries, it gets excited) and it covers them with a cough ("Ahem."). It calls the player "Host".
@@ -225,7 +234,7 @@ Coins are the only currency, priced in "hours of idling": 100 coins = 1 hour of 
 
 ## 6.2 Upgrades without a cap
 
-Three upgrades have no level cap: coin rate (+10 coins/h per level), exploration (discovery time x 0.92 per level) and luck (coin weight x 0.95 per level, the freed weight going to cards and packs). Costs grow exponentially (500 x 1.45^(L-1), 800 x 1.5^(L-1), 1,000 x 1.6^(L-1)), so every level pays back more slowly. Exploration and luck never change the passive rate. The three upgrades belong to the Player and have nothing to do with buildings or ages. They sit in the map's right sidebar, one square box each with its price on it (coin rate and luck with an up arrow, exploration with a running figure); one tap buys a level.
+Three upgrades have no level cap: coin rate (+10 coins/h per level), exploration (discovery time x 0.92 per level) and luck (coin weight x 0.95 per level, the freed weight going to cards and packs). Costs grow exponentially (500 x 1.45^(L-1), 800 x 1.5^(L-1), 1,000 x 1.6^(L-1)), so every level pays back more slowly. Exploration and luck never change the passive rate. The three upgrades belong to the Player and have nothing to do with buildings or ages. They sit in the map's right sidebar, one square box each with its price on it (coin rate and luck with an up arrow, exploration with a running figure); one tap buys a level. The concept is in Figure 11.
 
 ## 6.3 Ages, looks and decorations
 
@@ -469,9 +478,12 @@ Device-only bugs (one buffer week in Phase 4); the volume of card art (54 cards;
 
 ## 15.3 Later ideas
 
-- Short break-time puzzles (riddles, brain teasers) during rests
-- Island skins (Zen garden, seasons), exploration routes, trash types
 - A new cycle after the Cyber-Interstellar Age
+- External devices: a smartwatch or phone as a second screen or input, e.g. finishing a to-do or starting a Pomodoro from the watch.
+- External apps: more to-do and calendar sources beside Notion (the Notion link is in the Usability Test tab).
+- Cloud sync: the save and settings in the cloud, so progress moves to a new pair of glasses or a phone.
+- Health status: data such as steps, sleep or heart rate from a wearable, used for gentle break reminders.
+- Schedule: the day's calendar on the HUD, so the island's rhythm follows the player's plan.
 
 # Appendix A. Objects
 
@@ -500,6 +512,8 @@ Prototype screenshots from the glasses' HUD (November 2026). Trash, the map reti
 
 [Figure: start_settle.png]
 *Figure 10. Offline earnings window on return.*
+
+*Figure 11. Concept for the map's right sidebar: three Player upgrades with their prices, the Buildings box, buildings on fixed plots and the landmark in the center (December 2026).*
 
 # Appendix C. Story Lines
 
