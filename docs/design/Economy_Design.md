@@ -1,6 +1,6 @@
 # Economy Design
 
-Status: v2, updated December 2, 2026 for GDD v1.4 (Meanwhile). Not playtested yet; updated continuously. Source of truth for every number and formula: `Economy.xlsx`. The v2 full design is modelled on the `Long Run` sheet (8 weeks, one row per day), which reads the v2 block on the Params sheet (rows 77 onward) and the shared values above it. The older sheets (`Sources & Sinks`, `Upgrades`, `Constraint Checks`, `7-Day Sim`, `Timeline`) still model the v1 one-week study (Appendix B); the MVP sheets model the MVP build (section 8).
+Status: v2, updated December 2, 2026 for GDD v2.0 (Meanwhile). Not playtested yet; updated continuously. Source of truth for every number and formula: `Economy.xlsx`. The v2 full design is modelled on the `Long Run` sheet (8 weeks, one row per day), which reads the v2 block on the Params sheet (rows 77 onward) and the shared values above it. The older sheets (`Sources & Sinks`, `Upgrades`, `Constraint Checks`, `7-Day Sim`, `Timeline`) still model the v1 one-week study (Appendix B); the MVP sheets model the MVP build (section 8).
 
 ## 1. How the Economy Works
 

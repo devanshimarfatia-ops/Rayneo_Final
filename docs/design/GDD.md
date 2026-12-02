@@ -1,6 +1,6 @@
 # MEANWHILE — GAME DESIGN DOCUMENT
 
-> Markdown copy of the GDD tab of the master Google Doc (v1.4, December 2, 2026):
+> Markdown copy of the GDD tab of the master Google Doc (v2.0, December 2, 2026):
 > https://docs.google.com/document/d/1M0-JiutaV7crka1j7X2FPgBEb-IcvrzbYqLmHxaefw4
 > The other tabs are mirrored in MVP_Scope.md, Phase2_Scope.md, Economy_Design.md and Usability_Test.md. Figures are only in the Google Doc.
 
@@ -714,6 +714,15 @@ Shenzhen Tomato Software Technology. (n.d.). *Focus To-Do: Focus timer & tasks* 
 
 This is the living design document of Meanwhile from version 1.1 on, also used as the Milestone D submission. English and Chinese versions are kept in sync. Versions up to 1.0.2 are in the previous GDD document; the MVP Scope, Phase 2 Scope and Economy Design tabs follow this tab. Open questions are marked **TO CONFIRM** or **TO VERIFY** and listed in 15.2, because the design is still in progress.
 
+## Version 2.0 (December 2, 2026): Milestone D submission
+
+- The Milestone D submission. Everything below was added after version 1.4 on the same day.
+- APA references for the reference games, linked from the 1.2 heading. A new Usability Test tab records the Notion to-do link from Devanshi's branch: implemented in code, not yet verified on the glasses.
+- 2.4 describes one playtest step by step; 3.1 opens with the System binding; 15.3 lists external devices and apps, cloud sync and health status.
+- Roadmap: art unification, music and sound, the System's AI voice and a numbers-and-feel pass; final delivery at the end of April 2027.
+- Open items closed on December 2: Q5, Q6, Q7, Q8, Q9, Q11, Q12, Q15, Q16, Q19 and Q21. New sections: 9.6 Notifications and reminders, 9.7 Recovery and accessibility, 11.6 Privacy and 11.7 Tracking loss and permissions. The System speaks with an AI voice.
+- Long semicolon-chained paragraphs became bullet lists; Figure 11 shows the map sidebar concept; the one-sentence pitch now ends with the Player becoming the creator god.
+
 ## Version 1.4 (December 2, 2026)
 
 - The System narrates the whole onboarding as a kaomoji face in a square frame; the HUD starts empty and each part appears when it is taught. Onboarding order: island first (clear 3 pieces of trash, search the empty ground, tutorial chest, a pack with one duplicate, the first upgrade), then the tools.
@@ -721,7 +730,6 @@ This is the living design document of Meanwhile from version 1.1 on, also used a
 - The Player's upgrades move to the map's right sidebar (price on each box, one tap buys); Profile keeps Look and Pets.
 - Buildings: three per era on fixed plots, each with one bonus (coins, exploration, real-work coins); a new era's building replaces the old one; the era building unlocks the next era's buildings. Era buildings 8,000 / 30,000 / 45,000 / 70,000.
 - Player-facing terms: progress bar (was search bar), landmark (was era building), Wilderness Age (was wild land); the ages are capitalized names (Stone Age, Iron Age, Gunpowder Age, Cyber-Interstellar Age) and "age" replaces "era" as the generic word. The English opening lines were rewritten for English-speaking players.
-- Open items closed on December 2: Q5, Q6, Q7, Q8, Q9, Q11, Q12, Q15, Q16, Q19 and Q21. New sections: 9.6 Notifications and reminders, 9.7 Recovery and accessibility, 11.6 Privacy and 11.7 Tracking loss and permissions. The System speaks with an AI voice.
 ## Version 1.3 (December 1, 2026)
 - World: the Player wakes up among the ruins; the System is the narrator NPC; at the soft ending the Player becomes the creator god of this world, side by side with Meme, the god of emotions.
 - Eras: wild land, stone age, iron age, gunpowder age, cyber-interstellar age; era buildings 8,000 / 30,000 / 40,000 / 65,000.

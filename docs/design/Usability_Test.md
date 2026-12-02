@@ -1,6 +1,6 @@
 # Usability Test: Notion To-Do Integration
 
-> Markdown copy of the Usability Test tab of the master Google Doc (GDD v1.4, December 2, 2026):
+> Markdown copy of the Usability Test tab of the master Google Doc (GDD v2.0, December 2, 2026):
 > https://docs.google.com/document/d/1M0-JiutaV7crka1j7X2FPgBEb-IcvrzbYqLmHxaefw4
 
 Status: implemented in code; not yet verified on the glasses. The features below are on branch `Devanshi_prototype` (two commits on December 1, 2026: "nameUI + priority" and "Notion_intergation"). Every item in Devanshi's report has a matching implementation in the code. The branch has no device log or test record, so a run on the RayNeo X3 Pro still has to be confirmed with Devanshi.
