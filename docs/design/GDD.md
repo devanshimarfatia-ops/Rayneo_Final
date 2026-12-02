@@ -2,7 +2,7 @@
 
 > Markdown copy of the GDD tab of the master Google Doc (v1.4, December 2, 2026):
 > https://docs.google.com/document/d/1M0-JiutaV7crka1j7X2FPgBEb-IcvrzbYqLmHxaefw4
-> The other tabs are mirrored in MVP_Scope.md, Phase2_Scope.md and Economy_Design.md. Figures are only in the Google Doc.
+> The other tabs are mirrored in MVP_Scope.md, Phase2_Scope.md, Economy_Design.md and Usability_Test.md. Figures are only in the Google Doc.
 
 **Team:** Devanshi Marfatia, Yaxin Mu
 
@@ -34,12 +34,12 @@ Three rules decide every feature. When a feature breaks one of them, the feature
 
 | Reference | What we take | What we do differently |
 |---|---|---|
-| Spirit City: Lofi Sessions | Productivity tools, Pomodoro and collection rewards together | Utility first; on AR glasses; the island sits to the right and needs a deliberate head turn |
-| Ropuka's Idle Island | Small-island companionship, coin-funded progression | The island is in real space; real work (zones, timer, to-dos) feeds it |
-| Forest | Focus time turns into visible results | Ongoing idle growth, exploration, chests and cards instead of one tree per session |
-| Focus To-Do | Tasks and time management in one workflow | On glasses, with voice To-do through the system app: less phone checking |
-| Kingdom Two Crowns | Locked things show as silhouettes and gain detail | Used for the card archive and the eras of the island |
-| Chillquarium, Travel Frog | A collection that grows while you are away | The growth is tied to the player's own work |
+| Spirit City: Lofi Sessions (Mooncube Games, 2024) | Productivity tools, Pomodoro and collection rewards together | Utility first; on AR glasses; the island sits to the right and needs a deliberate head turn |
+| Ropuka's Idle Island (Moczan et al., 2025) | Small-island companionship, coin-funded progression | The island is in real space; real work (zones, timer, to-dos) feeds it |
+| Forest (SeekrTech, 2014) | Focus time turns into visible results | Ongoing idle growth, exploration, chests and cards instead of one tree per session |
+| Focus To-Do (Shenzhen Tomato Software Technology, n.d.) | Tasks and time management in one workflow | On glasses, with voice To-do through the system app: less phone checking |
+| Kingdom Two Crowns (Noio & Coatsink, 2018) | Locked things show as silhouettes and gain detail | Used for the card archive and the eras of the island |
+| Chillquarium (Reber, 2023), Travel Frog (Hit-Point, 2017) | A collection that grows while you are away | The growth is tied to the player's own work |
 
 # 2. Experience Goals
 
@@ -548,6 +548,22 @@ v2 values (December 2, 2026), not yet playtested. Full tables, the 8-week Long R
 | Pets | First pet 1,500; level-1 clears one trash per 60 min, x0.9 per level |
 | Era buildings | 8,000 / 30,000 / 45,000 / 70,000 |
 | Buildings | 3 per era; 500 / 2,500 / 3,500 / 5,000 / 8,000 each; bonus +5% / 8% / 10% / 12% / 15% |
+
+# References
+
+Hit-Point. (2017). *Tabikaeru* [Travel frog] [Mobile game]. App Store. https://apps.apple.com/app/id1255032913
+
+Moczan, Pereda, B., & Little Chmura. (2025). *Ropuka's idle island* [Video game]. Moczan. https://store.steampowered.com/app/3416070/
+
+Mooncube Games. (2024). *Spirit City: Lofi sessions* [Video game]. https://store.steampowered.com/app/2113850/
+
+Noio & Coatsink. (2018). *Kingdom two crowns* [Video game]. Raw Fury. https://store.steampowered.com/app/701160/
+
+Reber, B. (2023). *Chillquarium* [Video game]. https://store.steampowered.com/app/2276930/
+
+SeekrTech. (2014). *Forest: Focus for productivity* [Mobile app]. https://www.forestapp.cc/
+
+Shenzhen Tomato Software Technology. (n.d.). *Focus To-Do: Focus timer & tasks* [Mobile app]. https://www.focustodo.cn/
 
 # Design History
 
