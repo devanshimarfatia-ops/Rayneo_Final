@@ -61,7 +61,15 @@ namespace RayneoIdle.UI
             startBox.name.color = Palette.Accent;
             startBox.name.rectTransform.anchoredPosition = new Vector2(0, 20);
             startBox.status.text = "";
+
+            // Game title above the Start button (renamed to Meanwhile 2026-12-01).
+            var title = UiFactory.CreateText(startRt, "GameTitle", 40, Palette.Main, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -40), new Vector2(PanelSize.x - 2 * Pad, 52));
+            title.text = GameTitle;
         }
+
+        /// <summary>Game name on the start screen.</summary>
+        public const string GameTitle = "Meanwhile";
 
         /// <summary>Called by PanelHost on launch.</summary>
         public void ShowOnLaunch(LaunchSettleInfo info)

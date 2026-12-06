@@ -8,7 +8,7 @@ namespace RayneoIdle.EditorTools
 {
     /// <summary>
     /// Builds the Android APK for the glasses from the enabled Build Settings scenes (Game.unity first).
-    /// Output: ../Build/RayneoIdle_Prototype.apk (working folder, outside the repo).
+    /// Output: ../Build/Meanwhile.apk (working folder, outside the repo).
     /// Start: Tools > RayneoIdle > Build APK, or the file Temp/build-apk.request.
     /// Summary in the Console / Editor.log ("[DeviceBuild]") and in Temp/build-apk.result.
     /// </summary>
@@ -18,7 +18,9 @@ namespace RayneoIdle.EditorTools
         private const string LogTag = "[DeviceBuild]";
         private const string RequestFile = "Temp/build-apk.request";
         private const string ResultFile = "Temp/build-apk.result";
-        public const string ApkPath = "../Build/RayneoIdle_Prototype.apk";
+        public const string ApkPath = "../Build/Meanwhile.apk";
+        /// <summary>Game name shown under the app icon on the glasses (Unity Product Name).</summary>
+        public const string ProductName = "Meanwhile";
 
         private static double nextPoll;
 
@@ -44,6 +46,13 @@ namespace RayneoIdle.EditorTools
             {
                 Finish($"FAILED: active build target is {EditorUserBuildSettings.activeBuildTarget}, switch to Android first");
                 return;
+            }
+            // Keep the app name in step with the game name before every build. The package id
+            // (applicationIdentifier) stays unchanged so existing installs and saves are kept.
+            if (PlayerSettings.productName != ProductName)
+            {
+                PlayerSettings.productName = ProductName;
+                AssetDatabase.SaveAssets();
             }
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(ApkPath)));
