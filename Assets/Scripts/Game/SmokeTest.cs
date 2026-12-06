@@ -37,6 +37,8 @@ namespace RayneoIdle.Game
         {
             public double coins;
             public int coinRateLevel;
+            public int explorationLevel;
+            public int luckLevel;
             public int cardsOwned;
             public int chestsWaiting;
             public string spots;
@@ -110,7 +112,10 @@ namespace RayneoIdle.Game
             }
 
             // Upgrade
-            Check("upgrade: Coin Rate 1 -> 105/h", core.TryBuyCoinRate() && core.State.coinRateLevel == 1 && Math.Abs(core.CoinsPerHour - 105) < 0.01);
+            double beforeUpgrade = core.State.coins;
+            Check("upgrade: Coin Rate 1 costs 500 -> 110/h", core.TryBuyCoinRate() && core.State.coinRateLevel == 1
+                && Math.Abs(core.CoinsPerHour - 110) < 0.01 && Math.Abs(beforeUpgrade - core.State.coins - 500) < 0.01,
+                $"{core.CoinsPerHour}/h, paid {beforeUpgrade - core.State.coins:F2}");
 
             // Chest search at 1800x
             core.StartChestSearch();
@@ -144,12 +149,14 @@ namespace RayneoIdle.Game
 
             TrashChecks(s);
             ClockChecks(s);
+            UpgradeChecks(s);
 
             // Snapshot for phase 2, then a real exit
             s.Save();
             var snap = new Snapshot
             {
                 coins = core.State.coins, coinRateLevel = core.State.coinRateLevel, cardsOwned = cards.State.OwnedDistinct(),
+                explorationLevel = core.State.explorationLevel, luckLevel = core.State.luckLevel,
                 chestsWaiting = core.State.chestsWaiting, spots = SpotsText(s), savedUtcMs = core.State.lastCreditUtcMs,
                 trashMask = s.Trash.State.occupiedMask,
             };
@@ -228,6 +235,94 @@ namespace RayneoIdle.Game
                 && Math.Abs(loaded.trash.growHours - 0.25) < 1e-6, loaded?.trash == null ? "no trash block" : $"mask {loaded.trash.occupiedMask}");
         }
 
+        /// <summary>
+        /// P3-W2 Player upgrades (map sidebar, GDD 6.2): economy v2 prices, no cap, effects of exploration and luck,
+        /// buying spends exactly the price, not enough coins = nothing happens, levels saved, v1 save migration.
+        /// Expects: Coin Rate level 1 (bought above). Leaves Coin Rate 2, exploration 1, luck 1 for phase 2.
+        /// </summary>
+        private void UpgradeChecks(GameSession s)
+        {
+            var core = s.Core;
+            var cfg = core.Config;
+            const Idle.UpgradeKind C = Idle.UpgradeKind.CoinRate, E = Idle.UpgradeKind.Exploration, L = Idle.UpgradeKind.Luck;
+
+            // Economy Design tab 4 (levels 1-12 table).
+            double[] got =
+            {
+                cfg.UpgradeCost(C, 1), cfg.UpgradeCost(C, 2), cfg.UpgradeCost(C, 3), cfg.UpgradeCost(C, 12),
+                cfg.UpgradeCost(E, 1), cfg.UpgradeCost(E, 2), cfg.UpgradeCost(E, 6), cfg.UpgradeCost(E, 12),
+                cfg.UpgradeCost(L, 1), cfg.UpgradeCost(L, 3), cfg.UpgradeCost(L, 4), cfg.UpgradeCost(L, 12),
+            };
+            double[] want = { 500, 730, 1050, 29790, 800, 1200, 6080, 69200, 1000, 2560, 4100, 175920 };
+            Check("upgrade: v2 prices (Economy.xlsx Upgrades sheet: coin rate 500 / 730 / 1,050 .. 29,790; exploration 800 .. 69,200; luck 1,000 .. 175,920)",
+                got.SequenceEqual(want), string.Join(",", got));
+
+            double c59 = cfg.UpgradeCost(C, 59), c60 = cfg.UpgradeCost(C, 60);
+            Check("upgrade: no level cap (level 60 has a price above level 59)", !double.IsInfinity(c60) && !double.IsNaN(c60) && c60 > c59,
+                $"{c59:E2} -> {c60:E2}");
+
+            Check("upgrade: exploration effect (discovery 5 h x 0.92^L: 4.60 / 3.89 h)",
+                Math.Abs(cfg.ChestDiscoveryHoursAt(1) - 4.6) < 1e-9 && Math.Abs(cfg.ChestDiscoveryHoursAt(3) - 3.8934) < 1e-3,
+                $"{cfg.ChestDiscoveryHoursAt(1):F4}, {cfg.ChestDiscoveryHoursAt(3):F4}");
+
+            // Luck formula on the v2 base weights 70 / 25 / 5 (the build's MVP base weights are checked below).
+            var v2 = new Idle.IdleConfig { slotWeightCoins = 70, slotWeightCard = 25, slotWeightPack = 5 };
+            var w1 = v2.ChestSlotWeightsAt(1);
+            var w12 = v2.ChestSlotWeightsAt(12);
+            Check("upgrade: luck effect (v2 table: L1 66.5 / 27.8 / 5.7, L12 37.8 / 50.7 / 11.4, total 100)",
+                Math.Abs(w1.coins - 66.5) < 0.05 && Math.Abs(w1.card - 27.8) < 0.05 && Math.Abs(w1.pack - 5.7) < 0.05
+                && Math.Abs(w12.coins - 37.8) < 0.05 && Math.Abs(w12.card - 50.7) < 0.05 && Math.Abs(w12.pack - 11.4) < 0.05
+                && Math.Abs(w12.Total - 100) < 1e-9, $"L1 {w1}, L12 {w12}");
+
+            // Not enough coins: nothing spent, no level.
+            double keepCoins = core.State.coins;
+            core.State.coins = 999;
+            bool refused = !core.TryBuyUpgrade(L) && core.State.luckLevel == 0 && Math.Abs(core.State.coins - 999) < 1e-9;
+            Check("upgrade: too few coins (999 < luck 1,000) buys nothing", refused, $"coins {core.State.coins}, luck {core.State.luckLevel}");
+
+            // Buy one level of each with exactly enough coins.
+            int events = 0;
+            System.Action<Idle.UpgradeKind, int> count = (k, lv) => events++;
+            core.OnUpgraded += count;
+            double rateBefore = core.CoinsPerHour;
+            core.State.coins = cfg.UpgradeCost(C, 2) + cfg.UpgradeCost(E, 1) + cfg.UpgradeCost(L, 1); // 730 + 800 + 1,000
+            bool okC = core.TryBuyUpgrade(C), okE = core.TryBuyUpgrade(E);
+            double rateAfterE = core.CoinsPerHour;
+            bool okL = core.TryBuyUpgrade(L);
+            core.OnUpgraded -= count;
+            Check("upgrade: one tap each buys one level, spends the exact price (2,530 -> 0)",
+                okC && okE && okL && events == 3 && core.State.coinRateLevel == 2 && core.State.explorationLevel == 1
+                && core.State.luckLevel == 1 && Math.Abs(core.State.coins) < 1e-6,
+                $"levels {core.State.coinRateLevel}/{core.State.explorationLevel}/{core.State.luckLevel}, coins {core.State.coins:F2}, events {events}");
+            Check("upgrade: coin rate +10/h; exploration and luck leave the passive rate alone (120/h)",
+                Math.Abs(rateBefore - 110) < 1e-9 && Math.Abs(rateAfterE - 120) < 1e-9 && Math.Abs(core.CoinsPerHour - 120) < 1e-9,
+                $"{rateBefore} -> {rateAfterE} -> {core.CoinsPerHour}");
+            var w = core.ChestSlotWeights;
+            Check("upgrade: live hooks (chest search 4.6 h, chest coin weight x 0.95)",
+                Math.Abs(core.ChestDiscoveryHours - 4.6) < 1e-9 && Math.Abs(w.coins - cfg.slotWeightCoins * 0.95) < 1e-9
+                && Math.Abs(w.Total - (cfg.slotWeightCoins + cfg.slotWeightCard + cfg.slotWeightPack)) < 1e-9,
+                $"{core.ChestDiscoveryHours:F2} h, weights {w}");
+            Check("upgrade: sidebar price text fits a box (720, 29,790, 110k, 1.2M)",
+                UI.UpgradeSidebar.PriceText(720) == "720" && UI.UpgradeSidebar.PriceText(29790) == "29,790"
+                && UI.UpgradeSidebar.PriceText(109950) == "110k" && UI.UpgradeSidebar.PriceText(1234567) == "1.2M",
+                $"{UI.UpgradeSidebar.PriceText(109950)}, {UI.UpgradeSidebar.PriceText(1234567)}");
+            core.State.coins = keepCoins;
+
+            s.Save();
+            var loaded = SaveSystem.Load(s.Slot);
+            Check("upgrade: levels saved in the slot", loaded != null && loaded.version == SaveData.CurrentVersion
+                && loaded.idle.coinRateLevel == 2 && loaded.idle.explorationLevel == 1 && loaded.idle.luckLevel == 1,
+                loaded == null ? "no save" : $"v{loaded.version} {loaded.idle.coinRateLevel}/{loaded.idle.explorationLevel}/{loaded.idle.luckLevel}");
+
+            // Old (v1) save: Coin Rate bought in Profile, no exploration / luck fields.
+            var old = JsonUtility.FromJson<SaveData>("{\"version\":1,\"idle\":{\"coins\":1234.5,\"coinRateLevel\":7}}");
+            SaveSystem.Migrate(old);
+            Check("upgrade: v1 save migrates (Coin Rate 7 kept, exploration / luck 0, coins kept)",
+                old.version == 2 && old.idle.coinRateLevel == 7 && old.idle.explorationLevel == 0 && old.idle.luckLevel == 0
+                && Math.Abs(old.idle.coins - 1234.5) < 1e-9 && old.profile != null && old.cards != null,
+                $"v{old.version} {old.idle.coinRateLevel}/{old.idle.explorationLevel}/{old.idle.luckLevel}");
+        }
+
         private IEnumerator Phase2(GameSession s)
         {
             var core = s.Core;
@@ -236,9 +331,13 @@ namespace RayneoIdle.Game
             var info = s.LastLaunchSettle;
 
             Check("relaunch: settle shown (save existed)", info.hadSave && !s.IsFreshSave);
-            double expected = 105.0 * info.awaySeconds / 3600.0;
-            Check("relaunch: away pays 105/h x away time at 1x", info.awaySeconds >= 3 && Math.Abs(info.coins - expected) < 0.01,
+            double rate = core.Config.CoinsPerHourAt(snap.coinRateLevel); // 120/h at Coin Rate 2 (UpgradeChecks)
+            double expected = rate * info.awaySeconds / 3600.0;
+            Check($"relaunch: away pays {rate:0}/h x away time at 1x", info.awaySeconds >= 3 && Math.Abs(info.coins - expected) < 0.01,
                 $"away {info.awaySeconds:F1} s, +{info.coins:F10} (expected {expected:F10})");
+            Check("relaunch: upgrade levels kept (coin rate, exploration, luck)", core.State.coinRateLevel == snap.coinRateLevel
+                && core.State.explorationLevel == snap.explorationLevel && core.State.luckLevel == snap.luckLevel && snap.explorationLevel > 0,
+                $"{core.State.coinRateLevel}/{core.State.explorationLevel}/{core.State.luckLevel} vs {snap.coinRateLevel}/{snap.explorationLevel}/{snap.luckLevel}");
             Check("relaunch: state kept", core.State.coinRateLevel == snap.coinRateLevel && s.Cards.State.OwnedDistinct() == snap.cardsOwned
                 && core.State.chestsWaiting == snap.chestsWaiting && SpotsText(s) == snap.spots
                 && core.State.coins >= snap.coins - 0.001,

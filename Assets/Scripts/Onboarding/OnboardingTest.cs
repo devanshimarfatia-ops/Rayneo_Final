@@ -152,6 +152,8 @@ namespace RayneoIdle.Onboarding
             yield return Send(GameAction.Confirm);
             Check("tap closes the end card", !ob.CardShown);
 
+            yield return SidebarChecks(session, host, head);
+
             // Skip path: reset, skip at once, tutorial chest must stay on the map (not granted).
             session.ResetSlot();
             yield return Frames(2);
@@ -164,6 +166,66 @@ namespace RayneoIdle.Onboarding
 
             demo.SetActive(false);
             Finish();
+        }
+
+        /// <summary>
+        /// P3-W2 map sidebar in the live scene: boxes show level + price, head aim + tap buys one level, too few coins
+        /// buys nothing, the hide hook removes the aim targets, Profile keeps only Look and Pets.
+        /// </summary>
+        private IEnumerator SidebarChecks(GameSession session, PanelHost host, Transform head)
+        {
+            const Idle.UpgradeKind C = Idle.UpgradeKind.CoinRate, E = Idle.UpgradeKind.Exploration, L = Idle.UpgradeKind.Luck;
+            var core = session.Core;
+            var map = FindObjectOfType<TreasureMapView>();
+            var sidebar = map != null ? map.GetComponent<UpgradeSidebar>() : null;
+            if (sidebar == null || !sidebar.Built) { Fail("sidebar: built", "no UpgradeSidebar on the map"); yield break; }
+            // The test scene has no head-aim pointer (the onboarding above uses the old map focus). Add it for these steps.
+            var aim = FindObjectOfType<MapAimController>();
+            bool addedAim = aim == null;
+            if (addedAim) aim = map.gameObject.AddComponent<MapAimController>();
+            yield return Frames(2);
+
+            core.State.coins = 2000;
+            int level0 = core.UpgradeLevel(C);
+            double cost = core.NextUpgradeCost(C);
+            yield return Frames(2);
+            string shown = sidebar.BoxTextForTest(C);
+            Check("sidebar: visible, coin rate box shows level + price", sidebar.Visible
+                && shown == $"Lv {level0}|{UpgradeSidebar.PriceText(cost)}", shown);
+
+            yield return HudSnapshot.AimAt(map, head, UpgradeSidebar.BoxRectTexels(C).center);
+            Shot("ob_11_sidebar_aim");
+            yield return Send(GameAction.Confirm);
+            Check("sidebar: aim + tap buys one coin rate level", core.UpgradeLevel(C) == level0 + 1
+                && System.Math.Abs(core.State.coins - (2000 - cost)) < 0.5 && !host.AnyOpen,
+                $"level {core.UpgradeLevel(C)}, coins {core.State.coins:F1}");
+            yield return Frames(2);
+            Shot("ob_12_sidebar_bought");
+
+            core.State.coins = 0;
+            int luck0 = core.UpgradeLevel(L);
+            yield return HudSnapshot.AimAt(map, head, UpgradeSidebar.BoxRectTexels(L).center);
+            yield return Send(GameAction.Confirm);
+            Check("sidebar: too few coins, tap buys nothing", core.UpgradeLevel(L) == luck0 && core.State.coins < 1 && !host.AnyOpen,
+                $"luck {core.UpgradeLevel(L)}, coins {core.State.coins:F4}, panel {host.AnyOpen}");
+
+            sidebar.SetVisible(false);
+            bool hiddenOk = sidebar.Pick(UpgradeSidebar.BoxRectTexels(E).center) == null;
+            sidebar.SetVisible(true);
+            Check("sidebar: hide / show hook (hidden = no aim target)", hiddenOk && sidebar.Visible
+                && sidebar.Pick(UpgradeSidebar.BoxRectTexels(E).center) == E);
+
+            head.rotation = Quaternion.identity;
+            yield return new WaitForSecondsRealtime(1.6f); // leave map view, result hint fades
+            if (addedAim) { Destroy(aim); map.ChestInputEnabled = true; } // back to the test scene's own map input
+            yield return Frames(2);
+            host.Open(MainHud.ToolId.Profile);
+            yield return Frames(2);
+            var profile = host.Get<ProfilePanel>();
+            Check("Profile keeps Look and Pets (no upgrades)", host.Current is ProfilePanel && profile.OverviewNamesForTest == "Look,Pets",
+                profile.OverviewNamesForTest);
+            host.Current.Close();
+            yield return Frames(2);
         }
 
         private IEnumerator Send(GameAction a)

@@ -131,20 +131,64 @@ namespace RayneoIdle.UI
                 host.Open(MainHud.ToolId.Profile);
                 yield return null; yield return null;
                 Capture(cam, "panel_profile");
-                host.Get<ProfilePanel>().ShowSectionForTest(1);
+                host.Get<ProfilePanel>().ShowSectionForTest(0);
                 yield return null;
                 Capture(cam, "panel_profile_look");
-                host.Get<ProfilePanel>().ShowSectionForTest(2);
+                host.Get<ProfilePanel>().ShowSectionForTest(1);
                 yield return null;
                 Capture(cam, "panel_profile_pets");
                 host.Current.Close();
             }
 
+            yield return SidebarSequence(session, demo, map, head, cam);
             yield return TrashSequence(session, demo, map, head, cam);
 
             demo.SetActive(false);
             Debug.Log($"{LogTag} DONE");
             Finish();
+        }
+
+        /// <summary>
+        /// P3-W2 map sidebar: 900 coins (coin rate level 2 = 730 and exploration 800 affordable, luck 1,000 not),
+        /// the whole map with the sidebar, aim at the coin rate box, tap = buy, then aim at the luck box (too dear).
+        /// </summary>
+        private IEnumerator SidebarSequence(GameSession session, DemoMode demo, TreasureMapView map, Transform head, Camera cam)
+        {
+            demo.SetTier(0);
+            var sidebar = map.GetComponent<UpgradeSidebar>();
+            var input = GameInput.InputAdapter.Instance;
+            if (sidebar == null || !sidebar.Built || input == null) { Debug.LogError($"{LogTag} no upgrade sidebar"); yield break; }
+            // The snapshot scene has no head-aim pointer; add it for these shots (reticle, highlight, tap = buy).
+            var aim = FindObjectOfType<MapAimController>();
+            bool addedAim = aim == null;
+            if (addedAim) aim = map.gameObject.AddComponent<MapAimController>();
+            session.Core.State.coins = 900;
+            head.rotation = Quaternion.Euler(6f, 58f, 0); // a bit down and right: map + sidebar in the shot
+            yield return new WaitForSecondsRealtime(0.4f);
+            Capture(cam, "sidebar_map");
+
+            yield return AimAt(map, head, UpgradeSidebar.BoxRectTexels(Idle.UpgradeKind.CoinRate).center);
+            Capture(cam, "sidebar_aim_coinrate");
+            input.Send(GameInput.GameAction.Confirm);
+            yield return null; yield return null; yield return null;
+            Capture(cam, "sidebar_bought_coinrate");
+
+            yield return new WaitForSecondsRealtime(1.6f); // result hint fades
+            yield return AimAt(map, head, UpgradeSidebar.BoxRectTexels(Idle.UpgradeKind.Luck).center);
+            Capture(cam, "sidebar_aim_luck_too_dear");
+            head.rotation = Quaternion.identity;
+            yield return new WaitForSecondsRealtime(0.3f);
+            if (addedAim) { Destroy(aim); map.ChestInputEnabled = true; }
+            yield return null;
+        }
+
+        /// <summary>Turns the head at a map texel (sidebar boxes included) and waits for the aim pointer to settle.</summary>
+        public static IEnumerator AimAt(TreasureMapView map, Transform head, Vector2 texel)
+        {
+            var rt = map.MapRect;
+            Vector3 world = rt.TransformPoint(rt.rect.min + texel * TreasureMapView.TexelPx);
+            head.rotation = Quaternion.LookRotation(world - head.position, Vector3.up);
+            yield return new WaitForSecondsRealtime(0.4f); // map view needs 0.2 s of looking
         }
 
         /// <summary>
