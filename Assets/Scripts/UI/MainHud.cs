@@ -317,7 +317,7 @@ namespace RayneoIdle.UI
         {
             var core = session.Core;
             core.OnChestFound += _ => Toast("Chest found");
-            core.OnCoinRateUpgraded += lvl => Toast($"Coin Rate {lvl}: {core.CoinsPerHour:0}/h");
+            core.OnUpgraded += (kind, lvl) => Toast(UpgradeSidebar.BoughtToast(core, kind, lvl)); // P3-W2 sidebar upgrades
             core.OnCoinsAdded += (amount, src) => { if (src == CoinSource.Todo) Toast($"+{amount:0} coins"); };
             // (launch settle: StartScreen shows it before Start)
             session.OnStateReplaced += () => gainStart = -1f; // Reset / slot switch: drop the coin count-up

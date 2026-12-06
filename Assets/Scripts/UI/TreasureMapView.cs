@@ -189,6 +189,8 @@ namespace RayneoIdle.UI
             baseHeightOffsetM = heightOffsetM;
             SizePresetDistances[0] = baseDistanceM; // preset S = the Inspector distance
             Build();
+            // P3-W2: upgrade boxes on the map's right sidebar (built by the component itself, under MapRect).
+            if (GetComponent<UpgradeSidebar>() == null) gameObject.AddComponent<UpgradeSidebar>();
             SetSizePreset(PlayerPrefs.GetInt(SizePrefKey, RecommendedSizePreset));
             Recenter();
 

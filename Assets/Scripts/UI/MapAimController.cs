@@ -27,6 +27,8 @@ namespace RayneoIdle.UI
     ///   2026-11-21). Editor: the target under the reticle at the tap.
     /// - A tap that started in map view but arrives after exit is swallowed (no toolbar action).
     /// - A target picks the reticle if its aim box/radius contains it; the nearest one wins.
+    /// - Upgrade boxes of the map's right sidebar (P3-W2, UpgradeSidebar) are targets too: tap = buy one level.
+    ///   Looking at the sidebar column counts as map view as well.
     /// Replaces the old chest focus (swipe) + tap on the map: TreasureMapView.ChestInputEnabled is switched off.
     /// Log tag [MapAim].
     /// </summary>
@@ -52,20 +54,25 @@ namespace RayneoIdle.UI
         [Tooltip("Extra texels around a chest's art that still count as aiming at it.")]
         [SerializeField] private float chestAimMargin = 3f;
 
-        private enum Kind { None, Chest, Trash }
+        private enum Kind { None, Chest, Trash, Upgrade }
 
         private struct Target
         {
             public Kind kind;
             public int area;                     // chest
             public TrashView.Item trash;  // trash
+            public Idle.UpgradeKind upgrade;     // sidebar upgrade box (P3-W2)
             public Rect box;                     // highlight box, texels
-            public bool Same(Target o) => kind == o.kind && area == o.area && trash == o.trash;
-            public string Name => kind == Kind.Chest ? $"chest {area}" : kind == Kind.Trash ? $"trash x{trash.trash}" : "empty";
+            public bool Same(Target o) => kind == o.kind && area == o.area && trash == o.trash && upgrade == o.upgrade;
+            public string Name => kind == Kind.Chest ? $"chest {area}" : kind == Kind.Trash ? $"trash x{trash.trash}"
+                : kind == Kind.Upgrade ? $"upgrade {upgrade}" : "empty";
         }
 
         private TreasureMapView map;
         private TrashView trash;
+        private UpgradeSidebar sidebar; // P3-W2: upgrade boxes right of the map (aim + tap buys one level)
+        private MainHud hud;
+        private Color resultColor = Palette.Accent;
         private PanelHost panels;
         private GameSession session;
         private Transform head;
@@ -105,6 +112,7 @@ namespace RayneoIdle.UI
             map.ChestInputEnabled = false; // the pointer replaces swipe focus + tap on chests
             trash = map.GetComponent<TrashView>();
             if (trash == null) trash = map.gameObject.AddComponent<TrashView>();
+            sidebar = map.GetComponent<UpgradeSidebar>(); // added by TreasureMapView.Start
             if (FindObjectOfType<GazeDotHider>() == null) gameObject.AddComponent<GazeDotHider>();
 
             var ring = new PixelCanvas(7, 7);
@@ -157,10 +165,21 @@ namespace RayneoIdle.UI
             RefreshHint();
         }
 
+        /// <summary>
+        /// Angle between the gaze and the map. With the upgrade sidebar shown, the smaller of the angles to the map
+        /// center and to the sidebar column center, so looking straight at the sidebar also counts as map view
+        /// (at map size L the column center is ~15 deg from the map center).
+        /// </summary>
         private float AngleToMapCenter()
         {
             Vector3 center = mapRt.TransformPoint(mapRt.rect.center);
-            return Vector3.Angle(head.forward, center - head.position);
+            float angle = Vector3.Angle(head.forward, center - head.position);
+            if (sidebar != null && sidebar.Built && sidebar.Visible)
+            {
+                Vector3 column = mapRt.TransformPoint(mapRt.rect.min + UpgradeSidebar.ColumnCenterTexels * TreasureMapView.TexelPx);
+                angle = Mathf.Min(angle, Vector3.Angle(head.forward, column - head.position));
+            }
+            return angle;
         }
 
         private void EnterAim(float angle)
@@ -169,6 +188,8 @@ namespace RayneoIdle.UI
             enterSince = -1f;
             swallowUntil = -1f;
             map.FollowLocked = true; // the map never moves while the player aims
+            frame.rectTransform.SetAsLastSibling();   // drawn over the sidebar boxes (added after this Start)
+            reticle.rectTransform.SetAsLastSibling();
             InputAdapter.Instance.Push(this);
             pushed = true;
             Debug.Log($"{LogTag} enter map view (angle {angle:F1})");
@@ -225,6 +246,11 @@ namespace RayneoIdle.UI
                     best = new Target { kind = Kind.Trash, trash = t, box = new Rect(t.center - size / 2f, size) };
                 }
             }
+            // Sidebar boxes sit outside the map image, so they never overlap chests or trash.
+            if (sidebar == null) sidebar = map.GetComponent<UpgradeSidebar>();
+            var up = sidebar != null ? sidebar.Pick(texel) : null;
+            if (up.HasValue)
+                best = new Target { kind = Kind.Upgrade, upgrade = up.Value, box = UpgradeSidebar.BoxRectTexels(up.Value) };
             SetHover(best);
         }
 
@@ -305,9 +331,22 @@ namespace RayneoIdle.UI
                     trash.Flash(t.trash); // green = ordered
                     queue.Add(t.trash);
                     resultText = "Explorer on the way";
+                    resultColor = Palette.Accent;
                     resultUntil = Time.unscaledTime + resultSeconds;
                     SetHover(default);
                     Debug.Log($"{LogTag} tap trash x{t.trash.trash}, queue {queue.Count}");
+                    break;
+                case Kind.Upgrade:
+                    // P3-W2 trigger: tap on a sidebar box buys one level (no cap) if coins >= its price.
+                    if (sidebar == null || !sidebar.Visible) return;
+                    bool bought = sidebar.TryBuy(t.upgrade, out string result);
+                    // Success: the HUD toasts the new level (MainHud, IdleCore.OnUpgraded). Refusal: toast it too, because
+                    // the map hint row is often out of view while the player looks at the sidebar.
+                    if (!bought) { if (hud == null) hud = FindObjectOfType<MainHud>(); if (hud != null) hud.Toast(result); }
+                    resultText = result;
+                    resultColor = bought ? (Color)Palette.Accent : Palette.Main;
+                    resultUntil = Time.unscaledTime + resultSeconds;
+                    Debug.Log($"{LogTag} tap upgrade {t.upgrade}: {(bought ? "bought" : "not enough coins")}");
                     break;
                 default:
                     Debug.Log($"{LogTag} tap on empty space: nothing");
@@ -364,9 +403,16 @@ namespace RayneoIdle.UI
         {
             string hint = "";
             Color color = Palette.Main;
-            if (resultText != null) { hint = resultText; color = Palette.Accent; }
+            if (resultText != null) { hint = resultText; color = resultColor; }
             else if (aimMode && hover.kind == Kind.Chest) hint = "Chest  -  tap to open";
             else if (aimMode && hover.kind == Kind.Trash) hint = hover.trash.trash > 1 ? "Trash pile  -  tap to clear" : "Trash  -  tap to clear";
+            else if (aimMode && hover.kind == Kind.Upgrade)
+            {
+                var core = session.Core;
+                string name = UpgradeSidebar.DisplayName(hover.upgrade);
+                hint = core.CanBuyUpgrade(hover.upgrade) ? $"{name}  -  tap to buy"
+                    : $"{name}  -  need {UpgradeSidebar.PriceText(core.NextUpgradeCost(hover.upgrade))} coins";
+            }
             hintText.text = hint;
             hintText.color = color;
         }

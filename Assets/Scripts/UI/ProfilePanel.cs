@@ -7,8 +7,8 @@ using UnityEngine.UI;
 namespace RayneoIdle.UI
 {
     /// <summary>
-    /// Profile (character) tool, device test 4: three sections in the three-box layout.
-    ///   Skills: upgrades (MVP: Coin Rate; Explorer speed / Luck "coming soon").
+    /// Profile (character) tool, device test 4: two sections in the box layout. P3-W2: the upgrades moved to the
+    /// map's right sidebar (UpgradeSidebar, GDD 6.2 / 9.3); Profile keeps Look and Pets.
     ///   Look:   outfit (incl. male / female clothes) and clothing color; free ones + ones bought with coins.
     ///   Pets:   a pet that follows the explorer on the map; bought with coins.
     /// Look / Pets: Prev / Next change the option on the focused row and preview it on the right; unlocked
@@ -17,7 +17,8 @@ namespace RayneoIdle.UI
     /// </summary>
     public class ProfilePanel : PanelBase
     {
-        private enum View { Overview, Skills, Look, Pets }
+        private enum View { Overview, Look, Pets }
+        private const int SectionCount = 2;
 
         public override string Name => "Profile";
         public override string Hint
@@ -26,7 +27,6 @@ namespace RayneoIdle.UI
             {
                 switch (view)
                 {
-                    case View.Skills: return "Tap: buy   Swipe: move   Double tap: back";
                     case View.Look: return "Swipe: change   Tap: buy / wear   Double tap: back";
                     case View.Pets: return "Swipe: choose   Tap: buy / take   Double tap: back";
                     default: return "Swipe: choose   Tap: open   Double tap: back";
@@ -41,7 +41,7 @@ namespace RayneoIdle.UI
         // overview
         private RectTransform overviewRt;
         private Box[] boxes;
-        private RawImage[] boxImages = new RawImage[3];
+        private readonly RawImage[] boxImages = new RawImage[SectionCount];
 
         // section views share rows + a preview on the right
         private RectTransform sectionRt;
@@ -59,9 +59,9 @@ namespace RayneoIdle.UI
             title = Title("Profile");
 
             overviewRt = UiFactory.CreateRect(root, "Overview", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, PanelSize);
-            boxes = CreateBoxes(overviewRt);
-            string[] names = { "Skills", "Look", "Pets" };
-            for (int i = 0; i < 3; i++)
+            boxes = CreateBoxes(overviewRt, SectionCount);
+            string[] names = { "Look", "Pets" };
+            for (int i = 0; i < SectionCount; i++)
             {
                 boxes[i].big.fontSize = UiFactory.BodyFont;
                 boxes[i].big.text = names[i];
@@ -106,7 +106,6 @@ namespace RayneoIdle.UI
             if (view == View.Overview) { RefreshOverview(); foreach (var r in rows) r.Hide(); return; }
             switch (view)
             {
-                case View.Skills: RefreshSkills(); break;
                 case View.Look: RefreshLook(); break;
                 case View.Pets: RefreshPets(); break;
             }
@@ -114,48 +113,16 @@ namespace RayneoIdle.UI
 
         private void RefreshOverview()
         {
-            var core = session.Core;
             var p = Profile.State;
             title.text = "Profile";
-            for (int i = 0; i < 3; i++) boxes[i].SetFocused(i == overviewFocus, BoxTex, BoxFocusTex);
+            for (int i = 0; i < SectionCount; i++) boxes[i].SetFocused(i == overviewFocus, BoxTex, BoxFocusTex);
 
-            SetImage(boxImages[0], PixelCanvas.FromSpriteCached(PixelSprites.Coin), 6f);
-            boxes[0].status.text = $"Coin Rate Lv {core.State.coinRateLevel}\n{core.CoinsPerHour:0}/h";
+            SetImage(boxImages[0], CharacterArt.Character(p, 0), 6f);
+            boxes[0].status.text = $"{ProfileSystem.Find(CosmeticKind.Outfit, p.outfit).name}\n{ProfileSystem.Find(CosmeticKind.Color, p.color).name}";
 
-            SetImage(boxImages[1], CharacterArt.Character(p, 0), 6f);
-            boxes[1].status.text = $"{ProfileSystem.Find(CosmeticKind.Outfit, p.outfit).name}\n{ProfileSystem.Find(CosmeticKind.Color, p.color).name}";
-
-            SetImage(boxImages[2], CharacterArt.Pet(p.pet), 8f);
-            boxes[2].status.text = $"{ProfileSystem.Find(CosmeticKind.Pet, p.pet).name}\n{Profile.UnlockedCount(CosmeticKind.Pet) - 1}/{ProfileSystem.Pets.Length - 1} owned";
-            for (int i = 0; i < 3; i++) boxes[i].status.color = Palette.Main;
-        }
-
-        // ---------------------------------------------------------------- Skills
-
-        private enum Skill { CoinRate, ExplorerSpeed, Luck }
-        private static readonly Skill[] Skills = { Skill.CoinRate, Skill.ExplorerSpeed, Skill.Luck };
-
-        private void RefreshSkills()
-        {
-            var core = session.Core;
-            title.text = "Skills";
-            SetImage(preview, CharacterArt.Character(Profile.State, 0), 8f);
-            previewLabel.text = $"{core.CoinsPerHour:0} coins/h";
-            for (int i = 0; i < rows.Count; i++)
-            {
-                if (i >= Skills.Length) { rows[i].Hide(); continue; }
-                bool f = i == focusRow;
-                switch (Skills[i])
-                {
-                    case Skill.CoinRate:
-                        string price = core.CoinRateMaxed ? "MAX" : $"{core.NextCoinRateCost:N0}";
-                        rows[i].Set($"Coin Rate  Lv {core.State.coinRateLevel}   {price}", f,
-                            core.CanBuyCoinRate ? (Color?)null : (Color)Palette.Secondary);
-                        break;
-                    case Skill.ExplorerSpeed: rows[i].Set("Explorer speed   soon", f, Palette.Secondary); break;
-                    case Skill.Luck: rows[i].Set("Luck   soon", f, Palette.Secondary); break;
-                }
-            }
+            SetImage(boxImages[1], CharacterArt.Pet(p.pet), 8f);
+            boxes[1].status.text = $"{ProfileSystem.Find(CosmeticKind.Pet, p.pet).name}\n{Profile.UnlockedCount(CosmeticKind.Pet) - 1}/{ProfileSystem.Pets.Length - 1} owned";
+            for (int i = 0; i < SectionCount; i++) boxes[i].status.color = Palette.Main;
         }
 
         // ---------------------------------------------------------------- Look
@@ -204,13 +171,8 @@ namespace RayneoIdle.UI
             {
                 case View.Overview:
                     if (action == GameAction.Prev || action == GameAction.Up) overviewFocus = Mathf.Max(0, overviewFocus - 1);
-                    else if (action == GameAction.Next || action == GameAction.Down) overviewFocus = Mathf.Min(2, overviewFocus + 1);
+                    else if (action == GameAction.Next || action == GameAction.Down) overviewFocus = Mathf.Min(SectionCount - 1, overviewFocus + 1);
                     else if (action == GameAction.Confirm) EnterSection((View)(overviewFocus + 1));
-                    break;
-                case View.Skills:
-                    if (action == GameAction.Up || action == GameAction.Prev) focusRow = Mathf.Max(0, focusRow - 1);
-                    else if (action == GameAction.Down || action == GameAction.Next) focusRow = Mathf.Min(Skills.Length - 1, focusRow + 1);
-                    else if (action == GameAction.Confirm) BuySkill(Skills[focusRow]);
                     break;
                 case View.Look:
                     if (action == GameAction.Up) focusRow = 0;
@@ -267,19 +229,14 @@ namespace RayneoIdle.UI
             else hud.Toast($"Need {c.price:N0} coins");
         }
 
-        private void BuySkill(Skill s)
-        {
-            var core = session.Core;
-            if (s != Skill.CoinRate) { hud.Toast("Coming soon"); return; }
-            if (!core.TryBuyCoinRate())
-                hud.Toast(core.CoinRateMaxed ? "Coin Rate max" : $"Need {core.NextCoinRateCost:N0} coins");
-        }
-
-        /// <summary>For tests / snapshots.</summary>
+        /// <summary>For tests / snapshots: 0 = Look, 1 = Pets.</summary>
         public void ShowSectionForTest(int section)
         {
-            EnterSection((View)(Mathf.Clamp(section, 0, 2) + 1));
+            EnterSection((View)(Mathf.Clamp(section, 0, SectionCount - 1) + 1));
             Refresh();
         }
+
+        /// <summary>Overview box titles, left to right (tests: the upgrades are no longer in Profile).</summary>
+        public string OverviewNamesForTest => boxes == null ? "" : string.Join(",", Array.ConvertAll(boxes, b => b.big.text));
     }
 }

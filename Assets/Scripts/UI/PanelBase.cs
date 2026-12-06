@@ -168,12 +168,12 @@ namespace RayneoIdle.UI
             return pc.ToTexture();
         }
 
-        /// <summary>Three boxes side by side (layout from Yaxin's sketch): big label, name, status line.</summary>
-        protected Box[] CreateBoxes(RectTransform parent)
+        /// <summary>Boxes side by side, centered (layout from Yaxin's sketch): big label, name, status line. Default 3.</summary>
+        protected Box[] CreateBoxes(RectTransform parent, int count = 3)
         {
-            var boxes = new Box[3];
-            float total = 3 * BoxSize.x + 2 * BoxGap;
-            for (int i = 0; i < 3; i++)
+            var boxes = new Box[count];
+            float total = count * BoxSize.x + (count - 1) * BoxGap;
+            for (int i = 0; i < count; i++)
             {
                 float x = -total / 2 + i * (BoxSize.x + BoxGap);
                 var b = new Box();
