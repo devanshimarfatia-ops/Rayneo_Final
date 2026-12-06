@@ -52,6 +52,13 @@ namespace RayneoIdle.Idle
         public bool autoExplore;
 
         /// <summary>
+        /// Auto exploration switched OFF by the player (review decision 2026-12-06: once bought, the Auto column on the
+        /// map toggles it ON / OFF; OFF = manual trips). Stored as "off" so saves without the field (bought before the
+        /// toggle existed) load as ON. Ignored while <see cref="autoExplore"/> is not owned.
+        /// </summary>
+        public bool autoExploreOff;
+
+        /// <summary>
         /// Manual trip running (P3-W5): the player sent the Player to a chest area; the search runs until that one chest
         /// is found, then the Player waits for the next tap. Ignored while <see cref="autoExplore"/> is owned.
         /// </summary>

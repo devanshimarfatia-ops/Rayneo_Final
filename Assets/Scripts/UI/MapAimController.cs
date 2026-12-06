@@ -32,7 +32,8 @@ namespace RayneoIdle.UI
     ///   Looking at the sidebar column counts as map view as well.
     /// - Manual exploration (P3-W5): while the Player waits for a trip (IdleCore.CanStartTrip), free chest areas show a
     ///   steady "?" and are targets: tap = send the Player there (IslandMap.TryStartTrip). A tap on empty land picks
-    ///   the nearest free area. The one-time "Auto" box (AutoExploreButton) is a target too: tap = buy auto exploration.
+    ///   the nearest free area. The Auto column (AutoExploreButton) is a target too: tap = buy auto exploration once,
+    ///   then tap = switch it ON / OFF.
     ///   Onboarding hook: TreasureMapView.GuidedExploreArea + OnGuidedExploreTap.
     /// Replaces the old chest focus (swipe) + tap on the map: TreasureMapView.ChestInputEnabled is switched off.
     /// Log tag [MapAim].
@@ -93,7 +94,7 @@ namespace RayneoIdle.UI
         private TreasureMapView map;
         private TrashView trash;
         private UpgradeSidebar sidebar; // P3-W2: upgrade boxes right of the map (aim + tap buys one level)
-        private AutoExploreButton autoBox; // P3-W5: one-time auto exploration box (aim + tap buys it)
+        private AutoExploreButton autoBox; // Auto column (aim + tap buys auto exploration once, then switches it ON / OFF)
         private BuildingsBox buildingsBox; // P3-W6: Buildings box at the bottom of the sidebar (aim + tap opens the list)
         private Vector2 aimTexel, touchTexel; // reticle position (map texels): now / at finger-down
         private MainHud hud;
@@ -288,11 +289,11 @@ namespace RayneoIdle.UI
                     if (r.Contains(texel)) { best = new Target { kind = Kind.Explore, area = i, box = r }; break; }
                 }
             }
-            // P3-W5: the one-time Auto box in the top-left sea corner (never overlaps land targets).
+            // The Auto column right of the upgrade sidebar (outside the map image, never overlaps land targets).
             if (autoBox == null) autoBox = map.GetComponent<AutoExploreButton>();
             if (autoBox != null && autoBox.Pick(texel))
                 best = new Target { kind = Kind.Auto, box = AutoExploreButton.BoxTexels };
-            // P3-W6: the Buildings box (sidebar's fourth slot, outside the map image).
+            // P3-W6: the Buildings box (bottom of the second column, outside the map image).
             if (buildingsBox == null) buildingsBox = map.GetComponent<BuildingsBox>();
             if (buildingsBox != null && buildingsBox.Pick(texel))
                 best = new Target { kind = Kind.Buildings, box = BuildingsBox.BoxTexels };
@@ -418,14 +419,15 @@ namespace RayneoIdle.UI
                     panels.OpenBuildings();
                     break;
                 case Kind.Auto:
-                    // P3-W5 trigger: tap on the Auto box buys auto exploration (one time) if coins >= its price.
+                    // Trigger: tap on the Auto column. Not bought: buys auto exploration (one time, coins >= price) = ON.
+                    // Bought: switches auto exploration ON / OFF (review decision 2026-12-06).
                     if (autoBox == null || !autoBox.Offered) return;
-                    bool boughtAuto = autoBox.TryBuy(out string autoResult);
+                    bool changedAuto = autoBox.TryTap(out string autoResult);
                     if (hud == null) hud = FindObjectOfType<MainHud>();
                     if (hud != null && autoResult.Length > 0) hud.Toast(autoResult);
-                    ShowResult(autoResult, boughtAuto);
+                    ShowResult(autoResult, changedAuto);
                     SetHover(default);
-                    Debug.Log($"{LogTag} tap auto explore: {(boughtAuto ? "bought" : "not enough coins")}");
+                    Debug.Log($"{LogTag} tap auto explore: {(changedAuto ? (session.Core.AutoExplore ? "ON" : "OFF") : "not enough coins")}");
                     break;
                 default:
                     // P3-W5: a tap on empty land while the Player waits (manual exploration) sends it to the nearest
@@ -526,7 +528,8 @@ namespace RayneoIdle.UI
             else if (aimMode && hover.kind == Kind.Auto)
             {
                 var core = session.Core;
-                hint = core.CanBuyAutoExplore ? "Auto explore  -  tap to buy"
+                hint = core.AutoExploreOwned ? (core.AutoExplore ? "Auto explore ON  -  tap: off" : "Auto explore OFF  -  tap: on")
+                    : core.CanBuyAutoExplore ? "Auto explore  -  tap to buy"
                     : $"Auto explore  -  need {UpgradeSidebar.PriceText(core.AutoExploreCost)} coins";
             }
             else if (aimMode && hover.kind == Kind.Upgrade)

@@ -108,6 +108,9 @@ namespace RayneoIdle.Game
             Pets.OnPetChanged += id => { Debug.Log($"{LogTag} pet with the Player: {id ?? "none"}"); Save(); };
             // Trigger: Pet upgrade bought on the map sidebar -> save at once (it changes what the pet clears).
             Core.OnUpgraded += (kind, level) => { if (kind == UpgradeKind.Pet) { Debug.Log($"{LogTag} pet upgrade Lv {level}"); Save(); } };
+            // Trigger: auto exploration bought or switched ON / OFF in the Auto column -> save at once (the toggle is kept).
+            Core.OnAutoExploreBought += () => Save();
+            Core.OnAutoExploreToggled += on => { Debug.Log($"{LogTag} auto exploration {(on ? "ON" : "OFF")}"); Save(); };
             Buildings = new BuildingSystem(Core);
             // Trigger: building or landmark bought -> save at once (a kill right after a big purchase keeps it).
             Buildings.OnBuildingBought += (plot, age) => { Debug.Log($"{LogTag} building plot {plot + 1} age {age}"); Save(); };

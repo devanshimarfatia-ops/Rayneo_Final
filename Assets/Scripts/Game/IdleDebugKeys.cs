@@ -69,7 +69,10 @@ namespace RayneoIdle.Game
             if (Input.GetKeyDown(KeyCode.U)) lastAction = core.TryBuyCoinRate() ? $"Bought Coin Rate {core.State.coinRateLevel}" : "Cannot buy";
             if (Input.GetKeyDown(KeyCode.S)) { core.StartChestSearch(); session.Island.OnSearchStarted(); lastAction = "Chest search started"; }
             if (Input.GetKeyDown(KeyCode.X)) { int a = session.Island.NearestFreeArea(0.5f, 0.5f); lastAction = $"Trip to area {a}: {session.Island.TryStartTrip(a)}"; }
-            if (Input.GetKeyDown(KeyCode.B)) lastAction = core.TryBuyAutoExplore() ? "Auto exploration bought" : "Cannot buy auto exploration";
+            // Trigger: B = buy auto exploration; once owned, B switches it ON / OFF (like the Auto column).
+            if (Input.GetKeyDown(KeyCode.B)) lastAction = core.AutoExploreOwned
+                ? (core.SetAutoExplore(!core.AutoExplore) && core.AutoExplore ? "Auto exploration ON" : "Auto exploration OFF")
+                : core.TryBuyAutoExplore() ? "Auto exploration bought" : "Cannot buy auto exploration";
             if (Input.GetKeyDown(KeyCode.G)) { int a = session.Island.PlaceTutorialChest(); var r = session.Island.OpenAt(a); lastAction = r == null ? "No free area" : $"Area {a}: " + Describe(r); }
             if (Input.GetKeyDown(KeyCode.C)) { int a = FirstChestArea(); var r = session.Island.OpenAt(a); lastAction = r == null ? "No chest waiting" : $"Area {a}: " + Describe(r); }
             if (Input.GetKeyDown(KeyCode.P))

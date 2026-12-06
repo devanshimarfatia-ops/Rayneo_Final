@@ -215,12 +215,12 @@ namespace RayneoIdle.UI
             Build();
             // P3-W2: upgrade boxes on the map's right sidebar (built by the component itself, under MapRect).
             if (GetComponent<UpgradeSidebar>() == null) gameObject.AddComponent<UpgradeSidebar>();
-            // P3-W5: one-time "Auto" exploration box in the map's top-left sea corner.
+            // Auto exploration column right of the upgrade sidebar (buy once, then switch ON / OFF).
             if (GetComponent<AutoExploreButton>() == null) gameObject.AddComponent<AutoExploreButton>();
-            // P3-W6: building plots + landmark on the island, and the Buildings box at the bottom of the sidebar.
+            // P3-W6: building plots + landmark on the island, and the Buildings box (bottom of the second column).
             if (GetComponent<BuildingsView>() == null) gameObject.AddComponent<BuildingsView>();
             if (GetComponent<BuildingsBox>() == null) gameObject.AddComponent<BuildingsBox>();
-            // P3-W7: owned pets follow the Player and walk to trash on their own (PetsView drives PetSystem walks).
+            // Pets: the one pet with the Player follows it and walks to trash on its own (PetsView drives PetSystem walks).
             if (GetComponent<PetsView>() == null) gameObject.AddComponent<PetsView>();
             SetSizePreset(PlayerPrefs.GetInt(SizePrefKey, RecommendedSizePreset));
             Recenter();

@@ -92,15 +92,21 @@ namespace RayneoIdle.Idle
         public double WorkBonus => PlotBonus(PlotWork);
 
         // ---------- Exploration (P3-W5, GDD 5.1) ----------
-        /// <summary>Auto exploration owned (one-time purchase). False = manual: each chest needs a trip the player starts.</summary>
-        public bool AutoExplore => State.autoExplore;
+        /// <summary>
+        /// Auto exploration running: owned (one-time purchase) AND switched ON in the Auto column (review decision
+        /// 2026-12-06). False = manual: each chest needs a trip the player starts.
+        /// </summary>
+        public bool AutoExplore => State.autoExplore && !State.autoExploreOff;
+
+        /// <summary>Auto exploration bought (the Auto column then toggles it instead of showing the price).</summary>
+        public bool AutoExploreOwned => State.autoExplore;
 
         /// <summary>
         /// True while the chest search runs: exploring is open (onboarding done) and either auto exploration is owned
         /// or a manual trip is running, and a chest area is still free. Trash pauses (full island, errands) are
         /// applied on top of this (see ExploringPaused).
         /// </summary>
-        public bool SearchRunning => State.chestSearchActive && (State.autoExplore || State.tripActive) && !ChestSlotsFull;
+        public bool SearchRunning => State.chestSearchActive && (AutoExplore || State.tripActive) && !ChestSlotsFull;
 
         /// <summary>
         /// Trigger for the "Tap to explore" prompt: manual exploration, no trip running, a free chest area and the
@@ -158,6 +164,8 @@ namespace RayneoIdle.Idle
         public event Action OnTripEnded;
         /// <summary>Auto exploration was bought (one time).</summary>
         public event Action OnAutoExploreBought;
+        /// <summary>(now ON) the player switched owned auto exploration ON or OFF in the Auto column.</summary>
+        public event Action<bool> OnAutoExploreToggled;
         /// <summary>
         /// (realSeconds, gameHours) a live frame was credited while the app is in the foreground (Tick only; never fired
         /// by Settle, so launch / resume / gap / Demo "Skip" time is not live). P3-W7: pets work only on this.
@@ -269,7 +277,7 @@ namespace RayneoIdle.Idle
         private TripStart CheckTrip()
         {
             if (!State.chestSearchActive) return TripStart.Locked;      // onboarding not done
-            if (State.autoExplore) return TripStart.AutoOwned;           // the Player explores on its own
+            if (AutoExplore) return TripStart.AutoOwned;                 // auto exploration ON: the Player explores on its own
             if (State.tripActive) return TripStart.AlreadyExploring;
             if (ChestSlotsFull) return TripStart.ChestsFull;             // all 3 areas hold a chest: open one first
             if (TrashBlocksSearch) return TripStart.TrashFull;           // P3-W1: a full island pauses exploring
@@ -301,8 +309,35 @@ namespace RayneoIdle.Idle
             if (State.autoExplore) return false;
             if (!TrySpend(Config.autoExploreCost)) return false;
             State.autoExplore = true;
+            State.autoExploreOff = false; // a purchase switches it ON
             State.tripActive = false; // the automatic search carries on with the trip's progress
             OnAutoExploreBought?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// Trigger: the player aims at the Auto column and taps after auto exploration was bought (review decision
+        /// 2026-12-06: switch ON / OFF any time, no cost). False (nothing changes) when not owned or already in that state.
+        /// - ON: the search runs without taps; a running manual trip carries on as the automatic search (keeps progress).
+        /// - OFF: back to manual trips. A search already in progress (progress &gt; 0) finishes as a manual trip in its
+        ///   area (no progress lost, ends with its one chest); with no progress the Player just waits for a tap on a "?".
+        /// </summary>
+        public bool SetAutoExplore(bool on)
+        {
+            if (!State.autoExplore || AutoExplore == on) return false;
+            if (on)
+            {
+                State.autoExploreOff = false;
+                State.tripActive = false;
+            }
+            else
+            {
+                bool inProgress = SearchRunning && State.chestSearchHours > 0;
+                State.autoExploreOff = true;
+                State.tripActive = inProgress;
+                if (!inProgress) State.chestSearchHours = 0;
+            }
+            OnAutoExploreToggled?.Invoke(on);
             return true;
         }
 
@@ -326,7 +361,7 @@ namespace RayneoIdle.Idle
                 State.chestsWaiting++;
                 State.totalChestsFound++;
                 found++;
-                if (!State.autoExplore)
+                if (!AutoExplore)
                 {
                     // Manual trip done: one chest per trip (GDD 5.1), the rest of the span is not searched.
                     State.tripActive = false;

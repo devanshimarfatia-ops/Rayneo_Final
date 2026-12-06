@@ -76,6 +76,8 @@ namespace RayneoIdle.Island
             Areas = areas ?? DefaultAreas();
             core.OnChestFound += _ => Sync();
             core.OnAutoExploreBought += UpdateSearchArea; // P3-W5: the automatic search picks an area at once
+            // Trigger: Auto column switched ON (picks an area at once) or OFF (no area unless a search carries on as a trip).
+            core.OnAutoExploreToggled += _ => UpdateSearchArea();
             ReplaceState(state);
         }
 
