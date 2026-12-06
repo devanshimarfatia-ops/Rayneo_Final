@@ -146,6 +146,7 @@ namespace RayneoIdle.UI
             yield return TrashSequence(session, demo, map, head, cam);
             yield return ExploreSequence(session, demo, map, head, cam);
             yield return BuildingsSequence(session, demo, map, head, cam);
+            yield return PetsSequence(session, demo, map, head, cam);
 
             demo.SetActive(false);
             Debug.Log($"{LogTag} DONE");
@@ -239,6 +240,61 @@ namespace RayneoIdle.UI
                 yield return new WaitForSecondsRealtime(1.5f); // the green flash of the new buildings ends
                 Capture(cam, $"buildings_age{age}_{slug[age]}");
             }
+            head.rotation = Quaternion.identity;
+            yield return new WaitForSecondsRealtime(0.3f);
+            if (addedAim) { Destroy(aim); map.ChestInputEnabled = true; }
+            yield return null;
+        }
+
+        /// <summary>
+        /// P3-W7 pets: Profile > Pets with Cat Lv 3 and Dog owned (and Bird not), then the map with a little trash at 1800x:
+        /// both pets beside the Player, one walking to a piece, the "+5" after a pickup. Files: pets_*.
+        /// </summary>
+        private IEnumerator PetsSequence(GameSession session, DemoMode demo, TreasureMapView map, Transform head, Camera cam)
+        {
+            demo.SetTier(0);
+            var host = FindObjectOfType<PanelHost>();
+            var view = map.GetComponent<PetsView>();
+            if (host == null || view == null) { Debug.LogError($"{LogTag} no PetsView"); yield break; }
+            var aim = FindObjectOfType<MapAimController>();
+            bool addedAim = aim == null;
+            if (addedAim) aim = map.gameObject.AddComponent<MapAimController>();
+            Profile.Cosmetic Pet(string id) => System.Array.Find(Profile.ProfileSystem.Pets, c => c.id == id);
+            session.Trash.SetPieces(0);
+            session.Core.State.coins = 1500 + 1500 + 500 + 750;
+            session.Profile.BuyAndEquip(Pet("dog"));
+            session.Profile.BuyAndEquip(Pet("cat"));
+            session.Pets.TryLevelUp("cat");
+            session.Pets.TryLevelUp("cat");
+            session.Core.State.coins = 1200;
+            host.Open(MainHud.ToolId.Profile);
+            yield return null; yield return null;
+            Capture(cam, "pets_profile_overview");
+            var profile = host.Get<ProfilePanel>();
+            profile.ShowSectionForTest(1);
+            profile.FocusPetForTest("cat");
+            yield return null;
+            Capture(cam, "pets_profile_cat_lv3");
+            profile.FocusPetForTest("bird");
+            yield return null;
+            Capture(cam, "pets_profile_bird_locked");
+            host.Current.Close();
+
+            head.rotation = Quaternion.Euler(6f, 55f, 0);
+            yield return new WaitForSecondsRealtime(1.5f); // pets reach their spots beside the Player
+            Capture(cam, "pets_map_idle");
+            session.Trash.SetPieces(8);
+            demo.SetTier(2);
+            float t0 = Time.realtimeSinceStartup;
+            while (view.WalkingCount == 0 && Time.realtimeSinceStartup - t0 < 10f) yield return null;
+            yield return new WaitForSecondsRealtime(0.3f);
+            Capture(cam, "pets_map_walking");
+            int walked = view.WalkedPickups;
+            t0 = Time.realtimeSinceStartup;
+            while (view.WalkedPickups == walked && Time.realtimeSinceStartup - t0 < 10f) yield return null;
+            yield return new WaitForSecondsRealtime(0.2f);
+            Capture(cam, "pets_map_cleared");
+            demo.SetTier(0);
             head.rotation = Quaternion.identity;
             yield return new WaitForSecondsRealtime(0.3f);
             if (addedAim) { Destroy(aim); map.ChestInputEnabled = true; }

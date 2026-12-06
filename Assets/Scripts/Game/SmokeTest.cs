@@ -48,6 +48,8 @@ namespace RayneoIdle.Game
             public bool autoExplore;
             public int age;
             public string plots;
+            public int catLevel;
+            public int petsCleared;
         }
 
         private static string SnapshotPath => Path.Combine(Application.temporaryCachePath, "smoketest_snapshot.json");
@@ -198,6 +200,7 @@ namespace RayneoIdle.Game
             UpgradeChecks(s);
             ExplorationChecks(s);
             BuildingChecks(s);
+            yield return PetChecks(s);
 
             // Snapshot for phase 2, then a real exit
             s.Save();
@@ -208,6 +211,7 @@ namespace RayneoIdle.Game
                 chestsWaiting = core.State.chestsWaiting, spots = SpotsText(s), savedUtcMs = core.State.lastCreditUtcMs,
                 trashMask = s.Trash.State.occupiedMask, autoExplore = core.AutoExplore,
                 age = core.State.age, plots = PlotsText(core),
+                catLevel = s.Pets.Level("cat"), petsCleared = s.Pets.State.totalCleared,
             };
             File.WriteAllText(SnapshotPath, JsonUtility.ToJson(snap));
             Log($"phase 1 snapshot: coins {snap.coins:F4}, level {snap.coinRateLevel}, cards {snap.cardsOwned}, chests {snap.chestsWaiting} {snap.spots}");
@@ -513,6 +517,9 @@ namespace RayneoIdle.Game
                 $"age {core.State.age} plots {PlotsText(core)} vs {snap.age} {snap.plots}");
             Check("relaunch: auto exploration kept (P3-W5)", snap.autoExplore && core.AutoExplore && core.SearchRunning == !core.ChestSlotsFull,
                 $"auto {core.AutoExplore}, snapshot {snap.autoExplore}");
+            Check("relaunch: pet level kept, pets cleared nothing while the app was closed (P3-W7)", snap.catLevel == 2 && s.Pets.Level("cat") == 2
+                && s.Pets.State.totalCleared == snap.petsCleared && s.Trash.State.occupiedMask == snap.trashMask,
+                $"cat Lv {s.Pets.Level("cat")} vs {snap.catLevel}, cleared {s.Pets.State.totalCleared} vs {snap.petsCleared}");
 
             // Demo slot on / off
             var demo = FindObjectOfType<DemoMode>();
@@ -632,16 +639,191 @@ namespace RayneoIdle.Game
                        && s.Buildings.TryBuyLandmark() == Idle.BuildingSystem.BuyResult.Bought;
             sc.State.coins = keep;
             var loaded = SaveSystem.Load(s.Slot);
-            Check("buildings: age and plots saved in the slot (save v4, saved at once on purchase)", sOk && loaded != null && loaded.version == 4
+            Check("buildings: age and plots saved in the slot (save v4, saved at once on purchase)", sOk && loaded != null && loaded.version >= 4
                 && loaded.idle.age == 1 && loaded.idle.plots != null && loaded.idle.plots.Length == 3
                 && loaded.idle.plots[0] == 0 && loaded.idle.plots[1] == 1 && loaded.idle.plots[2] == 1,
                 loaded == null ? "no save" : $"v{loaded.version} age {loaded.idle.age} plots {string.Join(",", loaded.idle.plots ?? new int[0])}");
             var v3 = JsonUtility.FromJson<SaveData>("{\"version\":3,\"idle\":{\"coins\":42,\"chestSearchActive\":true,\"autoExplore\":true}}");
             SaveSystem.Migrate(v3);
             var v3Core = new Idle.IdleCore(cfg, v3.idle, s.Core.Clock);
-            Check("buildings: v3 save migrates (Wilderness Age, 3 empty plots, auto exploration kept)", v3.version == 4 && v3.idle.age == 0
+            Check("buildings: v3 save migrates (Wilderness Age, 3 empty plots, auto exploration kept)", v3.version == SaveData.CurrentVersion && v3.idle.age == 0
                 && v3.idle.plots != null && v3.idle.plots.Length == 3 && PlotsText(v3Core) == "-1,-1,-1" && v3.idle.autoExplore
                 && Math.Abs(v3.idle.coins - 42) < 1e-9, $"v{v3.version} plots {PlotsText(v3Core)}");
+        }
+
+        /// <summary>
+        /// P3-W7 pets pick up trash (GDD 5.2, Prototype 3 Scope acceptance 7). Standalone cores on a manual clock (live =
+        /// IdleCore.Tick frames of 1 s at 60x = 1 game minute each; offline = Settle / Demo "Skip"): v2 numbers, a level-1
+        /// pet clears one piece per 60 live minutes and pays 5, nothing while the app is closed (also no progress), wakes up
+        /// after the return, levels make it faster, several pets add up, pets and the Player never take the same piece, the
+        /// walk safety net. Then the live session at 1800x (real frames), save v5 and the v4 migration.
+        /// Leaves the session with Cat Lv 2 (progress 0) for the phase 2 relaunch check.
+        /// </summary>
+        private IEnumerator PetChecks(GameSession s)
+        {
+            var cfg = new Idle.IdleConfig();
+            Profile.Cosmetic Pet(string id) => Array.Find(Profile.ProfileSystem.Pets, c => c.id == id);
+            double[] mins = { cfg.PetClearMinutesAt(1), cfg.PetClearMinutesAt(2), cfg.PetClearMinutesAt(3), cfg.PetClearMinutesAt(8), cfg.PetClearMinutesAt(12) };
+            double[] costs = Enumerable.Range(2, 11).Select(cfg.PetLevelCost).ToArray();
+            Check("pets: v2 numbers (60 / 54 / 48.6 min, L8 28.7, L12 18.8; levels 500 / 750 / 1,130 .. 28,830; Cat / Dog 1,500, Bird 3,000, Turtle 5,000)",
+                Math.Abs(mins[0] - 60) < 1e-9 && Math.Abs(mins[1] - 54) < 1e-9 && Math.Abs(mins[2] - 48.6) < 1e-9
+                && Math.Abs(mins[3] - 28.7) < 0.05 && Math.Abs(mins[4] - 18.8) < 0.05 && mins[3] < cfg.trashGrowHours * 60
+                && costs.SequenceEqual(new double[] { 500, 750, 1130, 1690, 2530, 3800, 5700, 8540, 12810, 19220, 28830 })
+                && Pet("cat").price == 1500 && Pet("dog").price == 1500 && Pet("bird").price == 3000 && Pet("turtle").price == 5000
+                && Math.Abs(s.Config.petClearMinutesLevel1 - 60) < 1e-9 && Math.Abs(s.Config.petLevelBaseCost - 500) < 1e-9,
+                $"min {string.Join(" / ", mins.Select(m => m.ToString("0.##")))}, cost {string.Join(" / ", costs)}");
+
+            // ---- Standalone world: core + trash + profile + pets on a manual clock ----
+            cfg.baseCoinsPerHour = 0; // no passive income, so coin checks see only what the pets pay
+            var clock = new Idle.ManualGameClock(1_000_000_000L);
+            var st = new Idle.IdleState { lastCreditUtcMs = clock.UtcNowMs };
+            var core = new Idle.IdleCore(cfg, st, clock);
+            var trash = new Idle.TrashSystem(core, new Idle.TrashState(), new Idle.SystemGameRandom(11));
+            core.Trash = trash;
+            var profile = new Profile.ProfileSystem(core, new Profile.ProfileState());
+            var pets = new Profile.PetSystem(core, trash, profile, new Profile.PetState());
+            core.SetDemoTier(1); // 60x: one 1-s frame = one game minute
+            void Live(int minutes) { for (int i = 0; i < minutes; i++) { clock.AdvanceSeconds(1); core.Tick(); } }
+
+            st.coins = 1500;
+            bool adopted = profile.BuyAndEquip(Pet("cat"));
+            trash.SetPieces(10);
+            Live(59);
+            Check("pets: a bought pet starts at level 1 (1,500 spent) and clears nothing in its first 59 live minutes",
+                adopted && pets.Level("cat") == 1 && pets.OwnedCount == 1 && pets.State.totalCleared == 0 && st.coins < 1e-9,
+                $"level {pets.Level("cat")}, cleared {pets.State.totalCleared}, coins {st.coins}");
+            Live(1);
+            double coinsAfterOne = st.coins;
+            Check("pets: level 1 clears one piece per 60 live minutes and pays 5 like the Player",
+                pets.State.totalCleared == 1 && trash.State.totalCleared == 1 && Math.Abs(coinsAfterOne - 5) < 1e-6,
+                $"cleared {pets.State.totalCleared}, coins {coinsAfterOne:F4}");
+            Live(180);
+            Check("pets: 3 more live hours -> 3 more pieces (4 in all)", pets.State.totalCleared == 4, $"cleared {pets.State.totalCleared}");
+
+            // Offline: settles never move pets (they sleep); trash still grows.
+            trash.SetPieces(10);
+            int clearedBefore = pets.State.totalCleared;
+            double progressBefore = pets.Progress01("cat");
+            core.DemoSkipHours(10);
+            clock.AdvanceSeconds(5 * 3600); // 5 h away, then the next frame: a gap = settle, not live
+            core.Tick();
+            Check("pets: nothing while the app is closed (10 h Skip + 5 h gap: trash 10 -> 40, no piece cleared, no progress)",
+                pets.State.totalCleared == clearedBefore && trash.Count == 40 && Math.Abs(pets.Progress01("cat") - progressBefore) < 1e-9,
+                $"cleared {pets.State.totalCleared - clearedBefore}, trash {trash.Count}, progress {progressBefore:F3} -> {pets.Progress01("cat"):F3}");
+            core.DemoSkipHours(30);
+            bool fullOffline = trash.IsFull && pets.State.totalCleared == clearedBefore;
+            Live(60);
+            Check("pets: a day away still fills the island (48); back in the app the pet wakes up and clears (exploring resumes)",
+                fullOffline && pets.State.totalCleared == clearedBefore + 1 && !trash.IsFull && !core.TrashBlocksSearch,
+                $"full offline {fullOffline}, cleared {pets.State.totalCleared - clearedBefore}, trash {trash.Count}");
+
+            // Levels
+            st.coins = 499;
+            var refused = pets.TryLevelUp("cat");
+            st.coins = 500;
+            var leveled = pets.TryLevelUp("cat");
+            Check("pets: level 2 costs 500 (499 refused) -> 54 min per piece",
+                refused == Profile.PetSystem.LevelResult.TooFewCoins && leveled == Profile.PetSystem.LevelResult.Done && pets.Level("cat") == 2
+                && st.coins < 1e-9 && Math.Abs(pets.MinutesPerPiece("cat") - 54) < 1e-9 && pets.TryLevelUp("dog") == Profile.PetSystem.LevelResult.NotOwned,
+                $"{refused} / {leveled}, level {pets.Level("cat")}, coins {st.coins}");
+            Check("pets: a higher level clears faster (3 live hours: Lv 1 = 3, Lv 2 = 3, Lv 8 = 6 pieces)",
+                PiecesIn(cfg, 1, 180) == 3 && PiecesIn(cfg, 2, 180) == 3 && PiecesIn(cfg, 8, 180) == 6 && PiecesIn(cfg, 12, 180) == 9,
+                $"{PiecesIn(cfg, 1, 180)} / {PiecesIn(cfg, 2, 180)} / {PiecesIn(cfg, 8, 180)} / {PiecesIn(cfg, 12, 180)}");
+
+            // Several pets, claims
+            st.coins = 1500;
+            profile.BuyAndEquip(Pet("dog"));
+            trash.SetPieces(20);
+            foreach (var p in pets.State.pets) p.workHours = 0;
+            pets.State.pets.Find(p => p.id == "cat").level = 1;
+            int c0 = pets.State.totalCleared;
+            Live(120);
+            Check("pets: several pets add up (Cat + Dog Lv 1, 2 live hours -> 4 pieces)", pets.State.totalCleared - c0 == 4 && pets.OwnedCount == 2,
+                $"cleared {pets.State.totalCleared - c0}");
+
+            core.Trash = null; // no regrowth from here: the claim checks need an exact piece count
+            trash.SetPieces(1);
+            int only = trash.FirstOccupied();
+            bool playerClaim = trash.TryReserve(only, Idle.TrashClearer.Player);
+            c0 = pets.State.totalCleared;
+            Live(70);
+            bool petsWaited = pets.State.totalCleared == c0 && trash.IsOccupied(only) && pets.Progress01("cat") >= 1 && pets.Progress01("dog") >= 1;
+            trash.Clear(only, Idle.TrashClearer.Player);
+            Check("pets: never the Player's piece (the only piece is the Player's errand: pets wait ready, the Player clears it)",
+                playerClaim && petsWaited && trash.Count <= 1, $"claim {playerClaim}, waited {petsWaited}, trash {trash.Count}");
+
+            pets.HasWalker = true;
+            trash.SetPieces(2);
+            Live(1);
+            int catSlot = pets.TargetOf("cat"), dogSlot = pets.TargetOf("dog");
+            bool playerBlocked = catSlot >= 0 && !trash.TryReserve(catSlot, Idle.TrashClearer.Player) && trash.IsReservedByPet(catSlot);
+            double walkCoins = pets.CompletePickup("cat");
+            Check("pets: two pets never pick the same piece, a pet's piece cannot be tapped, arrival pays 5",
+                catSlot >= 0 && dogSlot >= 0 && catSlot != dogSlot && playerBlocked && Math.Abs(walkCoins - 5) < 1e-9 && !trash.IsOccupied(catSlot),
+                $"cat {catSlot}, dog {dogSlot}, blocked {playerBlocked}, coins {walkCoins}");
+            pets.Tick(9, 0);
+            bool stillWalking = pets.TargetOf("dog") == dogSlot && trash.IsOccupied(dogSlot);
+            pets.Tick(1.5, 0);
+            Check("pets: walk safety net (no arrival report -> cleared after 10 s)", stillWalking && pets.TargetOf("dog") < 0 && !trash.IsOccupied(dogSlot),
+                $"walking at 9 s {stillWalking}, target {pets.TargetOf("dog")}");
+
+            // ---- Live session: real frames at 1800x (no map in this scene: pickups clear at once) ----
+            var sc = s.Core;
+            double keep = sc.State.coins;
+            sc.State.coins = 1500;
+            bool sAdopt = s.Profile.BuyAndEquip(Pet("cat"));
+            s.Trash.SetPieces(20);
+            int liveDone = 0;
+            Action<string, int, double> onDone = (id, slot, coins) => liveDone++;
+            s.Pets.OnPickupDone += onDone;
+            int trashClearedBefore = s.Trash.State.totalCleared;
+            sc.SetDemoTier(2);
+            yield return new WaitForSecondsRealtime(3.5f); // ~1.75 game h: Lv 1 = 1 piece, trash grows ~3
+            sc.SetDemoTier(0);
+            s.Pets.OnPickupDone -= onDone;
+            Check("pets: clears trash while the app is open (session, live frames at 1800x for 3.5 s -> 1 piece)",
+                sAdopt && liveDone == 1 && s.Pets.State.totalCleared == 1 && s.Trash.State.totalCleared - trashClearedBefore == 1,
+                $"adopted {sAdopt}, cleared {liveDone}, trash {s.Trash.Count}");
+            sc.State.coins = 500;
+            s.Pets.TryLevelUp("cat");
+            s.Pets.State.pets.ForEach(p => p.workHours = 0); // phase 2 relaunch: no pickup within its few live seconds
+            sc.State.coins = keep;
+            s.Save();
+            var loaded = SaveSystem.Load(s.Slot);
+            var lc = loaded?.pets?.pets?.Find(p => p.id == "cat");
+            Check("pets: pet levels saved in the slot (save v5: Cat Lv 2, owned in the profile)", loaded != null && loaded.version == 5 && lc != null
+                && lc.level == 2 && loaded.profile.unlocked.Contains("Pet:cat") && loaded.pets.totalCleared == 1,
+                loaded == null ? "no save" : $"v{loaded.version}, cat {(lc == null ? "missing" : "Lv " + lc.level)}");
+
+            var v4 = JsonUtility.FromJson<SaveData>("{\"version\":4,\"profile\":{\"pet\":\"dog\",\"unlocked\":[\"Color:gold\",\"Pet:dog\",\"Pet:turtle\"]}}");
+            SaveSystem.Migrate(v4);
+            var v4Core = new Idle.IdleCore(cfg, v4.idle, clock);
+            var v4Pets = new Profile.PetSystem(v4Core, new Idle.TrashSystem(v4Core, v4.trash, new Idle.SystemGameRandom(3)),
+                new Profile.ProfileSystem(v4Core, v4.profile), v4.pets);
+            var v4None = JsonUtility.FromJson<SaveData>("{\"version\":4}");
+            SaveSystem.Migrate(v4None);
+            Check("pets: v4 save keeps its pets at level 1 (dog + turtle owned -> Lv 1, cat not owned; no pets -> none)",
+                v4.version == 5 && v4.pets.pets.Count == 2 && v4Pets.Level("dog") == 1 && v4Pets.Level("turtle") == 1 && v4Pets.Level("cat") == 0
+                && v4None.pets != null && v4None.pets.pets.Count == 0,
+                $"v{v4.version}, {string.Join(",", v4.pets.pets.Select(p => p.id + ":" + p.level))}");
+        }
+
+        /// <summary>Pieces one pet of a level clears in N live game minutes on a fresh standalone island (always enough trash).</summary>
+        private static int PiecesIn(Idle.IdleConfig cfg, int level, int minutes)
+        {
+            var clock = new Idle.ManualGameClock(5_000_000L);
+            var core = new Idle.IdleCore(cfg, new Idle.IdleState { lastCreditUtcMs = clock.UtcNowMs }, clock);
+            var trash = new Idle.TrashSystem(core, new Idle.TrashState(), new Idle.SystemGameRandom(5));
+            core.Trash = trash;
+            var ps = new Profile.ProfileState();
+            ps.unlocked.Add("Pet:cat");
+            var state = new Profile.PetState();
+            state.pets.Add(new Profile.PetLevel { id = "cat", level = level });
+            var pets = new Profile.PetSystem(core, trash, new Profile.ProfileSystem(core, ps), state);
+            trash.SetPieces(20);
+            core.SetDemoTier(1);
+            for (int i = 0; i < minutes; i++) { clock.AdvanceSeconds(1); core.Tick(); }
+            return pets.State.totalCleared;
         }
 
         private static string SpotsText(GameSession s) =>

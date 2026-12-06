@@ -155,6 +155,7 @@ namespace RayneoIdle.Onboarding
             yield return SidebarChecks(session, host, head);
             yield return ExploreChecks(session, host, head);
             yield return BuildingChecks(session, host, head);
+            yield return PetChecks(session, host, head, demo);
 
             // Skip path: reset, skip at once, tutorial chest must stay on the map (not granted).
             session.ResetSlot();
@@ -374,6 +375,85 @@ namespace RayneoIdle.Onboarding
             sys.Clear();
             head.rotation = Quaternion.identity;
             yield return new WaitForSecondsRealtime(1.6f);
+            if (addedAim) { Destroy(aim); map.ChestInputEnabled = true; }
+            yield return Frames(2);
+        }
+
+        /// <summary>
+        /// P3-W7 pets in the live scene: Profile > Pets lists the four pets with prices, too few coins adopts nothing, a tap
+        /// adopts the Cat (Lv 1) and a second tap buys a level (Lv 2, 54 min), the Cat appears beside the Player on the map,
+        /// walks to a piece on its own (1800x), the piece it walks to cannot be aimed at, and it clears it (+5).
+        /// </summary>
+        private IEnumerator PetChecks(GameSession session, PanelHost host, Transform head, DemoMode demo)
+        {
+            var core = session.Core;
+            var pets = session.Pets;
+            var map = FindObjectOfType<TreasureMapView>();
+            var view = map != null ? map.GetComponent<PetsView>() : null;
+            if (view == null) { Fail("pets: view", "no PetsView on the map"); yield break; }
+            var aim = FindObjectOfType<MapAimController>();
+            bool addedAim = aim == null;
+            if (addedAim) aim = map.gameObject.AddComponent<MapAimController>(); // brings the TrashView the pets walk on
+            session.Trash.SetPieces(0);
+            yield return Frames(3);
+
+            core.State.coins = 0;
+            host.Open(MainHud.ToolId.Profile);
+            yield return Frames(2);
+            var profile = host.Get<ProfilePanel>();
+            profile.ShowSectionForTest(1);
+            profile.FocusPetForTest("cat");
+            yield return Frames(1);
+            Check("pets: Profile > Pets lists the four pets with their prices",
+                profile.PetRowsForTest == "Cat   1,500|Dog   1,500|Bird   3,000|Turtle   5,000" && profile.PetPreviewForTest.StartsWith("1,500 coins"),
+                $"{profile.PetRowsForTest} / {profile.PetPreviewForTest}");
+            yield return Send(GameAction.Confirm);
+            Check("pets: too few coins, tap adopts nothing", !pets.Owns("cat") && core.State.coins < 1 && host.Current is ProfilePanel);
+            core.State.coins = 1500;
+            yield return Send(GameAction.Confirm);
+            Check("pets: tap adopts the Cat (Lv 1, 1 trash / 60 min, next level 500)", pets.Owns("cat") && pets.Level("cat") == 1
+                && core.State.coins < 1 && profile.PetRowsForTest.StartsWith("Cat   Lv 1") && profile.PetPreviewForTest.Contains("60 min")
+                && profile.PetPreviewForTest.Contains("500"), $"{profile.PetRowsForTest} / {profile.PetPreviewForTest}");
+            core.State.coins = 500;
+            yield return Send(GameAction.Confirm);
+            Check("pets: tap on an owned pet buys one level (500 -> Lv 2, 54 min)", pets.Level("cat") == 2 && core.State.coins < 1
+                && profile.PetPreviewForTest.Contains("54 min"), profile.PetPreviewForTest);
+            Shot("ob_21_profile_pets");
+            host.Current.Close();
+            yield return Frames(2);
+
+            session.Trash.SetPieces(6);
+            head.rotation = Quaternion.Euler(6f, 55f, 0);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Check("pets: the Cat appears on the map beside the Player", view.SpriteCount == 1
+                && Vector2.Distance(view.PetTexel("cat"), map.ExplorerTexel) < 20f, $"sprites {view.SpriteCount}");
+
+            int walked0 = view.WalkedPickups, cleared0 = pets.State.totalCleared, prevTier = demo.Tier;
+            bool sawWalk = false, aimBlocked = false;
+            var trashView = map.GetComponent<TrashView>();
+            demo.SetTier(2); // 1800x: Lv 2 = 54 game min = 1.8 s
+            float t0 = Time.realtimeSinceStartup;
+            while (view.WalkedPickups == walked0 && Time.realtimeSinceStartup - t0 < 15f)
+            {
+                int slot = pets.TargetOf("cat");
+                if (!sawWalk && slot >= 0 && view.WalkingCount == 1 && trashView.TrySlotTexel(slot, out var spot))
+                {
+                    sawWalk = true;
+                    var picked = trashView.Pick(spot + new Vector2(0, 2f));
+                    aimBlocked = picked == null || !picked.slots.Contains(slot);
+                    Shot("ob_22_pet_walking");
+                }
+                yield return null;
+            }
+            demo.SetTier(prevTier);
+            Check("pets: on the map the Cat walks to a piece on its own and clears it (+5), the piece cannot be aimed at meanwhile",
+                sawWalk && aimBlocked && view.WalkedPickups > walked0 && pets.State.totalCleared > cleared0,
+                $"walk {sawWalk}, aim blocked {aimBlocked}, walked {view.WalkedPickups - walked0}, cleared {pets.State.totalCleared - cleared0}");
+            yield return Frames(3);
+            Shot("ob_23_pet_cleared");
+
+            head.rotation = Quaternion.identity;
+            yield return new WaitForSecondsRealtime(0.5f);
             if (addedAim) { Destroy(aim); map.ChestInputEnabled = true; }
             yield return Frames(2);
         }
