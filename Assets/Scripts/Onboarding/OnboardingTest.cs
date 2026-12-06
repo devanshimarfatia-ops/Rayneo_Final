@@ -548,12 +548,14 @@ namespace RayneoIdle.Onboarding
             Check("explore: Auto box shows its price", autoBox.Offered && autoBox.TextForTest == "Auto|1,000", autoBox.TextForTest);
             if (area < 0) yield break;
 
-            // Device test 1: a tap on empty land right next to a piece of trash (a missed trash tap) starts no trip,
-            // the Player keeps waiting and the map row still says "Tap a ? to explore".
+            // Point and go (Yaxin 2026-12-06): a tap on empty land (here right next to a piece of trash, i.e. a missed
+            // trash tap) walks the Player to that spot and it stays there. No trip starts and the map row still says
+            // "Tap a ? to explore".
             session.Trash.SetPieces(1);
             yield return Frames(3);
             var piece = map.GetComponent<TrashView>().Items.FirstOrDefault(i => i.image != null);
             bool aimedEmpty = false;
+            Vector2 moveSpot = default;
             if (piece != null)
             {
                 foreach (var off in new[] { new Vector2(6, 0), new Vector2(-6, 0), new Vector2(0, 6), new Vector2(0, -6), new Vector2(7, 3), new Vector2(-7, -3) })
@@ -562,15 +564,22 @@ namespace RayneoIdle.Onboarding
                     if (!TreasureMapView.IsOnLand(spot, 1f)) continue;
                     yield return HudSnapshot.AimAt(map, head, spot);
                     yield return Frames(2);
-                    if (aim.HoverNameForTest == "empty") { aimedEmpty = true; break; }
+                    if (aim.HoverNameForTest == "empty") { aimedEmpty = true; moveSpot = spot; break; }
                 }
             }
             if (aimedEmpty) yield return Send(GameAction.Confirm);
             yield return Frames(2);
-            Check("explore: a tap on empty land next to trash (missed trash tap) starts no trip; the Player waits, 'Tap a ? to explore'",
-                aimedEmpty && !core.State.tripActive && !core.SearchRunning && session.Island.State.searchArea < 0 && map.StatusText == "Tap a ? to explore",
-                $"aimed empty {aimedEmpty}, trip {core.State.tripActive}, status '{map.StatusText}'");
-            Shot("ob_412b_explore_missed_trash_no_trip");
+            bool ordered = aim.MoveOrderedForTest;
+            float until = Time.realtimeSinceStartup + 8f;
+            while (aimedEmpty && Vector2.Distance(map.ExplorerTexel, moveSpot) > 1f && Time.realtimeSinceStartup < until) yield return null;
+            float arrived = Vector2.Distance(map.ExplorerTexel, moveSpot);
+            yield return new WaitForSecondsRealtime(1.5f); // it must stay put, not walk back to the center
+            float stayed = Vector2.Distance(map.ExplorerTexel, moveSpot);
+            Check("explore: a tap on empty land (next to trash) walks the Player there and it stays; no trip, 'Tap a ? to explore'",
+                aimedEmpty && ordered && arrived <= 1f && stayed <= 1f && !core.State.tripActive && !core.SearchRunning
+                && session.Island.State.searchArea < 0 && map.StatusText == "Tap a ? to explore",
+                $"aimed empty {aimedEmpty}, ordered {ordered}, arrived {arrived:F1}, after 1.5 s {stayed:F1}, trip {core.State.tripActive}, status '{map.StatusText}'");
+            Shot("ob_412b_explore_empty_land_move");
             session.Trash.SetPieces(0);
             yield return new WaitForSecondsRealtime(1.6f); // result hint fades
 
