@@ -154,6 +154,7 @@ namespace RayneoIdle.Onboarding
 
             yield return SidebarChecks(session, host, head);
             yield return ExploreChecks(session, host, head);
+            yield return BuildingChecks(session, host, head);
 
             // Skip path: reset, skip at once, tutorial chest must stay on the map (not granted).
             session.ResetSlot();
@@ -291,6 +292,86 @@ namespace RayneoIdle.Onboarding
                 && !autoBox.Offered && autoBox.TextForTest == "" && core.SearchRunning, $"auto {core.AutoExplore}, coins {core.State.coins:F1}");
             Shot("ob_16_auto_bought");
 
+            head.rotation = Quaternion.identity;
+            yield return new WaitForSecondsRealtime(1.6f);
+            if (addedAim) { Destroy(aim); map.ChestInputEnabled = true; }
+            yield return Frames(2);
+        }
+
+        /// <summary>
+        /// P3-W6 buildings and ages in the live scene: the Buildings box shows "Build" + the next price, aim + tap opens
+        /// the current age's list (not suspended while the map is in view), too few coins builds nothing, three taps build
+        /// the Wilderness buildings on the map, the landmark row moves the island to the Stone Age: the list closes and
+        /// the System says one line; the hide / show hook removes the aim target; double tap closes the list.
+        /// </summary>
+        private IEnumerator BuildingChecks(GameSession session, PanelHost host, Transform head)
+        {
+            var core = session.Core;
+            var b = session.Buildings;
+            var map = FindObjectOfType<TreasureMapView>();
+            var box = map != null ? map.GetComponent<BuildingsBox>() : null;
+            var view = map != null ? map.GetComponent<BuildingsView>() : null;
+            if (box == null || !box.Built || view == null) { Fail("buildings: box built", "no BuildingsBox / BuildingsView on the map"); yield break; }
+            var aim = FindObjectOfType<MapAimController>();
+            bool addedAim = aim == null;
+            if (addedAim) aim = map.gameObject.AddComponent<MapAimController>();
+            session.Trash.SetPieces(0);
+            core.State.coins = 0;
+            yield return Frames(3);
+            Check("buildings: box shows Build + next price (500), plots empty", box.Visible && box.TextForTest == "Build|500"
+                && b.Age == 0 && view.TextureForTest(0) == BuildingArt.EmptyPlot, box.TextForTest);
+
+            yield return HudSnapshot.AimAt(map, head, BuildingsBox.BoxTexels.center);
+            Shot("ob_17_buildings_aim");
+            yield return Send(GameAction.Confirm);
+            yield return Frames(2);
+            var panel = host.Buildings;
+            Check("buildings: aim + tap opens the Wilderness Age list (shown while the map is in view)",
+                host.Current == panel && panel.IsOpen && host.AnyShown && panel.TitleForTest == "Wilderness Age  -  Buildings"
+                && panel.RowsForTest.Split('|').Length == 4 && panel.RowsForTest.StartsWith("Campfire"),
+                $"{panel.TitleForTest} / {panel.RowsForTest}");
+            Shot("ob_18_buildings_list");
+
+            yield return Send(GameAction.Confirm);
+            Check("buildings: too few coins, tap builds nothing", core.PlotAge(0) == -1 && panel.IsOpen, $"plot 1 {core.PlotAge(0)}");
+            core.State.coins = 1500;
+            for (int i = 0; i < 3; i++) yield return Send(GameAction.Confirm);
+            yield return Frames(2);
+            Check("buildings: three taps build the three Wilderness buildings (1,500 -> 0), drawn on the map",
+                core.PlotAge(0) == 0 && core.PlotAge(1) == 0 && core.PlotAge(2) == 0 && core.State.coins < 1
+                && view.TextureForTest(0) == BuildingArt.Building(0, 0) && view.TextureForTest(2) == BuildingArt.Building(0, 2) && panel.Focus == 3,
+                $"plots {core.PlotAge(0)},{core.PlotAge(1)},{core.PlotAge(2)}, coins {core.State.coins:F1}, focus {panel.Focus}");
+            Shot("ob_19_buildings_built");
+
+            yield return Send(GameAction.Prev);
+            yield return Send(GameAction.Next);
+            core.State.coins = 8000;
+            yield return Send(GameAction.Confirm);
+            yield return Frames(3);
+            var sys = host.SystemLine;
+            Check("buildings: landmark -> Stone Age, the list closes, the System says one line",
+                b.Age == 1 && !panel.IsOpen && sys != null && sys.IsShowing && sys.CurrentLine == "The island entered the Stone Age. And yours?"
+                && view.TextureForTest(3) == BuildingArt.Landmark(1),
+                $"age {b.Age}, open {panel.IsOpen}, line '{sys?.CurrentLine}'");
+            Check("buildings: bonuses kept after the age change, box shows the Stone price (2,500)",
+                System.Math.Abs(core.PassiveBonus - 0.05) < 1e-9 && System.Math.Abs(core.WorkBonus - 0.05) < 1e-9 && box.TextForTest == "Build|2,500",
+                box.TextForTest);
+            Shot("ob_20_age_stone");
+
+            box.SetVisible(false);
+            bool hidden = !box.Pick(BuildingsBox.BoxTexels.center) && box.TextForTest == "";
+            box.SetVisible(true);
+            Check("buildings: hide / show hook (hidden = no aim target)", hidden && box.Pick(BuildingsBox.BoxTexels.center));
+
+            yield return new WaitForSecondsRealtime(1.6f);
+            yield return HudSnapshot.AimAt(map, head, BuildingsBox.BoxTexels.center);
+            yield return Send(GameAction.Confirm);
+            yield return Frames(2);
+            bool reopened = host.Current == panel && panel.IsOpen && panel.TitleForTest == "Stone Age  -  Buildings";
+            yield return Send(GameAction.Back);
+            Check("buildings: Stone Age list, double tap closes it", reopened && !panel.IsOpen, panel.TitleForTest);
+
+            sys.Clear();
             head.rotation = Quaternion.identity;
             yield return new WaitForSecondsRealtime(1.6f);
             if (addedAim) { Destroy(aim); map.ChestInputEnabled = true; }

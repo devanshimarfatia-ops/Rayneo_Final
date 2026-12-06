@@ -145,6 +145,7 @@ namespace RayneoIdle.UI
             yield return SidebarSequence(session, demo, map, head, cam);
             yield return TrashSequence(session, demo, map, head, cam);
             yield return ExploreSequence(session, demo, map, head, cam);
+            yield return BuildingsSequence(session, demo, map, head, cam);
 
             demo.SetActive(false);
             Debug.Log($"{LogTag} DONE");
@@ -179,6 +180,65 @@ namespace RayneoIdle.UI
             yield return new WaitForSecondsRealtime(1.6f); // result hint fades
             yield return AimAt(map, head, UpgradeSidebar.BoxRectTexels(Idle.UpgradeKind.Luck).center);
             Capture(cam, "sidebar_aim_luck_too_dear");
+            head.rotation = Quaternion.identity;
+            yield return new WaitForSecondsRealtime(0.3f);
+            if (addedAim) { Destroy(aim); map.ChestInputEnabled = true; }
+            yield return null;
+        }
+
+        /// <summary>
+        /// P3-W6 buildings and ages: the Buildings box + empty plots, the Wilderness list, the three Wilderness buildings,
+        /// then for every later age the System line right after the landmark, that age's list (with "Replaces ...") and
+        /// the map with its three buildings and landmark. Files: buildings_*, age<N>_*.
+        /// </summary>
+        private IEnumerator BuildingsSequence(GameSession session, DemoMode demo, TreasureMapView map, Transform head, Camera cam)
+        {
+            demo.SetTier(0);
+            var host = FindObjectOfType<PanelHost>();
+            var input = GameInput.InputAdapter.Instance;
+            var box = map.GetComponent<BuildingsBox>();
+            if (host == null || input == null || box == null || !box.Built) { Debug.LogError($"{LogTag} no Buildings box"); yield break; }
+            var aim = FindObjectOfType<MapAimController>();
+            bool addedAim = aim == null;
+            if (addedAim) aim = map.gameObject.AddComponent<MapAimController>();
+            var b = session.Buildings;
+            session.Trash.SetPieces(6); // a little trash, so the plots stay readable
+            session.Core.State.coins = 600;
+            head.rotation = Quaternion.Euler(6f, 58f, 0);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Capture(cam, "buildings_age0_empty");
+
+            yield return AimAt(map, head, BuildingsBox.BoxTexels.center);
+            Capture(cam, "buildings_aim_box");
+            input.Send(GameInput.GameAction.Confirm);
+            yield return null; yield return null; yield return null;
+            Capture(cam, "buildings_list_age0");
+            host.Buildings.Close();
+
+            string[] slug = { "wilderness", "stone", "iron", "gunpowder", "cyber" };
+            for (int age = 0; age < 5; age++)
+            {
+                if (age > 0)
+                {
+                    session.Core.State.coins = b.NextLandmarkCost;
+                    b.TryBuyLandmark();
+                    head.rotation = Quaternion.identity;
+                    yield return new WaitForSecondsRealtime(0.3f);
+                    Capture(cam, $"buildings_age{age}_system_line");
+                    host.SystemLine.Clear();
+                    // Open the new age's list before anything is built: rows + "Replaces ..." detail.
+                    session.Core.State.coins = b.BuildingCost;
+                    host.OpenBuildings();
+                    yield return null; yield return null;
+                    Capture(cam, $"buildings_list_age{age}");
+                    host.Buildings.Close();
+                }
+                session.Core.State.coins = 3 * b.BuildingCost;
+                for (int p = 0; p < 3; p++) b.TryBuyBuilding(p);
+                head.rotation = Quaternion.Euler(6f, 58f, 0);
+                yield return new WaitForSecondsRealtime(1.5f); // the green flash of the new buildings ends
+                Capture(cam, $"buildings_age{age}_{slug[age]}");
+            }
             head.rotation = Quaternion.identity;
             yield return new WaitForSecondsRealtime(0.3f);
             if (addedAim) { Destroy(aim); map.ChestInputEnabled = true; }

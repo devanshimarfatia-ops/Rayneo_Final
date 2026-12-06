@@ -46,6 +46,8 @@ namespace RayneoIdle.Game
             public long savedUtcMs;
             public long trashMask;
             public bool autoExplore;
+            public int age;
+            public string plots;
         }
 
         private static string SnapshotPath => Path.Combine(Application.temporaryCachePath, "smoketest_snapshot.json");
@@ -195,6 +197,7 @@ namespace RayneoIdle.Game
             ClockChecks(s);
             UpgradeChecks(s);
             ExplorationChecks(s);
+            BuildingChecks(s);
 
             // Snapshot for phase 2, then a real exit
             s.Save();
@@ -204,6 +207,7 @@ namespace RayneoIdle.Game
                 explorationLevel = core.State.explorationLevel, luckLevel = core.State.luckLevel,
                 chestsWaiting = core.State.chestsWaiting, spots = SpotsText(s), savedUtcMs = core.State.lastCreditUtcMs,
                 trashMask = s.Trash.State.occupiedMask, autoExplore = core.AutoExplore,
+                age = core.State.age, plots = PlotsText(core),
             };
             File.WriteAllText(SnapshotPath, JsonUtility.ToJson(snap));
             Log($"phase 1 snapshot: coins {snap.coins:F4}, level {snap.coinRateLevel}, cards {snap.cardsOwned}, chests {snap.chestsWaiting} {snap.spots}");
@@ -448,7 +452,7 @@ namespace RayneoIdle.Game
             // ---- Save fields + migration ----
             s.Save();
             var loaded = SaveSystem.Load(s.Slot);
-            Check("explore: auto exploration saved in the slot (save v3)", loaded != null && loaded.version == 3 && loaded.idle.autoExplore
+            Check("explore: auto exploration saved in the slot (save v3+)", loaded != null && loaded.version >= 3 && loaded.idle.autoExplore
                 && loaded.idle.autoExplore == s.Core.AutoExplore, loaded == null ? "no save" : $"v{loaded.version} auto {loaded.idle.autoExplore}");
             var v2On = JsonUtility.FromJson<SaveData>("{\"version\":2,\"idle\":{\"chestSearchActive\":true,\"chestsWaiting\":1}}");
             var v2Off = JsonUtility.FromJson<SaveData>("{\"version\":2,\"idle\":{\"chestSearchActive\":false}}");
@@ -457,8 +461,8 @@ namespace RayneoIdle.Game
             SaveSystem.Migrate(v2Off);
             SaveSystem.Migrate(v3Trip);
             Check("explore: old saves past the onboarding keep exploring on their own (v2 search on -> auto owned)",
-                v2On.version == 3 && v2On.idle.autoExplore && !v2On.idle.tripActive && v2On.idle.chestsWaiting == 1);
-            Check("explore: old saves still in the onboarding start manual (v2 search off -> no auto)", v2Off.version == 3 && !v2Off.idle.autoExplore);
+                v2On.version == SaveData.CurrentVersion && v2On.idle.autoExplore && !v2On.idle.tripActive && v2On.idle.chestsWaiting == 1);
+            Check("explore: old saves still in the onboarding start manual (v2 search off -> no auto)", v2Off.version == SaveData.CurrentVersion && !v2Off.idle.autoExplore);
             Check("explore: v3 saves keep manual + a running trip", !v3Trip.idle.autoExplore && v3Trip.idle.tripActive);
         }
 
@@ -505,6 +509,8 @@ namespace RayneoIdle.Game
                 $"coins {core.State.coins:F4} vs {snap.coins:F4}, spots {SpotsText(s)} vs {snap.spots}");
             Check("relaunch: trash kept (same slots, a few seconds away grow nothing)",
                 s.Trash.State.occupiedMask == snap.trashMask && info.trashGrown == 0, $"trash {s.Trash.Count}, grown {info.trashGrown}");
+            Check("relaunch: age and buildings kept (P3-W6)", core.State.age == snap.age && PlotsText(core) == snap.plots && snap.age == 1,
+                $"age {core.State.age} plots {PlotsText(core)} vs {snap.age} {snap.plots}");
             Check("relaunch: auto exploration kept (P3-W5)", snap.autoExplore && core.AutoExplore && core.SearchRunning == !core.ChestSlotsFull,
                 $"auto {core.AutoExplore}, snapshot {snap.autoExplore}");
 
@@ -523,6 +529,119 @@ namespace RayneoIdle.Game
             Check("demo: off = main slot back, tier 1x", !demo.IsActive && !s.IsDemoSlot && core.DemoTier == 0
                 && core.State.coins >= mainCoins - 0.001 && core.State.coinRateLevel == snap.coinRateLevel
                 && s.Trash.State.occupiedMask == snap.trashMask, $"coins {core.State.coins:F4}, trash {s.Trash.Count}");
+        }
+
+        private static string PlotsText(Idle.IdleCore core) => $"{core.PlotAge(0)},{core.PlotAge(1)},{core.PlotAge(2)}";
+
+        /// <summary>
+        /// P3-W6 buildings and ages (GDD 6.3, Prototype 3 Scope acceptance 6) on standalone cores: prices and bonuses,
+        /// buy all three Wilderness buildings + the Stone Age landmark -> the age changes and the bonuses are kept,
+        /// a new age's building replaces the old one and never lowers its bonus, bonuses reach passive / offline income,
+        /// chest search, to-do and Pomodoro coins, the last age has no landmark. Then the session save (v4) + migration.
+        /// The session core gets plot 2 + plot 3 + the Stone landmark only (plot 1 stays empty, so the phase 2 relaunch
+        /// income check keeps its formula).
+        /// </summary>
+        private void BuildingChecks(GameSession s)
+        {
+            var cfg = new Idle.IdleConfig();
+            Check("buildings: v2 numbers (buildings 500 / 2,500 / 3,500 / 5,000 / 8,000, +5 / 8 / 10 / 12 / 15 %, landmarks 8,000 / 30,000 / 45,000 / 70,000)",
+                cfg.buildingCosts.SequenceEqual(new double[] { 500, 2500, 3500, 5000, 8000 })
+                && cfg.buildingBonuses.SequenceEqual(new[] { 0.05, 0.08, 0.10, 0.12, 0.15 })
+                && cfg.landmarkCosts.SequenceEqual(new double[] { 8000, 30000, 45000, 70000 }) && cfg.AgeCount == 5
+                && s.Config.landmarkCosts.SequenceEqual(cfg.landmarkCosts) && s.Config.buildingCosts.SequenceEqual(cfg.buildingCosts),
+                "session config " + string.Join(",", s.Config.landmarkCosts));
+
+            var st = new Idle.IdleState { chestSearchActive = true, autoExplore = true };
+            var core = new Idle.IdleCore(cfg, st, s.Core.Clock);
+            var b = new Idle.BuildingSystem(core);
+            Check("buildings: fresh island = Wilderness Age, plots empty, no bonus (100/h, chest 5 h, to-do 320)",
+                b.Age == 0 && b.AgeName == "Wilderness Age" && PlotsText(core) == "-1,-1,-1" && Math.Abs(core.CoinsPerHour - 100) < 1e-9
+                && Math.Abs(core.ChestDiscoveryHours - 5) < 1e-9 && b.NextPrice == 500 && b.NextLandmarkCost == 8000 && b.NextLandmarkName == "Stone Circle",
+                $"{b.AgeName}, plots {PlotsText(core)}");
+
+            st.coins = 499;
+            Check("buildings: too few coins (499 < 500) builds nothing", b.TryBuyBuilding(0) == Idle.BuildingSystem.BuyResult.TooFewCoins
+                && core.PlotAge(0) == -1 && Math.Abs(st.coins - 499) < 1e-9);
+
+            int bought = 0, ageEvents = 0, newAge = -1;
+            b.OnBuildingBought += (p, a) => bought++;
+            b.OnAgeChanged += a => { ageEvents++; newAge = a; };
+            st.coins = 1500;
+            bool all = b.TryBuyBuilding(0) == Idle.BuildingSystem.BuyResult.Bought && b.TryBuyBuilding(1) == Idle.BuildingSystem.BuyResult.Bought
+                       && b.TryBuyBuilding(2) == Idle.BuildingSystem.BuyResult.Bought;
+            Check("buildings: buy all three Wilderness buildings (3 x 500 = 1,500 -> 0)", all && bought == 3 && st.coins < 1e-9
+                && PlotsText(core) == "0,0,0" && b.BuiltThisAge == 3 && b.TryBuyBuilding(1) == Idle.BuildingSystem.BuyResult.AlreadyBuilt,
+                $"plots {PlotsText(core)}, coins {st.coins}");
+
+            double todo = core.RewardTodo();
+            double pomo = core.RewardPomodoro(600);
+            Check("buildings: Wilderness bonuses wired (+5%: 105/h, chest 4.76 h, to-do 336, 25-min Pomodoro 630)",
+                Math.Abs(core.CoinsPerHour - 105) < 1e-9 && Math.Abs(core.ChestDiscoveryHours - 5 / 1.05) < 1e-9
+                && Math.Abs(todo - 336) < 1e-9 && Math.Abs(pomo - 630) < 1e-9,
+                $"{core.CoinsPerHour}/h, {core.ChestDiscoveryHours:F3} h, to-do {todo}, Pomodoro {pomo}");
+            double before = st.coins;
+            core.DemoSkipHours(10);
+            Check("buildings: passive bonus also offline (10 h away = 1,050 coins)", Math.Abs(st.coins - before - 1050) < 1e-6,
+                $"+{st.coins - before:F4}");
+
+            st.coins = 7999;
+            bool refusedLm = b.TryBuyLandmark() == Idle.BuildingSystem.BuyResult.TooFewCoins && b.Age == 0;
+            st.coins = 8000;
+            bool lm = b.TryBuyLandmark() == Idle.BuildingSystem.BuyResult.Bought;
+            Check("buildings: Stone Age landmark (7,999 refused, 8,000) changes the age, one age event",
+                refusedLm && lm && b.Age == 1 && b.AgeName == "Stone Age" && ageEvents == 1 && newAge == 1 && st.coins < 1e-9,
+                $"age {b.Age}, events {ageEvents}");
+            Check("buildings: age change keeps the bonuses (Wilderness buildings still stand, +5% each)",
+                PlotsText(core) == "0,0,0" && Math.Abs(core.PassiveBonus - 0.05) < 1e-9 && Math.Abs(core.ExplorationBonus - 0.05) < 1e-9
+                && Math.Abs(core.WorkBonus - 0.05) < 1e-9 && b.BuiltThisAge == 0 && b.BuildingCost == 2500 && b.NextLandmarkCost == 30000,
+                $"plots {PlotsText(core)}, built this age {b.BuiltThisAge}");
+            Check("buildings: System line for the age change", Idle.BuildingSystem.AgeChangeLine(1) == "The island entered the Stone Age. And yours?",
+                Idle.BuildingSystem.AgeChangeLine(1));
+
+            st.coins = 2500;
+            bool replaced = b.TryBuyBuilding(0) == Idle.BuildingSystem.BuyResult.Bought;
+            Check("buildings: Stone Hearth replaces the Campfire on plot 1 (+5% -> +8%), other plots untouched",
+                replaced && PlotsText(core) == "1,0,0" && Math.Abs(core.PassiveBonus - 0.08) < 1e-9 && Math.Abs(core.CoinsPerHour - 108) < 1e-9
+                && Math.Abs(core.ExplorationBonus - 0.05) < 1e-9, $"plots {PlotsText(core)}, {core.CoinsPerHour}/h");
+
+            // Play through every age: each new building is worth more than the one it replaces.
+            bool neverLower = true;
+            st.coins = 1e7;
+            while (true)
+            {
+                for (int p = 0; p < Idle.IdleCore.PlotCount; p++)
+                {
+                    double old = core.PlotBonus(p);
+                    b.TryBuyBuilding(p);
+                    neverLower &= core.PlotBonus(p) >= old;
+                }
+                if (b.TryBuyLandmark() != Idle.BuildingSystem.BuyResult.Bought) break;
+            }
+            Check("buildings: through all five ages a new building never lowers a bonus; last age (Cyber-Interstellar) +15%, no landmark",
+                neverLower && b.Age == 4 && b.IsLastAge && b.AgeName == "Cyber-Interstellar Age" && PlotsText(core) == "4,4,4"
+                && Math.Abs(core.WorkBonus - 0.15) < 1e-9 && b.TryBuyLandmark() == Idle.BuildingSystem.BuyResult.LastAge
+                && double.IsInfinity(b.NextPrice) && ageEvents == 4,
+                $"age {b.Age}, plots {PlotsText(core)}, age events {ageEvents}");
+
+            // ---- Session: save v4 + migration ----
+            var sc = s.Core;
+            double keep = sc.State.coins;
+            sc.State.coins = 500 + 500 + 8000;
+            bool sOk = s.Buildings.TryBuyBuilding(1) == Idle.BuildingSystem.BuyResult.Bought
+                       && s.Buildings.TryBuyBuilding(2) == Idle.BuildingSystem.BuyResult.Bought
+                       && s.Buildings.TryBuyLandmark() == Idle.BuildingSystem.BuyResult.Bought;
+            sc.State.coins = keep;
+            var loaded = SaveSystem.Load(s.Slot);
+            Check("buildings: age and plots saved in the slot (save v4, saved at once on purchase)", sOk && loaded != null && loaded.version == 4
+                && loaded.idle.age == 1 && loaded.idle.plots != null && loaded.idle.plots.Length == 3
+                && loaded.idle.plots[0] == 0 && loaded.idle.plots[1] == 1 && loaded.idle.plots[2] == 1,
+                loaded == null ? "no save" : $"v{loaded.version} age {loaded.idle.age} plots {string.Join(",", loaded.idle.plots ?? new int[0])}");
+            var v3 = JsonUtility.FromJson<SaveData>("{\"version\":3,\"idle\":{\"coins\":42,\"chestSearchActive\":true,\"autoExplore\":true}}");
+            SaveSystem.Migrate(v3);
+            var v3Core = new Idle.IdleCore(cfg, v3.idle, s.Core.Clock);
+            Check("buildings: v3 save migrates (Wilderness Age, 3 empty plots, auto exploration kept)", v3.version == 4 && v3.idle.age == 0
+                && v3.idle.plots != null && v3.idle.plots.Length == 3 && PlotsText(v3Core) == "-1,-1,-1" && v3.idle.autoExplore
+                && Math.Abs(v3.idle.coins - 42) < 1e-9, $"v{v3.version} plots {PlotsText(v3Core)}");
         }
 
         private static string SpotsText(GameSession s) =>
