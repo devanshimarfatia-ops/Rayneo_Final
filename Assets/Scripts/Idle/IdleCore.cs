@@ -19,7 +19,7 @@ namespace RayneoIdle.Idle
     }
 
     /// <summary>
-    /// W1 IdleCore: coins, passive income, Coin Rate upgrade, chest search, rewards, events.
+    /// W1 IdleCore: coins, passive income, Player upgrades (coin rate, exploration, luck), chest search, rewards, events.
     /// Plain C#: no Unity, no RayNeo SDK. All time comes from <see cref="IGameClock"/> (D9).
     ///
     /// Time rules:
@@ -51,9 +51,17 @@ namespace RayneoIdle.Idle
         public double AnimationSpeed => Config.demoAnimationSpeeds[DemoTier];
 
         public double CoinsPerHour => Config.CoinsPerHourAt(State.coinRateLevel);
-        public bool CoinRateMaxed => State.coinRateLevel >= Config.coinRateMaxLevel;
-        public double NextCoinRateCost => CoinRateMaxed ? double.PositiveInfinity : Config.CoinRateCost(State.coinRateLevel + 1);
-        public bool CanBuyCoinRate => !CoinRateMaxed && State.coins >= NextCoinRateCost;
+        public double NextCoinRateCost => NextUpgradeCost(UpgradeKind.CoinRate);
+        public bool CanBuyCoinRate => CanBuyUpgrade(UpgradeKind.CoinRate);
+
+        /// <summary>Game hours of searching per chest at the current exploration level (P3-W2: 5 h x 0.92^level).</summary>
+        public double ChestDiscoveryHours => Config.ChestDiscoveryHoursAt(State.explorationLevel);
+
+        /// <summary>
+        /// Chest reward slot weights at the current luck level (P3-W2 hook): coins x 0.95^level, freed weight to
+        /// cards / packs. CardSystem.OpenChest rolls with these; P3-W5 finishes the chest contents shift on top.
+        /// </summary>
+        public ChestSlotWeights ChestSlotWeights => Config.ChestSlotWeightsAt(State.luckLevel);
 
         public bool ChestSlotsFull => State.chestsWaiting >= Config.chestSlots;
 
@@ -78,15 +86,17 @@ namespace RayneoIdle.Idle
 
         /// <summary>0..1 progress of the next chest. 0 while all slots are full or search is off.</summary>
         public double ChestProgress01 =>
-            State.chestSearchActive && !ChestSlotsFull ? State.chestSearchHours / Config.chestDiscoveryHours : 0;
+            State.chestSearchActive && !ChestSlotsFull ? Math.Min(1.0, State.chestSearchHours / ChestDiscoveryHours) : 0;
 
         // ---------- Events ----------
         /// <summary>(amount, source). Fired for every credit except the per-frame passive drip.</summary>
         public event Action<double, CoinSource> OnCoinsAdded;
         /// <summary>(amount). Fired on every spend.</summary>
         public event Action<double> OnCoinsSpent;
-        /// <summary>(new level)</summary>
+        /// <summary>(new level). Coin rate only; kept for the HUD / debug keys. See also OnUpgraded.</summary>
         public event Action<int> OnCoinRateUpgraded;
+        /// <summary>(upgrade, new level). Fired for every upgrade level bought (P3-W2).</summary>
+        public event Action<UpgradeKind, int> OnUpgraded;
         /// <summary>(chests waiting after the find)</summary>
         public event Action<int> OnChestFound;
         /// <summary>(chests waiting after the open)</summary>
@@ -192,19 +202,20 @@ namespace RayneoIdle.Idle
         }
 
         /// <summary>
-        /// Trigger: search progress reaches chestDiscoveryHours -> one chest found.
-        /// Search pauses (progress held at 0) while all chestSlots are full; it restarts when a chest is taken.
+        /// Trigger: search progress reaches ChestDiscoveryHours (chestDiscoveryHours x 0.92^exploration level) -> one
+        /// chest found. Search pauses (progress held at 0) while all chestSlots are full; it restarts when a chest is taken.
         /// </summary>
         private int AdvanceChestSearch(double gameHours)
         {
             if (!State.chestSearchActive || ChestSlotsFull) return 0;
 
             int found = 0;
+            double discoveryHours = ChestDiscoveryHours;
             State.chestSearchHours += gameHours;
             // Small tolerance: many tiny per-frame additions can land just below an exact boundary.
-            while (State.chestSearchHours >= Config.chestDiscoveryHours - SearchEpsilonHours && !ChestSlotsFull)
+            while (State.chestSearchHours >= discoveryHours - SearchEpsilonHours && !ChestSlotsFull)
             {
-                State.chestSearchHours = Math.Max(0, State.chestSearchHours - Config.chestDiscoveryHours);
+                State.chestSearchHours = Math.Max(0, State.chestSearchHours - discoveryHours);
                 State.chestsWaiting++;
                 State.totalChestsFound++;
                 found++;
@@ -270,14 +281,46 @@ namespace RayneoIdle.Idle
             return coins;
         }
 
-        public bool TryBuyCoinRate()
+        // =====================================================================
+        // Player upgrades (P3-W2, GDD 6.2): coin rate, exploration, luck. No level cap.
+        // =====================================================================
+
+        public int UpgradeLevel(UpgradeKind kind)
         {
-            if (!CanBuyCoinRate) return false;
-            TrySpend(NextCoinRateCost);
-            State.coinRateLevel++;
-            OnCoinRateUpgraded?.Invoke(State.coinRateLevel);
+            switch (kind)
+            {
+                case UpgradeKind.Exploration: return State.explorationLevel;
+                case UpgradeKind.Luck: return State.luckLevel;
+                default: return State.coinRateLevel;
+            }
+        }
+
+        /// <summary>Price of the next level of an upgrade (always finite: no cap).</summary>
+        public double NextUpgradeCost(UpgradeKind kind) => Config.UpgradeCost(kind, UpgradeLevel(kind) + 1);
+
+        public bool CanBuyUpgrade(UpgradeKind kind) => State.coins >= NextUpgradeCost(kind);
+
+        /// <summary>
+        /// Trigger: the player taps an upgrade box on the map sidebar (or a test / debug key). Spends the next level's
+        /// price and raises the level by one. False (nothing spent) when there are not enough coins.
+        /// </summary>
+        public bool TryBuyUpgrade(UpgradeKind kind)
+        {
+            double cost = NextUpgradeCost(kind);
+            if (!TrySpend(cost)) return false;
+            int level;
+            switch (kind)
+            {
+                case UpgradeKind.Exploration: level = ++State.explorationLevel; break;
+                case UpgradeKind.Luck: level = ++State.luckLevel; break;
+                default: level = ++State.coinRateLevel; break;
+            }
+            if (kind == UpgradeKind.CoinRate) OnCoinRateUpgraded?.Invoke(level);
+            OnUpgraded?.Invoke(kind, level);
             return true;
         }
+
+        public bool TryBuyCoinRate() => TryBuyUpgrade(UpgradeKind.CoinRate);
 
         // =====================================================================
         // Demo Mode (9.2b)

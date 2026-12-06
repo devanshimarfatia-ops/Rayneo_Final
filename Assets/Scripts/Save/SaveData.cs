@@ -12,7 +12,11 @@ namespace RayneoIdle.Save
     [Serializable]
     public class SaveData
     {
-        public const int CurrentVersion = 1;
+        /// <summary>
+        /// 1 = MVP / Prototype 2 (Coin Rate in Profile, 20-level cap). 2 = P3-W2: three uncapped upgrades on the map
+        /// sidebar (idle.explorationLevel, idle.luckLevel added; the Coin Rate level is kept).
+        /// </summary>
+        public const int CurrentVersion = 2;
 
         public int version = CurrentVersion;
 

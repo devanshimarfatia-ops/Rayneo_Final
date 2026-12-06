@@ -32,15 +32,33 @@ namespace RayneoIdle.Save
             var data = TryRead(path) ?? TryRead(path + ".bak");
             if (data == null) return null;
 
-            // Migrations go here when SaveData.CurrentVersion is bumped.
-            data.version = SaveData.CurrentVersion;
+            Migrate(data);
+            return data;
+        }
+
+        /// <summary>
+        /// Brings a loaded save up to SaveData.CurrentVersion (also fills blocks missing in old saves).
+        /// v1 -> v2 (P3-W2 map sidebar upgrades): the Coin Rate level is kept as it is (it now pays +10/h per level
+        /// and has no cap); exploration and luck start at level 0 (JsonUtility leaves missing fields at 0).
+        /// </summary>
+        public static void Migrate(SaveData data)
+        {
+            if (data == null) return;
             data.idle ??= new Idle.IdleState();
+            if (data.version < 2)
+            {
+                data.idle.coinRateLevel = Math.Max(0, data.idle.coinRateLevel);
+                data.idle.explorationLevel = Math.Max(0, data.idle.explorationLevel);
+                data.idle.luckLevel = Math.Max(0, data.idle.luckLevel);
+                Debug.Log($"{LogTag} migrate v{data.version} -> v2: Coin Rate level {data.idle.coinRateLevel} kept, " +
+                          $"exploration {data.idle.explorationLevel}, luck {data.idle.luckLevel}");
+            }
+            data.version = SaveData.CurrentVersion;
             data.cards ??= new Cards.CardCollectionState();
             data.island ??= new Island.IslandState();
             data.rewardedTodoTimestamps ??= new System.Collections.Generic.List<long>();
             if (data.zoneNames == null || data.zoneNames.Length < 3) data.zoneNames = new[] { "Work", "Bedroom", "Kitchen" };
             data.profile ??= new Profile.ProfileState();
-            return data;
         }
 
         public static void Write(int slot, SaveData data)

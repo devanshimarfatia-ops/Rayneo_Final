@@ -11,8 +11,14 @@ namespace RayneoIdle.Idle
     {
         public double coins;
 
-        /// <summary>0 = not upgraded. Coins per hour = base + bonus * level.</summary>
+        /// <summary>0 = not upgraded. Coins per hour = base + bonus * level. No cap (P3-W2).</summary>
         public int coinRateLevel;
+
+        /// <summary>Exploration upgrade level (P3-W2): chest discovery time x 0.92 per level. Missing in old saves = 0.</summary>
+        public int explorationLevel;
+
+        /// <summary>Luck upgrade level (P3-W2): chest coin weight x 0.95 per level. Missing in old saves = 0.</summary>
+        public int luckLevel;
 
         // ---------- Island search ----------
         /// <summary>False until onboarding ends; then the character searches for chests.</summary>

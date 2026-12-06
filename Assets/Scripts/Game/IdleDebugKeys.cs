@@ -146,7 +146,7 @@ namespace RayneoIdle.Game
             var sb = new StringBuilder();
             sb.AppendLine($"Slot {session.Slot}{(session.IsDemoSlot ? " (DEMO)" : "")}   Tier {core.DemoMultiplier}x   anim {core.AnimationSpeed}x");
             sb.AppendLine($"Coins {System.Math.Floor(st.coins)}  ({st.coins:F4})   {core.CoinsPerHour}/h");
-            sb.AppendLine($"Coin Rate L{st.coinRateLevel}   next {(core.CoinRateMaxed ? "MAX" : core.NextCoinRateCost.ToString("F0"))}");
+            sb.AppendLine($"Coin Rate L{st.coinRateLevel} next {core.NextCoinRateCost:F0}   Exploration L{st.explorationLevel} ({core.ChestDiscoveryHours:F2} h)   Luck L{st.luckLevel} ({core.ChestSlotWeights})");
             sb.AppendLine($"Search {(st.chestSearchActive ? "on" : "off")}   chests {st.chestsWaiting}/{core.Config.chestSlots}   next {core.ChestProgress01:P1}   searching area {session.Island.State.searchArea}   chests at [{string.Join(",", session.Island.State.spots.Select(s => s.hasChest ? (s.isTutorial ? "T" : "C") : "-"))}]");
             sb.AppendLine($"Packs {cs.unopenedPacks}   cards {cs.OwnedDistinct()}/{session.Cards.Catalog.Count}   draws {cs.totalDraws}   pity {cs.drawsSinceNewSpecial}");
             if (demo != null) sb.AppendLine($"Demo {(demo.IsActive ? "ON" : "off")}   badge '{demo.BadgeText}'   reset step {resetGate.Step}");

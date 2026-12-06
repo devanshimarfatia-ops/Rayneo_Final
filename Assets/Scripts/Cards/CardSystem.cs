@@ -59,10 +59,11 @@ namespace RayneoIdle.Cards
             if (!core.TryTakeChest()) return null;
 
             var result = new ChestOpenResult();
+            // Luck upgrade (P3-W2 hook): coin weight x 0.95 per luck level, the freed weight goes to cards / packs.
+            var w = core.ChestSlotWeights;
             for (int i = 0; i < Config.rewardsPerChest; i++)
             {
-                var kind = (ChestSlotKind)WeightedPick.Pick(random,
-                    Config.slotWeightCoins, Config.slotWeightCard, Config.slotWeightPack);
+                var kind = (ChestSlotKind)WeightedPick.Pick(random, w.coins, w.card, w.pack);
                 result.slots.Add(ApplySlot(kind));
             }
             OnChestOpened?.Invoke(result);

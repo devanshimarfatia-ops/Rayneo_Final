@@ -17,16 +17,36 @@ namespace RayneoIdle.Idle
         /// <summary>Real time away that is still paid, in hours (offline and pause settle both use it).</summary>
         public double offlineCapHours = 24;
 
-        // ---------- Coin Rate upgrade (the only MVP sink) ----------
-        /// <summary>Extra coins per hour for each Coin Rate level.</summary>
-        public double coinRateBonusPerLevel = 5;
+        // ---------- Player upgrades (P3-W2, GDD 6.2; economy v2 = Economy.xlsx Params rows 77+, Economy Design tab 4) ----------
+        // Three upgrades on the map's right sidebar: coin rate, exploration, luck. NO level cap.
+        // Cost of level L (1-based) = ROUND(baseCost * growth^(L-1), -1): exponential cost, even effect per level,
+        // so every level pays back more slowly (soft cap). Exploration and luck never change the passive rate.
 
-        public int coinRateMaxLevel = 20;
+        /// <summary>Upgrade prices are rounded to the nearest multiple of this (Excel ROUND(x, -1)).</summary>
+        public double upgradeCostRounding = 10;
 
-        /// <summary>Cost of level L = round(baseCost * growth^(L-1), to the nearest coinRateCostRounding).</summary>
-        public double coinRateBaseCost = 250;
-        public double coinRateCostGrowth = 1.21;
-        public double coinRateCostRounding = 10;
+        /// <summary>Coin rate: extra coins per hour for each level (v2: +10, so level 10 = 200/h = 2x base).</summary>
+        public double coinRateBonusPerLevel = 10;
+        /// <summary>Coin rate level 1 price (v2: 500 = 5 h of base passive; the tutorial pays for it, P3-D3).</summary>
+        public double coinRateBaseCost = 500;
+        public double coinRateCostGrowth = 1.45;
+
+        /// <summary>Exploration level 1 price.</summary>
+        public double explorationBaseCost = 800;
+        public double explorationCostGrowth = 1.5;
+        /// <summary>Exploration effect: chest discovery time x this per level (5 h -> 4.6 h -> 4.23 h ...; never 0).</summary>
+        public double explorationTimeFactorPerLevel = 0.92;
+
+        /// <summary>Luck level 1 price.</summary>
+        public double luckBaseCost = 1000;
+        public double luckCostGrowth = 1.6;
+        /// <summary>
+        /// Luck effect: the "coins" chest slot weight x this per level (never 0, so the worst chest is still 3 coin
+        /// rewards). The freed weight goes to cards and packs (luckFreedToCardShare to cards, the rest to packs).
+        /// </summary>
+        public double luckCoinWeightFactorPerLevel = 0.95;
+        /// <summary>Share of the weight freed by luck that goes to the card slot (v2: 80% cards, 20% packs).</summary>
+        public double luckFreedToCardShare = 0.8;
 
         // ---------- To-do ----------
         /// <summary>Coins for finishing one To-do.</summary>
@@ -158,13 +178,55 @@ namespace RayneoIdle.Idle
         public double[] demoAnimationSpeeds = { 1, 2, 3 };
 
         // ---------- Derived values ----------
-        public double CoinsPerHourAt(int coinRateLevel) => baseCoinsPerHour + coinRateBonusPerLevel * coinRateLevel;
+        public double CoinsPerHourAt(int coinRateLevel) => baseCoinsPerHour + coinRateBonusPerLevel * Math.Max(0, coinRateLevel);
 
-        /// <summary>Cost to buy Coin Rate level <paramref name="level"/> (1-based). Matches ROUND(250*1.21^(L-1), -1).</summary>
-        public double CoinRateCost(int level)
+        /// <summary>
+        /// Price of level <paramref name="level"/> (1-based) of an upgrade = ROUND(base x growth^(L-1), -1).
+        /// No cap: every level has a price (coin rate 500 / 730 / 1,050, exploration 800 / 1,200 / 1,800,
+        /// luck 1,000 / 1,600 / 2,560 ...).
+        /// </summary>
+        public double UpgradeCost(UpgradeKind kind, int level)
         {
-            double raw = coinRateBaseCost * Math.Pow(coinRateCostGrowth, level - 1);
-            return Math.Round(raw / coinRateCostRounding, MidpointRounding.AwayFromZero) * coinRateCostRounding;
+            double baseCost, growth;
+            switch (kind)
+            {
+                case UpgradeKind.Exploration: baseCost = explorationBaseCost; growth = explorationCostGrowth; break;
+                case UpgradeKind.Luck: baseCost = luckBaseCost; growth = luckCostGrowth; break;
+                default: baseCost = coinRateBaseCost; growth = coinRateCostGrowth; break;
+            }
+            double raw = baseCost * Math.Pow(growth, Math.Max(1, level) - 1);
+            return Math.Round(raw / upgradeCostRounding, MidpointRounding.AwayFromZero) * upgradeCostRounding;
         }
+
+        /// <summary>Cost to buy Coin Rate level <paramref name="level"/> (1-based). Matches ROUND(500*1.45^(L-1), -1) in Economy.xlsx.</summary>
+        public double CoinRateCost(int level) => UpgradeCost(UpgradeKind.CoinRate, level);
+
+        /// <summary>Game hours of searching to find one chest at an exploration level (5 h x 0.92^L, never 0).</summary>
+        public double ChestDiscoveryHoursAt(int explorationLevel) =>
+            chestDiscoveryHours * Math.Pow(explorationTimeFactorPerLevel, Math.Max(0, explorationLevel));
+
+        /// <summary>
+        /// Chest slot roll weights at a luck level: coin weight x 0.95^L, the freed weight split between cards
+        /// (luckFreedToCardShare) and packs. The total stays the same. Luck 0 = slotWeightCoins / Card / Pack.
+        /// </summary>
+        public ChestSlotWeights ChestSlotWeightsAt(int luckLevel)
+        {
+            double coins = slotWeightCoins * Math.Pow(luckCoinWeightFactorPerLevel, Math.Max(0, luckLevel));
+            double freed = slotWeightCoins - coins;
+            return new ChestSlotWeights(coins, slotWeightCard + freed * luckFreedToCardShare,
+                slotWeightPack + freed * (1 - luckFreedToCardShare));
+        }
+    }
+
+    /// <summary>The three Player upgrades on the map's right sidebar (P3-W2, GDD 6.2). Order = sidebar order, top first.</summary>
+    public enum UpgradeKind { CoinRate = 0, Exploration = 1, Luck = 2 }
+
+    /// <summary>Roll weights of one chest reward slot (any scale): coins / one card / blind pack.</summary>
+    public readonly struct ChestSlotWeights
+    {
+        public readonly double coins, card, pack;
+        public ChestSlotWeights(double coins, double card, double pack) { this.coins = coins; this.card = card; this.pack = pack; }
+        public double Total => coins + card + pack;
+        public override string ToString() => $"{coins:0.##} / {card:0.##} / {pack:0.##}";
     }
 }
