@@ -120,6 +120,42 @@ namespace RayneoIdle.Idle
         /// </summary>
         public int trashStartPieces = 48;
 
+        // ---------- Pets (P3-W7, GDD 5.2; Economy.xlsx Params V2_Pet_*, Economy Design tab 4) ----------
+        // Pets are the automatic trash clearing. Buy prices are in ProfileSystem.Pets (Cat / Dog 1,500, Bird 3,000,
+        // Turtle 5,000); every pet starts at level 1 and has the same clearing speed (different abilities are out of
+        // scope). Pets work ONLY while the app is open (live ticks, x demo multiplier); offline / pause settles never
+        // move them (they sleep), so a day away still fills the island. Several pets add up. No level cap.
+
+        /// <summary>Minutes of live game time a level-1 pet needs per piece of trash (GDD: 60).</summary>
+        public double petClearMinutesLevel1 = 60;
+
+        /// <summary>Each pet level multiplies the minutes per piece by this (0.9: L2 54, L3 48.6 ... L8 28.7 = faster than regrowth).</summary>
+        public double petIntervalFactorPerLevel = 0.9;
+
+        /// <summary>Price of pet level 2 (GDD: level L+1 costs 500 x 1.5^(L-1)).</summary>
+        public double petLevelBaseCost = 500;
+        public double petLevelCostGrowth = 1.5;
+
+        /// <summary>
+        /// Safety net for the map walk (real seconds): if the map view never reports that a pet reached its piece
+        /// (view hidden or missing), the pickup completes on its own after this long.
+        /// </summary>
+        public double petMaxWalkSeconds = 10;
+
+        /// <summary>Live game minutes per piece for a pet level (60 x 0.9^(L-1); level 0 = not owned = infinity).</summary>
+        public double PetClearMinutesAt(int level) =>
+            level <= 0 ? double.PositiveInfinity : petClearMinutesLevel1 * Math.Pow(petIntervalFactorPerLevel, level - 1);
+
+        /// <summary>
+        /// Price of pet level <paramref name="level"/> (2 or more; level 1 is the buy price in the Profile catalog) =
+        /// ROUND(500 x 1.5^(L-2), -1), rounded like the upgrades: 500 / 750 / 1,130 / 1,690 ... level 12 28,830.
+        /// </summary>
+        public double PetLevelCost(int level)
+        {
+            double raw = petLevelBaseCost * Math.Pow(petLevelCostGrowth, Math.Max(2, level) - 2);
+            return Math.Round(raw / upgradeCostRounding, MidpointRounding.AwayFromZero) * upgradeCostRounding;
+        }
+
         // ---------- Chests (island search) ----------
         /// <summary>Max chests waiting on the island (one per chest area). Search stops when all are full.</summary>
         public int chestSlots = 3;

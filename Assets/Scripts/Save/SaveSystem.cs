@@ -42,6 +42,7 @@ namespace RayneoIdle.Save
         /// and has no cap); exploration and luck start at level 0 (JsonUtility leaves missing fields at 0).
         /// v2 -> v3 (P3-W5 manual + auto exploration): auto exploration is owned if the chest search was already on.
         /// v3 -> v4 (P3-W6 buildings and ages): Wilderness Age, three empty plots.
+        /// v4 -> v5 (P3-W7 pets pick up trash): every pet already bought gets level 1 in data.pets.
         /// </summary>
         public static void Migrate(SaveData data)
         {
@@ -79,12 +80,30 @@ namespace RayneoIdle.Save
                 data.idle.plots = plots;
             }
             data.idle.age = Math.Max(0, data.idle.age);
+            data.profile ??= new Profile.ProfileState();
+            data.profile.unlocked ??= new System.Collections.Generic.List<string>();
+            data.pets ??= new Profile.PetState();
+            data.pets.pets ??= new System.Collections.Generic.List<Profile.PetLevel>();
+            if (data.version < 5)
+            {
+                // P3-W7: pets were cosmetics before; every pet the save already bought keeps it and starts at level 1
+                // (progress 0). PetSystem.ReplaceState adds level 1 for any owned pet still missing an entry.
+                foreach (string key in data.profile.unlocked)
+                {
+                    if (key == null || !key.StartsWith("Pet:")) continue;
+                    string id = key.Substring(4);
+                    if (id != "none" && data.pets.pets.Find(p => p.id == id) == null)
+                        data.pets.pets.Add(new Profile.PetLevel { id = id, level = 1 });
+                }
+                Debug.Log($"{LogTag} migrate -> v5: {data.pets.pets.Count} owned pet(s) at level 1");
+            }
+            foreach (var p in data.pets.pets) if (p != null) p.level = Math.Max(1, p.level);
+            data.pets.pets.RemoveAll(p => p == null || string.IsNullOrEmpty(p.id));
             data.version = SaveData.CurrentVersion;
             data.cards ??= new Cards.CardCollectionState();
             data.island ??= new Island.IslandState();
             data.rewardedTodoTimestamps ??= new System.Collections.Generic.List<long>();
             if (data.zoneNames == null || data.zoneNames.Length < 3) data.zoneNames = new[] { "Work", "Bedroom", "Kitchen" };
-            data.profile ??= new Profile.ProfileState();
         }
 
         public static void Write(int slot, SaveData data)

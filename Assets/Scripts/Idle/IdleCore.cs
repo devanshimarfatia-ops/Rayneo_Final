@@ -158,6 +158,11 @@ namespace RayneoIdle.Idle
         public event Action OnTripEnded;
         /// <summary>Auto exploration was bought (one time).</summary>
         public event Action OnAutoExploreBought;
+        /// <summary>
+        /// (realSeconds, gameHours) a live frame was credited while the app is in the foreground (Tick only; never fired
+        /// by Settle, so launch / resume / gap / Demo "Skip" time is not live). P3-W7: pets work only on this.
+        /// </summary>
+        public event Action<double, double> OnLiveTick;
 
         public IdleCore(IdleConfig config, IdleState state, IGameClock clock)
         {
@@ -194,6 +199,7 @@ namespace RayneoIdle.Idle
 
             double gameHours = realSeconds * DemoMultiplier / 3600.0;
             AdvanceGameHours(gameHours, CoinSource.Passive, out _, out _, searchToo: !SearchPaused);
+            OnLiveTick?.Invoke(realSeconds, gameHours);
         }
 
         /// <summary>

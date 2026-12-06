@@ -53,6 +53,11 @@ namespace RayneoIdle.Game
         public RayneoIdle.Pomodoro.PomodoroSystem Pomodoro { get; private set; }
         /// <summary>Buildings and ages (P3-W6). State lives in Data.idle (age, plots); bonuses are applied by Core.</summary>
         public BuildingSystem Buildings { get; private set; }
+        /// <summary>
+        /// Pets pick up trash (P3-W7): every pet bought in Profile clears trash on its own, only on live frames (Core.OnLiveTick),
+        /// never in a settle (pets sleep offline). Levels saved in Data.pets.
+        /// </summary>
+        public RayneoIdle.Profile.PetSystem Pets { get; private set; }
         public SaveData Data { get; private set; }
         public int Slot { get; private set; } = SaveSystem.MainSlot;
         public bool IsDemoSlot => Slot == SaveSystem.DemoSlot;
@@ -97,6 +102,10 @@ namespace RayneoIdle.Game
             Profile = new RayneoIdle.Profile.ProfileSystem(Core, Data.profile);
             Data.pomodoro ??= new RayneoIdle.Pomodoro.PomodoroState();
             Pomodoro = new RayneoIdle.Pomodoro.PomodoroSystem(Core, Data.pomodoro);
+            Data.pets ??= new RayneoIdle.Profile.PetState();
+            Pets = new RayneoIdle.Profile.PetSystem(Core, Trash, Profile, Data.pets);
+            // Trigger: a pet adopted or leveled up in Profile -> save at once (like buildings).
+            Pets.OnLevelChanged += (id, level) => { Debug.Log($"{LogTag} pet {id} level {level}"); Save(); };
             Buildings = new BuildingSystem(Core);
             // Trigger: building or landmark bought -> save at once (a kill right after a big purchase keeps it).
             Buildings.OnBuildingBought += (plot, age) => { Debug.Log($"{LogTag} building plot {plot + 1} age {age}"); Save(); };
@@ -220,6 +229,8 @@ namespace RayneoIdle.Game
             Cards.ReplaceState(Data.cards);
             Island.ReplaceState(Data.island);
             Profile.ReplaceState(Data.profile);
+            Data.pets ??= new RayneoIdle.Profile.PetState();
+            Pets.ReplaceState(Data.pets); // after Profile: owned pets come from the new profile
             Data.pomodoro ??= new RayneoIdle.Pomodoro.PomodoroState();
             Pomodoro.ReplaceState(Data.pomodoro);
             Data.cards = Cards.State; // EnsureSize may have kept the same object; keep references in sync

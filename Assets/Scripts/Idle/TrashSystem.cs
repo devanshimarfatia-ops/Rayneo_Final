@@ -42,8 +42,9 @@ namespace RayneoIdle.Idle
     ///
     /// API for later work items:
     /// - Onboarding (P3-W4): <see cref="SetPieces"/>(Config.trashStartPieces) puts 48 pieces on the island at the start.
-    /// - Pets (P3-W7): pick a slot with <see cref="FirstOccupied"/> / <see cref="IsOccupied"/>, then
-    ///   <see cref="Clear"/>(slot, TrashClearer.Pet). Pets must only call it while the app is open (they sleep offline).
+    /// - Pets (P3-W7, PetSystem): claim a free slot with <see cref="TryReserve"/>(slot, TrashClearer.Pet), then
+    ///   <see cref="Clear"/>(slot, TrashClearer.Pet) on arrival. The Player's tapped errands claim their slots too, so the
+    ///   Player and pets never go for the same piece. Pets only work while the app is open (they sleep offline).
     /// </summary>
     public class TrashSystem
     {
@@ -83,11 +84,56 @@ namespace RayneoIdle.Idle
         {
             State = state ?? new TrashState();
             State.occupiedMask &= AllMask;
+            reservedByPlayer = reservedByPet = 0;
             Count = PopCount(State.occupiedMask);
             OnReset?.Invoke();
         }
 
         public bool IsOccupied(int slot) => slot >= 0 && slot < Capacity && (State.occupiedMask & (1L << slot)) != 0;
+
+        // ---------- Reservations (P3-W7: the Player and pets never go for the same piece) ----------
+        // Not saved: a reload starts with no errands and no pet walks. Cleared with the piece (Clear), and dropped for
+        // every slot by ReplaceState / SetPieces (all slots change at once).
+        private long reservedByPlayer, reservedByPet;
+
+        /// <summary>True when the Player (a tapped errand) or a pet is already on the way to this piece.</summary>
+        public bool IsReserved(int slot) => slot >= 0 && slot < 63 && ((reservedByPlayer | reservedByPet) & (1L << slot)) != 0;
+
+        /// <summary>True when a pet is on the way to this piece (the Player cannot aim at it).</summary>
+        public bool IsReservedByPet(int slot) => slot >= 0 && slot < 63 && (reservedByPet & (1L << slot)) != 0;
+
+        /// <summary>A piece lies here and nobody is on the way to it (pets pick only these).</summary>
+        public bool IsFree(int slot) => IsOccupied(slot) && !IsReserved(slot);
+
+        /// <summary>
+        /// Claim a piece for the Player (errand tapped) or a pet (walk started). False when the slot is empty or already
+        /// claimed. Released by Clear, <see cref="Release"/> or a full redraw.
+        /// </summary>
+        public bool TryReserve(int slot, TrashClearer by)
+        {
+            if (!IsFree(slot)) return false;
+            if (by == TrashClearer.Pet) reservedByPet |= 1L << slot;
+            else reservedByPlayer |= 1L << slot;
+            return true;
+        }
+
+        /// <summary>Drop a claim (walk given up). No-op when the slot is not claimed.</summary>
+        public void Release(int slot)
+        {
+            if (slot < 0 || slot >= 63) return;
+            reservedByPlayer &= ~(1L << slot);
+            reservedByPet &= ~(1L << slot);
+        }
+
+        /// <summary>Drop every Player claim (trash view redrawn: its queued targets are gone).</summary>
+        public void ReleasePlayerClaims() => reservedByPlayer = 0;
+
+        /// <summary>Lowest slot with a piece nobody is on the way to, or -1.</summary>
+        public int FirstFree()
+        {
+            for (int i = 0; i < Capacity; i++) if (IsFree(i)) return i;
+            return -1;
+        }
 
         /// <summary>Lowest occupied slot, or -1 when the island is clean.</summary>
         public int FirstOccupied()
@@ -160,6 +206,7 @@ namespace RayneoIdle.Idle
             bool wasFull = IsFull;
             State.occupiedMask &= ~(1L << slot);
             Count--;
+            Release(slot);
             State.totalCleared++;
             if (wasFull) State.growHours = 0; // regrowth restarts: next piece in trashGrowHours
             double coins = core.RewardTrash(1);
@@ -181,6 +228,7 @@ namespace RayneoIdle.Idle
             bool wasFull = IsFull;
             pieces = Math.Max(0, Math.Min(Capacity, pieces));
             State.occupiedMask = 0;
+            reservedByPlayer = reservedByPet = 0;
             Count = 0;
             State.growHours = 0;
             for (int n = 0; n < pieces; n++)

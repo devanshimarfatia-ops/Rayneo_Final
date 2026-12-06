@@ -38,9 +38,9 @@ namespace RayneoIdle.Profile
 
     /// <summary>
     /// Profile shop (device test 4, Yaxin): character looks (outfit styles incl. male / female clothes, clothing
-    /// colors) and pets. Shop skins only, no stat effect (GDD: island themes, pets and skin colors are shop
-    /// skins). Some items are free, the rest are bought with coins. Prices are placeholders until the economy
-    /// sheet gets a cosmetics section. Plain C#.
+    /// colors) and pets. Looks have no stat effect. P3-W7: a bought pet also clears trash while the app is open
+    /// (PetSystem: levels and work); pet prices from economy v2 (Cat / Dog 1,500, Bird 3,000, Turtle 5,000).
+    /// Some items are free, the rest are bought with coins. Plain C#.
     /// </summary>
     public class ProfileSystem
     {
@@ -76,6 +76,8 @@ namespace RayneoIdle.Profile
 
         /// <summary>Equipped look or pet changed (map explorer and portraits redraw).</summary>
         public event Action OnChanged;
+        /// <summary>An item was bought with coins (P3-W7: a bought pet starts working at level 1; GameSession saves).</summary>
+        public event Action<Cosmetic> OnBought;
 
         public ProfileSystem(IdleCore core, ProfileState state)
         {
@@ -121,6 +123,7 @@ namespace RayneoIdle.Profile
             {
                 if (!core.TrySpend(c.price)) return false;
                 State.unlocked.Add(c.Key);
+                OnBought?.Invoke(c);
             }
             return Equip(c);
         }

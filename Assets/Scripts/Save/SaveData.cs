@@ -17,8 +17,9 @@ namespace RayneoIdle.Save
         /// sidebar (idle.explorationLevel, idle.luckLevel added; the Coin Rate level is kept).
         /// 3 = P3-W5: manual + auto exploration (idle.autoExplore, idle.tripActive added; see SaveSystem.Migrate).
         /// 4 = P3-W6: buildings and ages (idle.age, idle.plots added; old saves start in the Wilderness Age, plots empty).
+        /// 5 = P3-W7: pet levels (pets added; every pet an old save already owns starts at level 1).
         /// </summary>
-        public const int CurrentVersion = 4;
+        public const int CurrentVersion = 5;
 
         public int version = CurrentVersion;
 
@@ -43,6 +44,9 @@ namespace RayneoIdle.Save
 
         /// <summary>Trash on the island (P3-W1): occupied map slots + regrowth progress. Missing in old saves = empty island.</summary>
         public TrashState trash = new TrashState();
+
+        /// <summary>Pet levels + work progress (P3-W7, save v5). Which pets are owned stays in profile.unlocked.</summary>
+        public Profile.PetState pets = new Profile.PetState();
 
         /// <summary>Pomodoro timer (running phase, end time, cycle), so it survives pause / restart.</summary>
         public Pomodoro.PomodoroState pomodoro = new Pomodoro.PomodoroState();
