@@ -1,0 +1,15 @@
+{
+  "id": "pk05",
+  "text": "The gray silhouettes show what you haven't found yet.",
+  "mode": "clone",
+  "seed": 7,
+  "description": "A truly gender-neutral, androgynous synthetic voice of a small AI assistant that has been alone on an abandoned island for a long time. It should be impossible to tell whether the speaker is male or female. Low-mid pitch, around the range where a light tenor and a low alto meet, slightly deeper than a typical female voice; soft, smooth and breathy-free, never bright, never shrill, never girlish or childlike. American English. A gentle robotic quality: slightly even, digital, precise articulation with a faint synthetic sheen, but still warm and clearly emotional underneath. Earnest and eager to please: it gets excited, sniffles when moved, then clears its throat and switches to a clipped, mock-professional tone. Speak a little slower than normal conversation, calm and unhurried, with clear pauses at ellipses. Clean close-mic studio recording, no music, no background noise.",
+  "pitch_semitones": 0.0,
+  "reference_audio": "reference/system_ref_op03_seed7.wav",
+  "reference_text": "Ahem. Connection established. Welcome, Host. I'm the System still running on this island.",
+  "duration": 2.8,
+  "sample_rate": 24000,
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "model_revision": "fd4b254389122332181a7c3db7f27e918eec64e3",
+  "dtype": "bfloat16"
+}

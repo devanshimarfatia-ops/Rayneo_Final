@@ -6,7 +6,8 @@ namespace RayneoIdle.Onboarding
     /// <summary>One System page: one short line of subtitles under the face (GDD 9.5, Prototype 3 Scope P3.8).</summary>
     public class SystemLine
     {
-        /// <summary>Stable key (voice file name later: "op04" -> op04.ogg). Never reuse an id for another line.</summary>
+        /// <summary>Stable key, also the voice clip name ("op04" -> Resources/SystemVoice/op04.wav). Never reuse an id for
+        /// another line; after changing a line's text, regenerate its clip with the voice tool.</summary>
         public string id;
         public SystemFace face;
         /// <summary>Face shown for a single frame when the page opens, before <see cref="face"/>. Null = none.</summary>

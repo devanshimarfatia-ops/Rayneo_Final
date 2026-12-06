@@ -52,6 +52,7 @@ namespace RayneoIdle.Onboarding
     /// appears, exploring opens, an unopened tutorial chest stays on the map), any other gesture cancels. With a panel
     /// open the double tap only closes the panel. The section is saved when it starts; a relaunch mid-onboarding shows
     /// the welcome-back line and replays that section (guards skip what the save already has).
+    /// Voice: every shown line also plays its clip (SystemVoice, Resources/SystemVoice/&lt;id&gt;); no mute state.
     /// Starts after Start on the launch screen. Log tag [Onboarding].
     /// </summary>
     [DefaultExecutionOrder(80)] // after MainHud / PanelHost / TreasureMapView / MapAimController built their UI
@@ -102,6 +103,7 @@ namespace RayneoIdle.Onboarding
         private ZoneTodoService todos;
         private SystemLineView sys;
         private OnboardingMapFx fx;
+        private SystemVoice voice;
 
         private Coroutine flow;
         private bool gateOpen, skipPrompt, tapped;
@@ -134,6 +136,7 @@ namespace RayneoIdle.Onboarding
             buildingsBox = map.GetComponent<BuildingsBox>();
             autoBox = map.GetComponent<AutoExploreButton>();
             fx = map.GetComponent<OnboardingMapFx>() ?? map.gameObject.AddComponent<OnboardingMapFx>();
+            voice = GetComponent<SystemVoice>() ?? gameObject.AddComponent<SystemVoice>(); // the System's voice lines
             if (aim == null) Debug.LogWarning($"{LogTag} no MapAimController: trash, explore and upgrade steps cannot be done by aiming");
 
             // ---- event triggers ----
@@ -210,6 +213,7 @@ namespace RayneoIdle.Onboarding
             GuidedArea = -1;
             if (hud != null) hud.PointedTool = null;
             if (sys != null) sys.Hide();
+            if (voice != null) voice.Stop();
         }
 
         // ================================================================ flow
@@ -636,6 +640,7 @@ namespace RayneoIdle.Onboarding
             CurrentLineId = id;
             sys.SetLayout(LayoutNow());
             sys.Show(line.text, line.face, line.flash);
+            voice?.Play(id); // Trigger: a line is shown -> its voice clip plays (cuts off the previous one)
             // "Tap to continue" only on the first pages (the player learns it there) and on the welcome-back page.
             SetHint(modal && (id == "op01" || id == "op02" || id == "rs01") ? SystemLines.Text("hint.tap") : "");
             Debug.Log($"{LogTag} {(modal ? "page" : "wait")} {id}: {line.text}");
@@ -651,6 +656,7 @@ namespace RayneoIdle.Onboarding
             sys.SetLayout(LayoutNow());
             sys.Show("", face);
             SetHint("");
+            voice?.Stop(); // Trigger: no line text on screen -> no voice either
         }
 
         private void SetHint(string text)
@@ -692,6 +698,7 @@ namespace RayneoIdle.Onboarding
             var line = SystemLines.Get("sk01");
             sys.SetLayout(LayoutNow());
             sys.Show(line.text, line.face);
+            voice?.Play("sk01"); // Trigger: double tap with no panel open -> "Skip tutorial?" is spoken
             sys.SetHint(SystemLines.Text("hint.skip"));
             Debug.Log($"{LogTag} skip prompt");
         }
@@ -699,6 +706,7 @@ namespace RayneoIdle.Onboarding
         private void CancelSkipPrompt()
         {
             skipPrompt = false;
+            voice?.Stop(); // Trigger: skip cancelled -> the old line comes back as text only (not replayed)
             if (shownLine != null)
             {
                 sys.Show(shownLine.text, shownLine.face);
@@ -761,6 +769,7 @@ namespace RayneoIdle.Onboarding
             autoBox?.SetVisible(true);
             fx?.ClearAll();
             if (sys != null && sys.IsShowing && !sys.Folding) sys.Hide();
+            // The voice is not stopped here: after the last page en02 may finish while the frame folds (skip stops it in StopFlow).
         }
 
         /// <summary>What earlier sections already showed (P3-D2), for a fresh start or a resume at `section`.</summary>
