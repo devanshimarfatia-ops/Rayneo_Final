@@ -19,7 +19,7 @@ Sources (faucets) → Coins → Sinks (drains)
 Coins go to these sinks:
 
 - **Upgrades** (no level cap): coin rate, exploration, luck. Exponential cost, even effect per level, so every level pays back more slowly (a soft cap). They upgrade the Player only and sit in the map's right sidebar.
-- **Pets and pet levels**: pets are the automatic trash clearing. Higher levels clear faster. They clear only while the app is open (they sleep offline), so a day away still fills the island and the 24 h cap holds.
+- **Pets and pet levels**: pets are the automatic trash clearing. All pets cost the same, and only one is with the Player; its level (the fourth box on the map's sidebar once a pet is owned) makes it clear faster. They clear only while the app is open (they sleep offline), so a day away still fills the island and the 24 h cap holds.
 - Buildings and ages: each age has three buildings on fixed plots (passive coins, exploration, real-work coins), each with one bonus that the next age's building replaces, plus the landmark that moves the island from the Wilderness Age to Stone Age, Iron Age, Gunpowder Age and Cyber-Interstellar Age and unlocks the next age's buildings.
 - **Blind packs**: 5 cards each.
 - **Looks and decorations**: cosmetic, no stat effect.
@@ -78,12 +78,12 @@ v2 values (Params rows 77 onward):
 | Coin rate upgrade | 500 × 1.45^(L-1), +10 coins/h each, no cap | Payback slows every level. |
 | Exploration upgrade | 800 × 1.5^(L-1); discovery time × 0.92 per level, no cap | Never reaches 0. |
 | Luck upgrade | 1,000 × 1.6^(L-1); coin weight × 0.95 per level, no cap; the freed weight goes 80% to cards, 20% to packs | The coin weight never reaches 0, so the worst chest is still 3 coin rewards. This is the "chest contents shift from coins to cards" (GDD 5.1). |
-| Auto exploration | 1,000 coins, one-time | Bought on day 1; manual exploration pay is open (GDD Q21). |
+| Auto exploration | 1,000 coins, one-time unlock; then on / off | Bought on day 1; manual exploration pay is open (GDD Q21). |
 | Trash | 48 a day, 5 coins each | Also paid when a pet clears it. |
-| First pet | 1,500 | Cheapest pet in the build. |
-| Pet levels | Level L+1 costs 500 × 1.5^(L-1); clears one piece every 60 × 0.9^(L-1) min; no cap | Level 1 cancels half of the regrowth; level 8 (29 min) keeps the island clean. Several pets add up; pets clear only while the app is open (they sleep offline). |
-| Landmarks | Stone Age 8,000; Iron Age 30,000; Gunpowder Age 45,000; Cyber-Interstellar Age 70,000 | Day 5, about day 17, about day 32, about day 52. |
-| Buildings | 3 per age on fixed plots; 500 / 2,500 / 3,500 / 5,000 / 8,000 each; bonus +5% / 8% / 10% / 12% / 15% | Plot 1 passive coins, plot 2 chests found, plot 3 to-do and Pomodoro coins. A new age's building replaces the old one and its bonus. Bought in plot order; each age's three are done before the next age (day 4 / 15 / 27 / 43). |
+| First pet | 1,500 | Every pet costs 1,500; pets differ only in looks. |
+| Pet levels | Level L+1 costs 500 × 1.5^(L-1); clears one piece every 60 × 0.9^(L-1) min; no cap | Level 1 cancels half of the regrowth; level 8 (29 min) keeps the island clean. Only one pet is with the Player, and it clears only while the app is open (it sleeps offline). This is the speed target: the build shows it as N pieces every X min (placeholders). |
+| Landmarks | Stone Age 8,000; Iron Age 30,000; Gunpowder Age 45,000; Cyber-Interstellar Age 70,000 | Unlocks after the current age's three buildings. Day 5, about day 17, about day 32, about day 52. |
+| Buildings | 3 per age on fixed plots; 500 / 2,500 / 3,500 / 5,000 / 8,000 each; bonus +5% / 8% / 10% / 12% / 15% | Plot 1 passive coins, plot 2 chests found, plot 3 to-do and Pomodoro coins (paid on top of the Pomodoro daily cap of 100 min / 2,400 coins). A new age's building replaces the old one and its bonus. Bought in plot order; each age's three are done before the next age (day 4 / 15 / 27 / 43). |
 
 Exploration and luck never change the passive rate (GDD 6.2).
 
@@ -123,9 +123,9 @@ Cost of level L = ROUND(Base × Growth^(L-1), -1). Levels 1–12 shown; the curv
 | Level | Coin rate cost | Coins/h after | Exploration cost | Discovery h after | Luck cost | Slot weights after (coins / card / pack) | Pet cost (level L) | Pet min per piece |
 |---|---|---|---|---|---|---|---|---|
 | 1 | 500 | 110 | 800 | 4.60 | 1,000 | 66.5% / 27.8% / 5.7% | 1,500 (buy) | 60.0 |
-| 2 | 720 | 120 | 1,200 | 4.23 | 1,600 | 63.2% / 30.5% / 6.4% | 500 | 54.0 |
+| 2 | 730 | 120 | 1,200 | 4.23 | 1,600 | 63.2% / 30.5% / 6.4% | 500 | 54.0 |
 | 3 | 1,050 | 130 | 1,800 | 3.89 | 2,560 | 60.0% / 33.0% / 7.0% | 750 | 48.6 |
-| 4 | 1,520 | 140 | 2,700 | 3.58 | 4,100 | 57.0% / 35.4% / 7.6% | 1,120 | 43.7 |
+| 4 | 1,520 | 140 | 2,700 | 3.58 | 4,100 | 57.0% / 35.4% / 7.6% | 1,130 | 43.7 |
 | 5 | 2,210 | 150 | 4,050 | 3.30 | 6,550 | 54.2% / 37.7% / 8.2% | 1,690 | 39.4 |
 | 6 | 3,200 | 160 | 6,080 | 3.03 | 10,490 | 51.5% / 39.8% / 8.7% | 2,530 | 35.4 |
 | 7 | 4,650 | 170 | 9,110 | 2.79 | 16,780 | 48.9% / 41.9% / 9.2% | 3,800 | 31.9 |
@@ -356,8 +356,8 @@ Set in code on November 7, 2026, not derived from the targets in 1.2. Read in "h
 | Blind pack ("Buy a pack", Collection) | 3,000 | 30 |
 | Outfits: Explorer / Long dress / Overalls / Hooded cloak | 0 / 0 / 1,000 / 2,500 | 0 / 0 / 10 / 25 |
 | Clothing colors: Cyan / Green / Gold / Silver / Purple / Pink | 0 / 0 / 500 / 800 / 1,200 / 2,000 | 0 / 0 / 5 / 8 / 12 / 20 |
-| Pets: Cat / Dog / Bird / Turtle | 1,500 / 1,500 / 3,000 / 5,000 | 15 / 15 / 30 / 50 |
-| All cosmetics | 19,000 | 190 (about 3.4 days of MVP start income) |
+| Pets: Cat / Dog / Bird / Turtle | 1,500 each (one price since December 6, 2026) | 15 each |
+| All cosmetics | 14,000 | 140 (about 2.5 days of MVP start income) |
 
 Cosmetics have no stat effect. Buying them delays Coin Rate levels, which the MVP pacing in 8.4 does not model.
 

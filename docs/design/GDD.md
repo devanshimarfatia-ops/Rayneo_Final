@@ -113,7 +113,7 @@ A cyber city once stood on the island. An apocalyptic disaster wiped it out; the
 The System is an AI from the old city that has forgotten who it is and believes it is a serious system. It is in fact the last thing that survived in the city's terminals: a collection of cat meme stickers, the stickers the residents sent each other for every feeling. Together they are **Meme, the god of emotions**, the city's source of joy and comfort, still trying to bring the world back.
 
 - It guides the whole onboarding; after that it rarely speaks: only at key story moments (System Memory cards, age changes, completed sets, the final reveal) and the rest reminder (9.6). Everyday events use plain HUD toasts.
-- Look and voice: a kaomoji face in a square frame that changes with its mood, its lines shown as subtitles under the frame. It talks little, in short lines; its feelings leak (it cries, it gets excited) and it covers them with a cough ("Ahem."). It calls the player "Host".
+- Look and voice: a pixel-art face in a square frame that changes with its mood, its lines shown as subtitles under the frame. It talks little, in short lines; its feelings leak (it cries, it gets excited) and it covers them with a cough ("Ahem."). It calls the player "Host".
 - **It never punishes and never orders:** no forced quests, no penalties. The contrast with the genre is part of the joke.
 - **Tools stay tools:** To-do and Pomodoro are productivity tools, separate from the game world; the System does not rename or comment on them.
 
@@ -140,7 +140,7 @@ The parallel with the player's real work stays light. It appears in three places
 
 **A work day.** The app stays on through one or two work blocks. Each break is a short visit: clear trash, open a found chest, buy something. Within the first week the player buys auto exploration, a first pet and the three Wilderness Age buildings, and the island reaches the Stone Age.
 
-**Coming back after a day away.** On the next launch the offline window shows the time away, coins earned and chests found. Trash has piled up and exploring has paused, but nothing is lost. Clearing one piece starts exploring again, and the pets wake up and help; while the app is open, a leveled pet keeps the island clean.
+**Coming back after a day away.** On the next launch the offline window shows the time away, coins earned and chests found. Trash has piled up and exploring has paused, but nothing is lost. Clearing one piece starts exploring again, and the pet wakes up and helps; while the app is open, a leveled pet keeps the island clean.
 
 ## 4.2 Winning, losing and the soft ending
 
@@ -152,14 +152,14 @@ Each system below is described the same way: the rule, its numbers, the edge cas
 
 ## 5.1 Exploration and chests
 
-**Rule.** The island has three chest areas. The Player searches one area at a time. While it searches, only the area is shown, outlined with a dashed line and a "?"; when the search time ends, the chest drops into place. The player opens a found chest by aiming at it and tapping. Each chest holds three rewards; each is coins, one card or one blind pack. Exploration starts manual: the player sends the Player out with a tap. An early upgrade makes it automatic. A manual trip finds the same chest as an automatic one and pays no extra coins, so auto exploration only saves taps.
+**Rule.** The island has three chest areas. The Player searches one area at a time. While it searches, only the area is shown, outlined with a dashed line and a "?"; when the search time ends, the chest drops into place. The player opens a found chest by aiming at it and tapping. Each chest holds three rewards; each is coins, one card or one blind pack. Exploration starts manual: the player sends the Player out with a tap on a "?" or on any empty land (it goes to the nearest free area). Auto exploration is a permanent bar on the map's right side: it is unlocked once and can then be switched on and off at any time (off = manual trips). A manual trip finds the same chest as an automatic one and pays no extra coins, so auto exploration only saves taps.
 
 **Numbers.**
 
 - Discovery time 5 h per chest (about 5 chests a day).
 - Slot weights coins 70% / card 25% / pack 5% at luck 0.
 - 150 coins per coin slot.
-- Auto exploration 1,000 coins, one time.
+- Auto exploration unlock 1,000 coins, one time; switching it on and off is free.
 
 **Edge cases.** Chest finding is open from the start: onboarding has the Player search the cleared ground and find the tutorial chest, and normal searching follows. When all three areas hold a found chest, the search stops until one is opened. Offline, the Player only searches chests already on the map. The worst chest is three coin slots.
 
@@ -167,19 +167,19 @@ Each system below is described the same way: the rule, its numbers, the edge cas
 
 ## 5.2 Trash and pets
 
-**Rule.** Trash (scrap from the ruins) turns up one piece every 30 minutes, also while the app is closed. The player aims at a piece and taps; the Player stops exploring, walks there and clears it, and the coins float over its head. Several taps queue up, and trash takes priority over exploring. Pets are the automatic trash clearing: a pet is bought in Profile, follows the Player and clears trash on its own while the app is open; while the app is closed, pets sleep. Leveling a pet makes it faster.
+**Rule.** Trash (scrap from the ruins) turns up one piece every 30 minutes, also while the app is closed. The player aims at a piece and taps; the Player stops exploring, walks there and clears it, and the coins float over its head. Several taps queue up, and trash takes priority over exploring. Pets are the automatic trash clearing: pets are bought in Profile, and only one is with the Player at a time (chosen in Profile). That pet follows the Player and clears trash on its own while the app is open; while the app is closed, it sleeps. Owning a pet adds a fourth box, Pet, to the map's sidebar; each level makes the pet clear more pieces per round.
 
 **Numbers.**
 
 - 48 pieces = 24 h = full.
 - 5 coins per piece (also when a pet clears it).
-- First pet 1,500 coins.
-- A level-1 pet clears one piece every 60 min, each level multiplies the interval by 0.9.
+- Every pet 1,500 coins; pets differ only in looks.
+- Clearing speed target: a level-1 pet clears one piece every 60 min, and each level multiplies the interval by 0.9. The build shows it as N pieces every X min (X and N are placeholders until the economy re-tune).
 - Level 8 (29 min) outpaces regrowth.
 - Level L+1 costs 500 × 1.5^(L-1).
 - No level cap.
 
-**Edge cases.** A full island pauses exploring until one piece is cleared; nothing is lost. Several pets add up. Pets do not clear offline, so a day away still fills the island and the 24 h offline cap holds; after the return, the pets wake up and help clear. Trash style is 48 single pieces (recommended) or 12 piles of 4, a display setting.
+**Edge cases.** A full island pauses exploring until one piece is cleared; nothing is lost. Pets do not clear offline, so a day away still fills the island and the 24 h offline cap holds; after the return, the pet wakes up and helps clear. Trash style is 48 single pieces (recommended) or 12 piles of 4, a display setting.
 
 **Connects to.** Exploration (paused while full), onboarding (the clear-trash step and the pet hint), economy (a small coin source and the pet sink).
 
@@ -264,18 +264,18 @@ The player can pause, skip a break and stop. The timer keeps running while the a
 | About day 6 | Life Traces set complete: first monument |
 | About day 18 | Odd Records set complete: second monument |
 | About day 17 | Iron Age |
-| About day 25 | Pets keep the island clean while the app is open |
+| About day 25 | The pet keeps the island clean while the app is open |
 | About day 32 | Gunpowder Age |
 | About day 42 to 50 | System Memory complete: the Meme reveal and the statue |
 | About day 52 | Cyber-Interstellar Age: the soft ending; the Player becomes the creator god of this world |
 
 ## 6.2 Upgrades without a cap
 
-Three upgrades have no level cap: coin rate (+10 coins/h per level), exploration (discovery time × 0.92 per level) and luck (coin weight × 0.95 per level, the freed weight going to cards and packs). Costs grow exponentially (500 × 1.45^(L-1), 800 × 1.5^(L-1), 1,000 × 1.6^(L-1)), so every level pays back more slowly. Exploration and luck never change the passive rate. The three upgrades belong to the Player and have nothing to do with buildings or ages. They sit in the map's right sidebar, one square box each with its price on it (coin rate and luck with an up arrow, exploration with a running figure); one tap buys a level. The concept is in Figure 11.
+Three upgrades have no level cap: coin rate (+10 coins/h per level), exploration (discovery time × 0.92 per level) and luck (coin weight × 0.95 per level, the freed weight going to cards and packs). Costs grow exponentially (500 × 1.45^(L-1), 800 × 1.5^(L-1), 1,000 × 1.6^(L-1)), so every level pays back more slowly. Exploration and luck never change the passive rate. The three upgrades belong to the Player and have nothing to do with buildings or ages. They sit in the map's right sidebar, one square box each with its price on it (coin rate and luck with an up arrow, exploration with a running figure); one tap buys a level. Once the player owns a pet, a fourth box, Pet, joins the sidebar; its levels make the pet clear more pieces per round (5.2). The concept is in Figure 11.
 
 ## 6.3 Ages, looks and decorations
 
-Each age has three buildings on fixed plots and one landmark in the center of the island. Each plot keeps one kind of bonus that grows from age to age: plot 1 passive coins, plot 2 exploration (more chests), plot 3 real-work coins (to-dos and Pomodoro), +5% / 8% / 10% / 12% / 15% from the Wilderness Age to the Cyber-Interstellar Age, at 500 / 2,500 / 3,500 / 5,000 / 8,000 coins each. A new age's building replaces the old one on its plot, and its bonus replaces the old bonus. The landmark (Stone Age 8,000, Iron Age 30,000, Gunpowder Age 45,000, Cyber-Interstellar Age 70,000 coins) moves the island to the next age and unlocks that age's buildings, which cannot be bought earlier. Buildings are bought from the Buildings box at the bottom of the map's sidebar; for the landmark the player picks one of three designs. Looks (outfits, colors) and decorations are cosmetic coin sinks.
+Each age has three buildings on fixed plots and one landmark in the center of the island. Each plot keeps one kind of bonus that grows from age to age: plot 1 passive coins, plot 2 exploration (more chests), plot 3 real-work coins (to-dos and Pomodoro), +5% / 8% / 10% / 12% / 15% from the Wilderness Age to the Cyber-Interstellar Age, at 500 / 2,500 / 3,500 / 5,000 / 8,000 coins each. A new age's building replaces the old one on its plot, and its bonus replaces the old bonus. The landmark (Stone Age 8,000, Iron Age 30,000, Gunpowder Age 45,000, Cyber-Interstellar Age 70,000 coins) moves the island to the next age and unlocks that age's buildings, which cannot be bought earlier. The landmark unlocks only after the current age's three buildings are built. Buildings are bought from the Buildings box at the bottom of the map's sidebar; for the landmark the player picks one of three designs. Looks (outfits, colors) and decorations are cosmetic coin sinks.
 
 Full numbers, the 8-week Long Run model and its checks are in the **Economy Design** tab and Economy.xlsx.
 
@@ -311,8 +311,8 @@ There are no enemies. The only NPC is the System: a narrator with a voice, not s
 | Entity | What it is | Look | Behavior |
 |---|---|---|---|
 | Player | You, on the island | Small line-art walker; outfits and colors from Profile | Idle, walking, searching, clearing trash, opening chests |
-| System | Old-city AI that forgot it is Meme, the god of emotions (a collection of cat meme stickers) | Kaomoji face in a square frame with subtitles under it; outside dialogue, one [SYSTEM] line in the toast zone | Narrator NPC; guides the whole onboarding, then speaks only at key story moments; identity revealed by System Memory cards |
-| Pets | Companions bought with coins in Profile; no backstory | Small line-art animals following the Player | Follow the Player and clear trash while the app is open (they sleep offline), faster with each level |
+| System | Old-city AI that forgot it is Meme, the god of emotions (a collection of cat meme stickers) | Pixel-art face in a square frame with subtitles under it; outside dialogue, one [SYSTEM] line in the toast zone | Narrator NPC; guides the whole onboarding, then speaks only at key story moments; identity revealed by System Memory cards |
+| Pets | Companions bought with coins in Profile, all at one price; one is with the Player at a time; no backstory | Small line-art animals following the Player | The pet along follows the Player and clears trash while the app is open (it sleeps offline); each level clears more per round |
 | Trash | Scrap in the ruins of the lost city | Small scrap pieces, or piles of 4 | One per 30 min; 48 = full = exploring paused |
 | Chests | Sealed caches the old residents buried | Chest icon; a dashed "?" area while being searched | Hidden, found, opened; three areas |
 | Buildings and decorations | Three buildings per age on fixed plots, one bonus each, plus the central landmark; decorations are cosmetic | Line art on the map | Bought with coins; a new age's building replaces the old one |
@@ -357,7 +357,7 @@ Looking at the map shows a reticle (the SDK gaze dot is hidden). Aiming at a che
 
 ## 9.5 Dialogue and onboarding
 
-- The System is a kaomoji face in a square frame.
+- The System is a pixel-art face in a square frame (the kaomoji in the line scripts only name the face to draw).
 - Its lines appear as subtitles under the frame, one short line per page.
 - Tap advances, double tap skips.
 
@@ -511,7 +511,7 @@ One pair of glasses with two save slots: slot 1 is empty (fresh start); slot 2 i
 | 0:30 to 3:30 | Fresh start (slot 1) | Opening dialogue with the System; controls; name and place a zone; voice to-do; turn right to the map; clear 3 pieces of trash; send the Player out; open the tutorial chest and a blind pack; view the archive |
 | 3:30 to 5:00 | Work loop | Finish the to-do (+coins); a Pomodoro completes in about 25 s at 60x; trash grows back meanwhile |
 | 5:00 to 8:00 | Growth (slot 2) | Buy auto exploration; buy a pet that clears trash; open a chest with mostly cards; buy the building that changes the age (Wilderness Age to Stone Age); the System announces it |
-| 8:00 to 9:30 | Re-entry | Quit; Demo "Skip 24 h"; reopen: offline window, a full trash map with exploring paused; clear one piece and exploring resumes |
+| 8:00 to 9:30 | Re-entry | Quit; Demo "Skip 8 h" three times; reopen: offline window, a full trash map with exploring paused; clear one piece and exploring resumes |
 | 9:30 to 10:00 | Reset | Settings, Reset for the next viewer |
 
 ## 13.3 What is in and what is not
@@ -555,7 +555,7 @@ Final delivery is **the end of April 2027**, after four phases. Dates are planne
 |---|---|---|---|---|
 | 1. Systems complete | Jan 5 to Jan 31 | The whole loop is playable | Prototype 3: P3-W1 trash system, P3-W2 map sidebar upgrades and P3-W3 HUD clock (December); P3-W4 System-led onboarding; P3-W5 manual and auto exploration; P3-W6 buildings and ages; P3-W7 pets and pet levels; Pomodoro device test; merge to main; art style guide (line widths, palette, pixel sizes, icon style) and a list of every placeholder asset | M5: Prototype 3 device acceptance passes |
 | 2. Numbers and feel | Feb 1 to Feb 28 | Numbers and feel are right | P-W10 economy tuning on device; feel pass (tap timing, aim frame, swipe feedback, animation and toast timing); S-W1 card art and archive text, final System lines; SFX list and first sound pass; System AI voice test (pick a voice, generate the first opening lines); P-W11 playtest 1 | M6: playtest results recorded; economy v3 |
-| 3. Art, audio and voice | Mar 1 to Mar 31 | Unified art, sound in place | S-W3 art update and unification: the Player, pets, buildings and landmarks of every age, monuments, 54 cards, kaomoji faces and UI icons, all in final art; S-W4 music and all sound effects; System AI voice for the opening, onboarding and key story lines; playtest 2; if time allows: S-W5 notifications, S-W6 rest reminder, S-W7 zone fallback | M7: content complete, feature freeze March 31 |
+| 3. Art, audio and voice | Mar 1 to Mar 31 | Unified art, sound in place | S-W3 art update and unification: the Player, pets, buildings and landmarks of every age, monuments, 54 cards, the System's pixel-art faces and UI icons, all in final art; S-W4 music and all sound effects; System AI voice for the opening, onboarding and key story lines; playtest 2; if time allows: S-W5 notifications, S-W6 rest reminder, S-W7 zone fallback | M7: content complete, feature freeze March 31 |
 | 4. Ship | Apr 1 to end of April | A stable final build | Last numbers-and-feel pass from playtest 2; audio mix; bug fixing; demo save slot and rehearsal; final documents | M8: final build April 23; delivery at the end of April |
 
 ## 14.2 Dependencies
@@ -688,7 +688,7 @@ Prototype screenshots from the glasses' HUD (November 2026). Trash, the map reti
 | Blind pack | 5 cards, 3,000 coins |
 | Daily login | 300 coins, 3 cards every 5th day |
 | Upgrades | Coin rate, exploration, luck; no level cap; on the map's right sidebar |
-| Pets | First pet 1,500; level 1 clears one piece of trash per 60 min, ×0.9 per level |
+| Pets | Every pet 1,500, one pet along; level 1 clears one piece of trash per 60 min, ×0.9 per level (speed target) |
 | Landmarks | 8,000 / 30,000 / 45,000 / 70,000 |
 | Buildings | 3 per age; 500 / 2,500 / 3,500 / 5,000 / 8,000 each; bonus +5% / 8% / 10% / 12% / 15% |
 
