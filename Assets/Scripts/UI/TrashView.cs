@@ -160,7 +160,8 @@ namespace RayneoIdle.UI
             double coins = 0;
             foreach (int slot in it.slots.ToArray())
             {
-                if (!trashSys.IsOccupied(slot)) continue;
+                // P3-W7: a piece a pet is walking to stays the pet's (a piece that grew into a tapped pile later).
+                if (!trashSys.IsOccupied(slot) || trashSys.IsReservedByPet(slot)) continue;
                 coins += trashSys.Clear(slot, TrashClearer.Player);
                 units++;
             }
@@ -168,7 +169,10 @@ namespace RayneoIdle.UI
             return coins;
         }
 
-        /// <summary>Nearest target whose aim radius contains the texel, or null.</summary>
+        /// <summary>
+        /// Nearest target whose aim radius contains the texel, or null. P3-W7: a target a pet is already walking to is
+        /// not aimable (the Player and pets never go for the same piece).
+        /// </summary>
         public Item Pick(Vector2 texel)
         {
             Item best = null;
@@ -176,10 +180,46 @@ namespace RayneoIdle.UI
             foreach (var it in items)
             {
                 float d = Vector2.Distance(texel, it.center);
-                if (!it.queued && d <= it.radius && d < bestD) { best = it; bestD = d; }
+                if (!it.queued && !PetOnIt(it) && d <= it.radius && d < bestD) { best = it; bestD = d; }
             }
             return best;
         }
+
+        /// <summary>True when a pet is walking to one of the target's pieces.</summary>
+        public bool PetOnIt(Item it)
+        {
+            if (it == null || trashSys == null) return false;
+            foreach (int slot in it.slots) if (trashSys.IsReservedByPet(slot)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Trigger: the player tapped a target (errand queued). Claims its pieces for the Player in the TrashSystem, so no
+        /// pet picks them (P3-W7). Released when the pieces are cleared or the view is redrawn.
+        /// </summary>
+        public void ReserveForPlayer(Item it)
+        {
+            if (it == null || trashSys == null) return;
+            foreach (int slot in it.slots) trashSys.TryReserve(slot, TrashClearer.Player);
+        }
+
+        /// <summary>
+        /// Map texel (bottom-center) where a slot's piece is drawn: its own spot (Pieces) or its pile's spot (Piles).
+        /// Pets walk here. False when the view is not built or the slot is out of range.
+        /// </summary>
+        public bool TrySlotTexel(int slot, out Vector2 texel)
+        {
+            texel = Vector2.zero;
+            if (!built || slotPos == null || slot < 0 || slot >= slotPos.Count) return false;
+            if (CurrentStyle == Style.Pieces) { texel = slotPos[slot]; return true; }
+            int pile = slot / LayersPerPile;
+            if (pilePos == null || pile >= pilePos.Count) return false;
+            texel = pilePos[pile];
+            return true;
+        }
+
+        /// <summary>True once the view has its slot positions (pets wait for it before walking).</summary>
+        public bool Built => built;
 
         // =====================================================================
         // Sync with the TrashSystem
@@ -191,6 +231,7 @@ namespace RayneoIdle.UI
             if (!built) return;
             foreach (var it in items) DestroyItem(it);
             items.Clear();
+            trashSys.ReleasePlayerClaims(); // queued targets are gone, errands skip them (pet walks keep their claims)
             for (int slot = 0; slot < trashSys.Capacity; slot++)
                 if (trashSys.IsOccupied(slot)) AddSlot(slot);
             RefreshLabel();

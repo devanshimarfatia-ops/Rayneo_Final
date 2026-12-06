@@ -177,9 +177,7 @@ namespace RayneoIdle.UI
         private readonly List<RawImage> chestImages = new List<RawImage>();
         private readonly List<RawImage> areaOutlines = new List<RawImage>();
         private readonly List<float> dropStart = new List<float>();
-        private RawImage explorer, pet, focusBrackets, mapBarFill;
-        private Vector2 petPos = IslandCenter;
-        private bool petFacingLeft;
+        private RawImage explorer, focusBrackets, mapBarFill;
         private Text mapStatus;
         private GameObject[] mapProgressRow;
         private Texture2D chestTex, tutorialTex, explorerA, explorerB;
@@ -222,6 +220,8 @@ namespace RayneoIdle.UI
             // P3-W6: building plots + landmark on the island, and the Buildings box at the bottom of the sidebar.
             if (GetComponent<BuildingsView>() == null) gameObject.AddComponent<BuildingsView>();
             if (GetComponent<BuildingsBox>() == null) gameObject.AddComponent<BuildingsBox>();
+            // P3-W7: owned pets follow the Player and walk to trash on their own (PetsView drives PetSystem walks).
+            if (GetComponent<PetsView>() == null) gameObject.AddComponent<PetsView>();
             SetSizePreset(PlayerPrefs.GetInt(SizePrefKey, RecommendedSizePreset));
             Recenter();
 
@@ -294,9 +294,6 @@ namespace RayneoIdle.UI
                 Vector2.zero, new Vector2(0.5f, 0f), Vector2.zero);
             focusBrackets.enabled = false;
 
-            pet = UiFactory.CreatePixelImage(mapRt, "Pet", null, PxPerTexel, Vector2.zero, new Vector2(0.5f, 0f), IslandCenter * PxPerTexel);
-            pet.rectTransform.sizeDelta = new Vector2(6, 5) * PxPerTexel;
-            pet.enabled = false;
             explorer = UiFactory.CreatePixelImage(mapRt, "Explorer", explorerA, PxPerTexel,
                 Vector2.zero, new Vector2(0.5f, 0f), IslandCenter * PxPerTexel);
         }
@@ -534,6 +531,8 @@ namespace RayneoIdle.UI
         public bool HasErrand => errandTarget.HasValue;
         /// <summary>Explorer feet position, map texels (bottom-center of the sprite).</summary>
         public Vector2 ExplorerTexel => explorerPos;
+        /// <summary>Explorer walk speed in texels per second at 1x (pets walk relative to it, P3-W7).</summary>
+        public float WalkTexelsPerSecond => walkTexelsPerSecond;
 
         /// <summary>
         /// Send the explorer to a map texel now (interrupts the search walk). Trigger for onArrive: the explorer is
@@ -588,19 +587,6 @@ namespace RayneoIdle.UI
             var look = session.Profile.State;
             explorer.texture = CharacterArt.Character(look, walking && Mathf.Repeat(walkPhase, 2f) >= 1f ? 1 : 0);
             explorer.rectTransform.anchoredPosition = new Vector2(Mathf.Round(explorerPos.x), Mathf.Round(explorerPos.y)) * PxPerTexel;
-
-            // Pet (GDD: follows the character): trails a few texels behind, a bit slower, faces its direction.
-            var petTex = CharacterArt.Pet(look.pet, petFacingLeft);
-            pet.enabled = petTex != null;
-            if (petTex != null)
-            {
-                var target = explorerPos + new Vector2(explorerPos.x >= petPos.x ? -6f : 6f, 0);
-                var step = Vector2.MoveTowards(petPos, target, speed * 0.9f * Time.unscaledDeltaTime) - petPos;
-                if (Mathf.Abs(step.x) > 0.01f) petFacingLeft = step.x < 0;
-                petPos += step;
-                pet.texture = petTex;
-                pet.rectTransform.anchoredPosition = new Vector2(Mathf.Round(petPos.x), Mathf.Round(petPos.y)) * PxPerTexel;
-            }
         }
 
         private void UpdateStatus()

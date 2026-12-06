@@ -365,8 +365,10 @@ namespace RayneoIdle.UI
                     session.Island.OpenAt(t.area); // PanelHost opens the reward window, which ends map view
                     break;
                 case Kind.Trash:
-                    if (t.trash.queued || t.trash.image == null) return;
+                    // P3-W7: a pet set off for this piece after it was aimed at -> the tap does nothing (pet clears it).
+                    if (t.trash.queued || t.trash.image == null || trash.PetOnIt(t.trash)) return;
                     t.trash.queued = true;
+                    trash.ReserveForPlayer(t.trash); // P3-W7: pets leave this piece to the Player
                     trash.Flash(t.trash); // green = ordered
                     queue.Add(t.trash);
                     resultText = "Explorer on the way";

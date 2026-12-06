@@ -10,7 +10,9 @@ namespace RayneoIdle.UI
     /// Profile (character) tool, device test 4: two sections in the box layout. P3-W2: the upgrades moved to the
     /// map's right sidebar (UpgradeSidebar, GDD 6.2 / 9.3); Profile keeps Look and Pets.
     ///   Look:   outfit (incl. male / female clothes) and clothing color; free ones + ones bought with coins.
-    ///   Pets:   a pet that follows the explorer on the map; bought with coins.
+    ///   Pets:   P3-W7: pets clear trash on the map while the app is open (PetSystem). Each row is one pet: a pet not
+    ///           owned shows its price and a tap adopts it (level 1); an owned pet shows its level and the next level's
+    ///           price, and a tap buys one level (faster clearing). Every owned pet works (several pets add up).
     /// Look / Pets: Prev / Next change the option on the focused row and preview it on the right; unlocked
     /// options are worn at once, locked ones show their price and a tap buys + wears them. Leaving the section
     /// drops a locked preview. Shop skins only, no stat effect (GDD).
@@ -28,7 +30,7 @@ namespace RayneoIdle.UI
                 switch (view)
                 {
                     case View.Look: return "Swipe: change   Tap: buy / wear   Double tap: back";
-                    case View.Pets: return "Swipe: choose   Tap: buy / take   Double tap: back";
+                    case View.Pets: return "Swipe: choose   Tap: adopt / level up   Double tap: back";
                     default: return "Swipe: choose   Tap: open   Double tap: back";
                 }
             }
@@ -53,6 +55,10 @@ namespace RayneoIdle.UI
         private int outfitIndex, colorIndex, petIndex;
 
         private ProfileSystem Profile => session.Profile;
+        private PetSystem Pets => session.Pets;
+
+        /// <summary>Pets shown as rows: the catalog without "No pet" (every owned pet works, nothing to take off).</summary>
+        private static readonly Cosmetic[] PetRows = Array.FindAll(ProfileSystem.Pets, c => c.id != "none");
 
         protected override void Build()
         {
@@ -120,8 +126,13 @@ namespace RayneoIdle.UI
             SetImage(boxImages[0], CharacterArt.Character(p, 0), 6f);
             boxes[0].status.text = $"{ProfileSystem.Find(CosmeticKind.Outfit, p.outfit).name}\n{ProfileSystem.Find(CosmeticKind.Color, p.color).name}";
 
-            SetImage(boxImages[1], CharacterArt.Pet(p.pet), 8f);
-            boxes[1].status.text = $"{ProfileSystem.Find(CosmeticKind.Pet, p.pet).name}\n{Profile.UnlockedCount(CosmeticKind.Pet) - 1}/{ProfileSystem.Pets.Length - 1} owned";
+            // Pets box: the last adopted pet (or the first owned one), owned count and the best level.
+            var owned = Pets.OwnedIds();
+            string shownPet = owned.Contains(p.pet) ? p.pet : owned.Count > 0 ? owned[0] : "cat";
+            SetImage(boxImages[1], CharacterArt.Pet(shownPet), 8f);
+            int best = 0;
+            foreach (var id in owned) best = Math.Max(best, Pets.Level(id));
+            boxes[1].status.text = owned.Count == 0 ? $"No pets yet\n0/{PetRows.Length} owned" : $"{owned.Count}/{PetRows.Length} owned\nbest Lv {best}";
             for (int i = 0; i < SectionCount; i++) boxes[i].status.color = Palette.Main;
         }
 
@@ -151,17 +162,57 @@ namespace RayneoIdle.UI
         private void RefreshPets()
         {
             title.text = "Pets";
-            var shown = ProfileSystem.Pets[petIndex];
+            var shown = PetRows[petIndex];
             SetImage(preview, CharacterArt.Pet(shown.id), 10f);
-            previewLabel.text = shown.id == Profile.State.pet ? "With you" : Profile.IsUnlocked(shown) ? "Owned" : "Preview";
+            // Under the preview: what a tap does now (adopt price, or the speed now + the next level's price).
+            previewLabel.text = Pets.Owns(shown.id)
+                ? $"1 trash / {MinutesText(Pets.MinutesPerPiece(shown.id))}\nNext Lv {PriceText(Pets.NextLevelCost(shown.id))}"
+                : $"{PriceText(shown.price)} coins\nTap to adopt";
             for (int i = 0; i < rows.Count; i++)
             {
-                if (i >= ProfileSystem.Pets.Length) { rows[i].Hide(); continue; }
-                var c = ProfileSystem.Pets[i];
-                string tag = c.id == Profile.State.pet ? "with you" : Profile.IsUnlocked(c) ? "owned" : $"{c.price:N0}";
-                rows[i].Set($"{c.name}   {tag}", i == petIndex, Profile.IsUnlocked(c) ? (Color?)null : (Color)Palette.Secondary);
+                if (i >= PetRows.Length) { rows[i].Hide(); continue; }
+                rows[i].Set(PetRowText(PetRows[i]), i == petIndex, Pets.Owns(PetRows[i].id) ? (Color?)null : (Color)Palette.Secondary);
             }
         }
+
+        /// <summary>"Cat   Lv 3" for an owned pet, "Dog   1,500" for one not owned yet.</summary>
+        private string PetRowText(Cosmetic c) =>
+            Pets.Owns(c.id) ? $"{c.name}   Lv {Pets.Level(c.id)}" : $"{c.name}   {PriceText(c.price)}";
+
+        private static string PriceText(double coins) => coins.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>Minutes per piece: whole minutes when round, else one decimal (60 min, 48.6 min, 28.7 min).</summary>
+        public static string MinutesText(double minutes) =>
+            minutes >= 100 || Math.Abs(minutes - Math.Round(minutes)) < 0.05 ? $"{Math.Round(minutes):0} min" : $"{minutes:0.0} min";
+
+        /// <summary>
+        /// Trigger: tap on a pet row. Not owned: buy it (catalog price, level 1; it starts clearing trash on the map at once).
+        /// Owned: buy one level (IdleConfig.PetLevelCost). Too few coins: toast, nothing changes.
+        /// </summary>
+        private void TapPet(Cosmetic c)
+        {
+            if (!Pets.Owns(c.id))
+            {
+                if (Profile.BuyAndEquip(c)) { hud.Toast($"{c.name} adopted - it clears trash"); Debug.Log($"[Shop] bought {c.Key} for {c.price:N0}"); }
+                else hud.Toast($"Need {PriceText(c.price)} coins");
+                return;
+            }
+            double cost = Pets.NextLevelCost(c.id);
+            if (Pets.TryLevelUp(c.id) == PetSystem.LevelResult.Done)
+            {
+                Profile.Equip(c); // the overview box shows the pet last touched
+                hud.Toast($"{c.name} Lv {Pets.Level(c.id)}: 1 trash / {MinutesText(Pets.MinutesPerPiece(c.id))}");
+                Debug.Log($"[Pets] {c.id} level {Pets.Level(c.id)} for {cost:N0}");
+            }
+            else hud.Toast($"Need {PriceText(cost)} coins");
+        }
+
+        /// <summary>Pet rows as shown, "|"-separated (tests).</summary>
+        public string PetRowsForTest => string.Join("|", Array.ConvertAll(PetRows, PetRowText));
+        /// <summary>Text under the pet preview (tests).</summary>
+        public string PetPreviewForTest => previewLabel != null ? previewLabel.text : "";
+        /// <summary>Focus a pet row by id (tests / snapshots).</summary>
+        public void FocusPetForTest(string id) { petIndex = Math.Max(0, Array.FindIndex(PetRows, c => c.id == id)); Refresh(); }
 
         // ---------------------------------------------------------------- input
 
@@ -182,8 +233,8 @@ namespace RayneoIdle.UI
                     break;
                 case View.Pets:
                     if (action == GameAction.Up || action == GameAction.Prev) petIndex = Mathf.Max(0, petIndex - 1);
-                    else if (action == GameAction.Down || action == GameAction.Next) petIndex = Mathf.Min(ProfileSystem.Pets.Length - 1, petIndex + 1);
-                    else if (action == GameAction.Confirm) BuyShown(ProfileSystem.Pets[petIndex]);
+                    else if (action == GameAction.Down || action == GameAction.Next) petIndex = Mathf.Min(PetRows.Length - 1, petIndex + 1);
+                    else if (action == GameAction.Confirm) TapPet(PetRows[petIndex]);
                     break;
             }
             Refresh();
@@ -204,7 +255,7 @@ namespace RayneoIdle.UI
             var p = Profile.State;
             outfitIndex = Math.Max(0, Array.FindIndex(ProfileSystem.Outfits, c => c.id == p.outfit));
             colorIndex = Math.Max(0, Array.FindIndex(ProfileSystem.Colors, c => c.id == p.color));
-            petIndex = Math.Max(0, Array.FindIndex(ProfileSystem.Pets, c => c.id == p.pet));
+            petIndex = Math.Max(0, Array.FindIndex(PetRows, c => c.id == p.pet));
         }
 
         /// <summary>Trigger: swipe on a Look row -> next option; worn at once if unlocked, else preview only.</summary>
