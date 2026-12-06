@@ -514,7 +514,8 @@ namespace RayneoIdle.UI
             var st = session.Island.State;
             float speed = walkTexelsPerSecond * (float)session.Core.AnimationSpeed;
             int area = ShownSearchArea;
-            bool searching = area >= 0;
+            // Trigger: island full of trash (P3-W1) -> the explorer stops wandering the search area (exploring paused).
+            bool searching = area >= 0 && !(session.Core.TrashBlocksSearch && TutorialSearch01 < 0);
 
             if (errandTarget.HasValue)
             {
@@ -574,6 +575,7 @@ namespace RayneoIdle.UI
             if (tutorial) text = $"Treasure hunt  {Mathf.FloorToInt(progress * 100)}%";
             else if (!core.State.chestSearchActive) text = "Map ready";
             else if (core.ChestSlotsFull) text = "Chests full - open one";
+            else if (core.TrashBlocksSearch) text = "Trash full - clear one"; // P3-W1: 48 pieces pause exploring
             else text = $"Treasure hunt  {Mathf.FloorToInt(progress * 100)}%";
             if (InView && focusArea >= 0) text = "Tap to open";
 

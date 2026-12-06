@@ -45,7 +45,7 @@ namespace RayneoIdle.UI
             settleCoins = UiFactory.CreateText(settleRt, "Coins", 30, Palette.Accent, TextAnchor.MiddleCenter,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -12), new Vector2(PanelSize.x - 2 * Pad, 44));
             settleInfo = UiFactory.CreateText(settleRt, "Info", UiFactory.AuxFont, Palette.Secondary, TextAnchor.UpperCenter,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1), new Vector2(0, -44), new Vector2(PanelSize.x - 2 * Pad, 60));
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1), new Vector2(0, -44), new Vector2(PanelSize.x - 2 * Pad, 84)); // 3 lines: away, chests, trash
 
             // ---- start ----
             startRt = UiFactory.CreateRect(root, "Start", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, PanelSize);
@@ -80,7 +80,10 @@ namespace RayneoIdle.UI
                 // Only this window shows decimals.
                 settleCoins.text = $"+{info.coins:F5}"; // 5 decimals (Yaxin 2026-11-07, was 10 in D4): a 10 s absence still shows
                 string chests = info.chestsFound > 0 ? $"\n{info.chestsFound} chest{(info.chestsFound > 1 ? "s" : "")} found" : "";
-                settleInfo.text = $"Away {FormatAway(info.awaySeconds)}   {session.Core.CoinsPerHour:0} coins/h{chests}";
+                // P3-W1: trash that turned up while away (one per 30 min, max 48); full = exploring paused.
+                string trash = info.trashFull ? "\nTrash everywhere - exploring paused"
+                    : info.trashGrown > 0 ? $"\n{info.trashGrown} new trash" : "";
+                settleInfo.text = $"Away {FormatAway(info.awaySeconds)}   {session.Core.CoinsPerHour:0} coins/h{chests}{trash}";
                 pendingGain = info.coins;
             }
             Open();

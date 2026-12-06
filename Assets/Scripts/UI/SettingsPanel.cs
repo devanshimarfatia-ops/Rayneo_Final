@@ -22,7 +22,7 @@ namespace RayneoIdle.UI
 
         private enum Item { Recenter, MapSize, TrashStyle, FocusLength, Reset, DemoSpeed, DemoSkip, TrashFill, Version }
 
-        /// <summary>Test row "Fill map with trash" (until the real trash system exists). Set false for a clean demo build.</summary>
+        /// <summary>Debug row "Fill map with trash" (puts the full 48 on the island at once). Set false for a clean demo build.</summary>
         private const bool ShowTestRows = true;
 
         /// <summary>Rows that fit in the panel (336 px high, 42 px rows); longer lists scroll with the focus.</summary>
@@ -80,8 +80,8 @@ namespace RayneoIdle.UI
                                     (map.SizePreset == TreasureMapView.RecommendedSizePreset ? "  (recommended)" : ""), f); break;
                     case Item.TrashStyle:
                         var style = Trash().CurrentStyle;
-                        rows[r].Set($"Trash style  {TrashTestOverlay.StyleName(style)}" +
-                                    (style == TrashTestOverlay.RecommendedStyle ? "  (recommended)" : ""), f); break;
+                        rows[r].Set($"Trash style  {TrashView.StyleName(style)}" +
+                                    (style == TrashView.RecommendedStyle ? "  (recommended)" : ""), f); break;
                     case Item.FocusLength:
                         rows[r].Set(session.Pomodoro.LongFocus ? "Focus length  50 / 10 min" : "Focus length  25 / 5 min  (recommended)", f); break;
                     case Item.TrashFill: rows[r].Set("Fill map with trash  (test)", f); break;
@@ -139,7 +139,11 @@ namespace RayneoIdle.UI
                     }
                     break;
                 case Item.DemoSpeed: demo.CycleTier(); break;
-                case Item.DemoSkip: hud.Toast($"+{demo.SkipOffline():0} coins"); break;
+                case Item.DemoSkip:
+                    // Demo "Skip": one normal settle (24 h cap) -> coins, chest search and trash regrowth (one per 30 min).
+                    double skipped = demo.SkipOffline();
+                    hud.Toast($"+{skipped:0} coins, trash {session.Trash.Count}/{session.Trash.Capacity}");
+                    break;
                 case Item.MapSize:
                     // Trigger: tap cycles S -> M -> L -> S. Saved per device (PlayerPrefs).
                     map.SetSizePreset((map.SizePreset + 1) % TreasureMapView.SizePresetDistances.Length);
@@ -147,7 +151,7 @@ namespace RayneoIdle.UI
                     break;
                 case Item.TrashStyle:
                     // Trigger: tap toggles 12 piles <-> 48 pieces. Saved per device; trash on the map is redrawn.
-                    hud.Toast($"Trash style: {TrashTestOverlay.StyleName(Trash().ToggleStyle())}");
+                    hud.Toast($"Trash style: {TrashView.StyleName(Trash().ToggleStyle())}");
                     break;
                 case Item.FocusLength:
                     // Trigger: tap toggles 25 / 5 <-> "Long focus" 50 / 10. A running phase keeps its length;
@@ -158,7 +162,7 @@ namespace RayneoIdle.UI
                 case Item.TrashFill:
                     // Test trigger: tap fills the map with the full 48 trash (24 h worth).
                     Trash().Fill();
-                    hud.Toast($"Trash {Trash().TrashCount}/{TrashTestOverlay.Capacity}");
+                    hud.Toast($"Trash {Trash().TrashCount}/{Trash().Capacity}");
                     break;
                 case Item.Version:
                     demo?.RegisterSecretTap(); // hidden toggle; HUD toasts "Demo mode on/off"
@@ -166,11 +170,11 @@ namespace RayneoIdle.UI
             }
         }
 
-        /// <summary>The trash test overlay lives on the map object; added on first use (no scene change needed).</summary>
-        private TrashTestOverlay Trash()
+        /// <summary>The trash view lives on the map object; added on first use (no scene change needed).</summary>
+        private TrashView Trash()
         {
-            var t = map.GetComponent<TrashTestOverlay>();
-            return t != null ? t : map.gameObject.AddComponent<TrashTestOverlay>();
+            var t = map.GetComponent<TrashView>();
+            return t != null ? t : map.gameObject.AddComponent<TrashView>();
         }
     }
 }

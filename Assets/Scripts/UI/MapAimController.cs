@@ -58,14 +58,14 @@ namespace RayneoIdle.UI
         {
             public Kind kind;
             public int area;                     // chest
-            public TrashTestOverlay.Item trash;  // trash
+            public TrashView.Item trash;  // trash
             public Rect box;                     // highlight box, texels
             public bool Same(Target o) => kind == o.kind && area == o.area && trash == o.trash;
             public string Name => kind == Kind.Chest ? $"chest {area}" : kind == Kind.Trash ? $"trash x{trash.trash}" : "empty";
         }
 
         private TreasureMapView map;
-        private TrashTestOverlay trash;
+        private TrashView trash;
         private PanelHost panels;
         private GameSession session;
         private Transform head;
@@ -79,8 +79,8 @@ namespace RayneoIdle.UI
         private string resultText;
         private float resultUntil;
         // Trash errands: tapped trash waits here; "errand" is the one the explorer walks to now.
-        private readonly System.Collections.Generic.List<TrashTestOverlay.Item> queue = new System.Collections.Generic.List<TrashTestOverlay.Item>();
-        private TrashTestOverlay.Item errand;
+        private readonly System.Collections.Generic.List<TrashView.Item> queue = new System.Collections.Generic.List<TrashView.Item>();
+        private TrashView.Item errand;
         private class CoinFloat { public Text text; public float start; public Vector2 texel; }
         private readonly System.Collections.Generic.List<CoinFloat> floats = new System.Collections.Generic.List<CoinFloat>();
 
@@ -103,8 +103,8 @@ namespace RayneoIdle.UI
             }
             mapRt = map.MapRect;
             map.ChestInputEnabled = false; // the pointer replaces swipe focus + tap on chests
-            trash = map.GetComponent<TrashTestOverlay>();
-            if (trash == null) trash = map.gameObject.AddComponent<TrashTestOverlay>();
+            trash = map.GetComponent<TrashView>();
+            if (trash == null) trash = map.gameObject.AddComponent<TrashView>();
             if (FindObjectOfType<GazeDotHider>() == null) gameObject.AddComponent<GazeDotHider>();
 
             var ring = new PixelCanvas(7, 7);
@@ -317,8 +317,9 @@ namespace RayneoIdle.UI
 
         /// <summary>
         /// Errand loop. Trigger: queue not empty and no errand running -> send the explorer to the oldest tapped trash.
-        /// Trigger on arrival: remove the trash, pay IdleCore.RewardTrash, float "+N" over the explorer, next errand.
-        /// Trash that vanished meanwhile (Settings refill / style switch) is skipped.
+        /// Trigger on arrival: TrashSystem.Clear (pays the coins, resumes exploring if the island was full), float "+N"
+        /// over the explorer, next errand.
+        /// Trash that vanished meanwhile (Settings refill / style switch / Reset) is skipped.
         /// </summary>
         private void UpdateErrands()
         {
@@ -334,12 +335,12 @@ namespace RayneoIdle.UI
             session.Core.SearchPaused = errand != null || queue.Count > 0;
         }
 
-        private void ArriveAt(TrashTestOverlay.Item it)
+        private void ArriveAt(TrashView.Item it)
         {
             if (errand == it) errand = null;
-            int units = trash.Remove(it);
+            // TrashSystem.Clear pays trashCoinsPerUnit per piece and resumes exploring if the island was full.
+            double coins = trash.ClearByPlayer(it, out int units);
             if (units <= 0) return;
-            double coins = session.Core.RewardTrash(units);
             var text = UiFactory.CreateText(mapRt, "Coin float", 26, Palette.Accent, TextAnchor.MiddleCenter,
                 Vector2.zero, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(120, 32));
             text.text = $"+{coins:0}";
