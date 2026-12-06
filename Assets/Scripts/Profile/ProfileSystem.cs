@@ -38,8 +38,9 @@ namespace RayneoIdle.Profile
 
     /// <summary>
     /// Profile shop (device test 4, Yaxin): character looks (outfit styles incl. male / female clothes, clothing
-    /// colors) and pets. Looks have no stat effect. P3-W7: a bought pet also clears trash while the app is open
-    /// (PetSystem: levels and work); pet prices from economy v2 (Cat / Dog 1,500, Bird 3,000, Turtle 5,000).
+    /// colors) and pets. Looks have no stat effect. Pets: all four cost the same (1,500, review decision 2026-12-06:
+    /// they differ in looks only); the ONE pet with the Player (State.pet, "No pet" allowed) clears trash while the app is open
+    /// (PetSystem; how many pieces it clears = the Pet upgrade on the map sidebar).
     /// Some items are free, the rest are bought with coins. Plain C#.
     /// </summary>
     public class ProfileSystem
@@ -67,8 +68,8 @@ namespace RayneoIdle.Profile
             new Cosmetic(CosmeticKind.Pet, "none", "No pet", 0),
             new Cosmetic(CosmeticKind.Pet, "cat", "Cat", 1500),
             new Cosmetic(CosmeticKind.Pet, "dog", "Dog", 1500),
-            new Cosmetic(CosmeticKind.Pet, "bird", "Bird", 3000),
-            new Cosmetic(CosmeticKind.Pet, "turtle", "Turtle", 5000),
+            new Cosmetic(CosmeticKind.Pet, "bird", "Bird", 1500),
+            new Cosmetic(CosmeticKind.Pet, "turtle", "Turtle", 1500),
         };
 
         private readonly IdleCore core;

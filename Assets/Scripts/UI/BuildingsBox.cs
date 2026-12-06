@@ -5,8 +5,9 @@ using UnityEngine.UI;
 namespace RayneoIdle.UI
 {
     /// <summary>
-    /// P3-W6: the Buildings box at the bottom of the map's right sidebar (GDD 6.3, Figure 11; the fourth square that
-    /// UpgradeSidebar keeps free, <see cref="UpgradeSidebar.BuildingsSlotTexels"/>). House icon, "Build" and the price of
+    /// P3-W6: the Buildings box on the map's right side (GDD 6.3, Figure 11). Since the 2026-12-06 review it sits at the
+    /// bottom of the second column, under the Auto column (<see cref="UpgradeSidebar.BuildingsSlotTexels"/>), so the
+    /// upgrade column keeps its fourth square for the Pet upgrade. House icon, "Build" and the price of
     /// the next thing in the current age's list (first unbuilt building, else the landmark). Aim + tap opens the
     /// Buildings list (BuildingsPanel), where the player buys.
     ///
@@ -49,7 +50,7 @@ namespace RayneoIdle.UI
         public bool Built => root != null;
         public bool Visible { get; private set; } = true;
 
-        /// <summary>Box in map texels (= the sidebar's fourth slot).</summary>
+        /// <summary>Box in map texels (bottom square of the second column).</summary>
         public static Rect BoxTexels => UpgradeSidebar.BuildingsSlotTexels;
 
         /// <summary>True if the texel (map texels) is on the box (plus margin) while it is shown.</summary>

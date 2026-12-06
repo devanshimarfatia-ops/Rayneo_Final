@@ -44,6 +44,7 @@ namespace RayneoIdle.Save
         /// v3 -> v4 (P3-W6 buildings and ages): Wilderness Age, three empty plots.
         /// v4 -> v5 (P3-W7 pets pick up trash): every pet already bought gets level 1 in data.pets.
         /// v5 -> v6 (P3-W4 System-led onboarding): finished stays finished; unfinished restarts the new flow.
+        /// v6 -> v7 (2026-12-06 review): per-pet levels -> one shared Pet upgrade level; one pet with the Player.
         /// </summary>
         public static void Migrate(SaveData data)
         {
@@ -110,6 +111,31 @@ namespace RayneoIdle.Save
             }
             foreach (var p in data.pets.pets) if (p != null) p.level = Math.Max(1, p.level);
             data.pets.pets.RemoveAll(p => p == null || string.IsNullOrEmpty(p.id));
+            if (data.version < 7)
+            {
+                // 2026-12-06 review: one pet with the Player and ONE shared Pet upgrade (pieces per interval) instead of a
+                // level per pet. Decision: Pet upgrade level = the highest old pet level - 1 (old Lv 1 = upgrade 0), so the
+                // best pet's purchases carry over; levels bought for other pets are not refunded (logged). The pet with
+                // the Player = the equipped one if it is owned, else the highest-level owned pet. Auto exploration stays
+                // ON for saves that own it (idle.autoExploreOff is missing = false).
+                int best = 0;
+                string bestId = null;
+                foreach (var p in data.pets.pets)
+                {
+                    if (!data.profile.unlocked.Contains("Pet:" + p.id)) continue;
+                    if (p.level > best) { best = p.level; bestId = p.id; }
+                    p.workHours = 0;
+                    p.piecesLeft = 0;
+                }
+                int lost = 0;
+                foreach (var p in data.pets.pets)
+                    if (p.id != bestId && data.profile.unlocked.Contains("Pet:" + p.id)) lost += p.level - 1;
+                data.idle.petLevel = Math.Max(data.idle.petLevel, Math.Max(0, best - 1));
+                bool equippedOwned = data.profile.pet != null && data.profile.unlocked.Contains("Pet:" + data.profile.pet);
+                if (!equippedOwned && bestId != null) data.profile.pet = bestId;
+                Debug.Log($"{LogTag} migrate -> v7: Pet upgrade Lv {data.idle.petLevel} (best old pet {bestId ?? "none"} Lv {best}; " +
+                          $"{lost} level(s) of other pets not carried over), with the Player: {data.profile.pet}");
+            }
             data.version = SaveData.CurrentVersion;
             data.cards ??= new Cards.CardCollectionState();
             data.island ??= new Island.IslandState();

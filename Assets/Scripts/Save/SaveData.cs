@@ -20,8 +20,10 @@ namespace RayneoIdle.Save
         /// 5 = P3-W7: pet levels (pets added; every pet an old save already owns starts at level 1).
         /// 6 = P3-W4: System-led onboarding. onboardingStep now holds an OnboardingSection (see SaveSystem.Migrate: a finished
         /// onboarding stays finished, an unfinished old one restarts the new flow); onboardingSeen, onboardingTrashCleared added.
+        /// 7 =2026-12-06 review: one pet with the Player + the shared Pet upgrade (idle.petLevel; idle.autoExploreOff
+        /// for the Auto ON / OFF switch). See SaveSystem.Migrate: the old per-pet levels become the Pet upgrade level.
         /// </summary>
-        public const int CurrentVersion = 6;
+        public const int CurrentVersion = 7;
 
         public int version = CurrentVersion;
 

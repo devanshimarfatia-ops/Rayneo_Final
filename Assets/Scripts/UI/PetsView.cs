@@ -8,7 +8,8 @@ namespace RayneoIdle.UI
 {
     /// <summary>
     /// P3-W7 pets on the treasure map. The rules live in <see cref="PetSystem"/> (GameSession.Pets); this view draws one
-    /// small line-art sprite per owned pet and walks it:
+    /// small line-art sprite for the ONE pet with the Player (review decision 2026-12-06; owned pets that stay home are
+    /// not drawn) and walks it:
     ///   - Idle: follows the Player in a row (first pet left of it, second right, then further out), a bit slower.
     ///   - PetSystem.OnPickupStarted: walks to the claimed piece (its TrashView spot) at petWalkSpeedFactor x the Player's
     ///     speed (x demo animation speed). Arrival (within 0.5 texel) -> PetSystem.CompletePickup clears it, "+5" floats
@@ -136,10 +137,14 @@ namespace RayneoIdle.UI
             return best;
         }
 
-        /// <summary>One sprite per owned pet (a pet bought in Profile appears beside the Player; Reset removes them).</summary>
+        /// <summary>
+        /// Trigger: every frame. One sprite for the pet with the Player (PetSystem.ActiveId): a pet adopted or taken along
+        /// in Profile appears beside the Player, the one sent home (or "No pet", Reset) disappears.
+        /// </summary>
         private void SyncSprites()
         {
-            var owned = pets.OwnedIds();
+            var owned = new List<string>();
+            if (pets.ActiveId != null) owned.Add(pets.ActiveId);
             for (int i = sprites.Count - 1; i >= 0; i--)
             {
                 if (owned.Contains(sprites[i].id)) continue;

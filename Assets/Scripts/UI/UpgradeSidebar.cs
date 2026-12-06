@@ -8,10 +8,11 @@ using UnityEngine.UI;
 namespace RayneoIdle.UI
 {
     /// <summary>
-    /// P3-W2: the treasure map's right sidebar (GDD 6.2, Figure 11). Three square boxes, top to bottom: coin rate,
-    /// exploration, luck. Each box shows its icon (coin rate and luck with an up arrow, exploration a running figure),
-    /// the current level and the price of the next level. No level cap. The bottom slot of the column is left free
-    /// for the Buildings box (P3-W6, see <see cref="BuildingsSlotTexels"/>).
+    /// P3-W2: the treasure map's right sidebar (GDD 6.2, Figure 11). Square boxes, top to bottom: coin rate,
+    /// exploration, luck, and (review decision 2026-12-06) Pet once any pet is owned. Each box shows its icon (coin
+    /// rate, luck and pet with an up arrow, exploration a running figure),
+    /// the current level and the price of the next level. No level cap. A second column to the right holds the Auto
+    /// exploration column (top) and the Buildings box (bottom, see <see cref="BuildingsSlotTexels"/>); not drawn here.
     ///
     /// Input: MapAimController treats the boxes as aim targets (head aim + temple tap buys one level via
     /// <see cref="TryBuy"/>). This component only draws and buys; it never takes input itself.
@@ -49,7 +50,7 @@ namespace RayneoIdle.UI
         [Tooltip("Seconds a bought box flashes green.")]
         [SerializeField] private float flashSeconds = 0.6f;
 
-        public static readonly UpgradeKind[] Order = { UpgradeKind.CoinRate, UpgradeKind.Exploration, UpgradeKind.Luck };
+        public static readonly UpgradeKind[] Order = { UpgradeKind.CoinRate, UpgradeKind.Exploration, UpgradeKind.Luck, UpgradeKind.Pet };
 
         // Icons, top row first (S = cyan, I = gray-cyan, A = green). Placeholder art until the final sidebar art.
         private static readonly string[] CoinRateIcon =
@@ -83,6 +84,18 @@ namespace RayneoIdle.UI
             "...S....A..",
         };
 
+        // Paw + up arrow (Pet upgrade: more pieces per interval).
+        private static readonly string[] PetIcon =
+        {
+            ".S.S....A..",
+            "S...S..AAA.",
+            ".S.S..A.A.A",
+            "..S.....A..",
+            ".SSS....A..",
+            "SSSSS...A..",
+            ".SSS....A..",
+        };
+
         private class BoxView
         {
             public UpgradeKind kind;
@@ -97,7 +110,7 @@ namespace RayneoIdle.UI
         private GameSession session;
         private TreasureMapView map;
         private RectTransform root;
-        private readonly BoxView[] boxes = new BoxView[3];
+        private readonly BoxView[] boxes = new BoxView[4];
         private static Texture2D frameDim, frameOn, frameFlash;
 
         /// <summary>True once the boxes exist (MapAimController waits for it).</summary>
@@ -114,24 +127,34 @@ namespace RayneoIdle.UI
             return new Rect(ColumnX, top - BoxTexels, BoxTexels, BoxTexels);
         }
 
-        /// <summary>Reserved for the Buildings box (P3-W6): the fourth square at the bottom of the column. Not drawn here.</summary>
+        /// <summary>
+        /// Left edge of the second column (review decision 2026-12-06): the Auto exploration column on top and the
+        /// Buildings box at the bottom, 2 texels right of the upgrade column. The upgrade column keeps its four squares
+        /// for the upgrades (the fourth = the Pet upgrade once a pet is owned).
+        /// </summary>
+        public const int SecondColumnX = ColumnX + BoxTexels + 2;
+
+        /// <summary>Auto exploration column (AutoExploreButton): second column, as tall as the first two squares.</summary>
+        public static Rect AutoColumnTexels => new Rect(SecondColumnX, ColumnTop - 2 * BoxTexels - GapTexels, BoxTexels, 2 * BoxTexels + GapTexels);
+
+        /// <summary>Buildings box (P3-W6): bottom square of the second column. Not drawn here.</summary>
         public static Rect BuildingsSlotTexels
         {
             get
             {
                 float top = ColumnTop - 3 * (BoxTexels + GapTexels);
-                return new Rect(ColumnX, top - BoxTexels, BoxTexels, BoxTexels);
+                return new Rect(SecondColumnX, top - BoxTexels, BoxTexels, BoxTexels);
             }
         }
 
-        /// <summary>Center of the whole column (upgrade boxes + Buildings slot) in map texels, for the "map in view" angle.</summary>
+        /// <summary>Center of both columns (upgrades, Auto, Buildings) in map texels, for the "map in view" angle.</summary>
         public static Vector2 ColumnCenterTexels
         {
             get
             {
                 var a = BoxRectTexels(UpgradeKind.CoinRate);
                 var b = BuildingsSlotTexels;
-                return new Vector2(a.center.x, (a.yMax + b.yMin) / 2f);
+                return new Vector2((a.xMin + b.xMax) / 2f, (a.yMax + b.yMin) / 2f);
             }
         }
 
@@ -141,11 +164,23 @@ namespace RayneoIdle.UI
             if (!Built || !Visible) return null;
             foreach (var k in Order)
             {
+                if (!IsShown(k)) continue; // Pet box: only once a pet is owned
                 var r = BoxRectTexels(k);
                 var aim = new Rect(r.x - AimMarginTexels, r.y - AimMarginTexels, r.width + 2 * AimMarginTexels, r.height + 2 * AimMarginTexels);
                 if (aim.Contains(texel)) return k;
             }
             return null;
+        }
+
+        /// <summary>
+        /// True if an upgrade's box is on the sidebar now: coin rate / exploration / luck always (while the sidebar is
+        /// visible), Pet only once the player owns any pet (review decision 2026-12-06: 3 boxes -> 4).
+        /// </summary>
+        public bool IsShown(UpgradeKind kind)
+        {
+            if (kind != UpgradeKind.Pet) return true;
+            var s = session ?? GameSession.Instance;
+            return s != null && s.Pets != null && s.Pets.AnyOwned;
         }
 
         /// <summary>Onboarding hook (P3-W4): show / hide the whole sidebar. Not saved.</summary>
@@ -163,7 +198,7 @@ namespace RayneoIdle.UI
         public bool TryBuy(UpgradeKind kind, out string result)
         {
             var core = session != null ? session.Core : GameSession.Instance?.Core;
-            if (core == null) { result = ""; return false; }
+            if (core == null || !IsShown(kind)) { result = ""; return false; }
             double cost = core.NextUpgradeCost(kind);
             if (!core.TryBuyUpgrade(kind))
             {
@@ -182,7 +217,7 @@ namespace RayneoIdle.UI
         // ---------------------------------------------------------------- text helpers (also used by HUD / tests)
 
         public static string DisplayName(UpgradeKind kind) =>
-            kind == UpgradeKind.Exploration ? "Exploration" : kind == UpgradeKind.Luck ? "Luck" : "Coin rate";
+            kind == UpgradeKind.Exploration ? "Exploration" : kind == UpgradeKind.Luck ? "Luck" : kind == UpgradeKind.Pet ? "Pet" : "Coin rate";
 
         /// <summary>HUD toast after a level is bought.</summary>
         public static string BoughtToast(IdleCore core, UpgradeKind kind, int level)
@@ -191,6 +226,7 @@ namespace RayneoIdle.UI
             {
                 case UpgradeKind.Exploration: return $"Exploration Lv {level}: chest every {core.ChestDiscoveryHours:0.0} h";
                 case UpgradeKind.Luck: return $"Luck Lv {level}: more cards in chests";
+                case UpgradeKind.Pet: return $"Pet Lv {level}: {core.Config.PetPiecesAt(level)} trash / {ProfilePanel.MinutesText(core.Config.petClearMinutes)}";
                 default: return $"Coin rate Lv {level}: {core.CoinsPerHour:0}/h";
             }
         }
@@ -213,7 +249,7 @@ namespace RayneoIdle.UI
         public string BoxTextForTest(UpgradeKind kind)
         {
             var b = Array.Find(boxes, x => x != null && x.kind == kind);
-            return b == null ? "" : $"{b.level.text}|{b.price.text}";
+            return b == null || !b.rt.gameObject.activeSelf ? "" : $"{b.level.text}|{b.price.text}";
         }
 
         // ---------------------------------------------------------------- build
@@ -250,7 +286,8 @@ namespace RayneoIdle.UI
                 var b = new BoxView { kind = kind };
                 b.rt = UiFactory.CreateRect(root, $"{kind} box", Vector2.zero, Vector2.zero, r.position * px, r.size * px);
                 b.frame = UiFactory.CreatePixelImage(b.rt, "Frame", frameDim, px, Vector2.zero, Vector2.zero, Vector2.zero);
-                var icon = kind == UpgradeKind.Exploration ? ExplorationIcon : kind == UpgradeKind.Luck ? LuckIcon : CoinRateIcon;
+                var icon = kind == UpgradeKind.Exploration ? ExplorationIcon : kind == UpgradeKind.Luck ? LuckIcon
+                    : kind == UpgradeKind.Pet ? PetIcon : CoinRateIcon;
                 UiFactory.CreatePixelImage(b.rt, "Icon", PixelCanvas.FromSpriteCached(icon), px,
                     new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -2 * px));
                 float w = r.width * px - 2 * px;
@@ -284,6 +321,10 @@ namespace RayneoIdle.UI
             float now = Time.unscaledTime;
             foreach (var b in boxes)
             {
+                // Trigger: the Pet box appears once any pet is owned (Profile > Pets) and stays (pets are never sold).
+                bool shown = IsShown(b.kind);
+                if (b.rt.gameObject.activeSelf != shown) { b.rt.gameObject.SetActive(shown); b.shownLevel = -1; }
+                if (!shown) continue;
                 int level = core.UpgradeLevel(b.kind);
                 int state = now < b.flashUntil ? 2 : core.CanBuyUpgrade(b.kind) ? 1 : 0;
                 if (!force && level == b.shownLevel && state == b.shownState) continue;

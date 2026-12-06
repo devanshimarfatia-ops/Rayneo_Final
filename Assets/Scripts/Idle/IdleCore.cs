@@ -401,7 +401,7 @@ namespace RayneoIdle.Idle
         }
 
         // =====================================================================
-        // Player upgrades (P3-W2, GDD 6.2): coin rate, exploration, luck. No level cap.
+        // Player upgrades (P3-W2, GDD 6.2): coin rate, exploration, luck; pet (2026-12-06 review). No level cap.
         // =====================================================================
 
         public int UpgradeLevel(UpgradeKind kind)
@@ -410,6 +410,7 @@ namespace RayneoIdle.Idle
             {
                 case UpgradeKind.Exploration: return State.explorationLevel;
                 case UpgradeKind.Luck: return State.luckLevel;
+                case UpgradeKind.Pet: return State.petLevel;
                 default: return State.coinRateLevel;
             }
         }
@@ -432,6 +433,7 @@ namespace RayneoIdle.Idle
             {
                 case UpgradeKind.Exploration: level = ++State.explorationLevel; break;
                 case UpgradeKind.Luck: level = ++State.luckLevel; break;
+                case UpgradeKind.Pet: level = ++State.petLevel; break;
                 default: level = ++State.coinRateLevel; break;
             }
             if (kind == UpgradeKind.CoinRate) OnCoinRateUpgraded?.Invoke(level);

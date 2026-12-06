@@ -20,6 +20,13 @@ namespace RayneoIdle.Idle
         /// <summary>Luck upgrade level (P3-W2): chest coin weight x 0.95 per level. Missing in old saves = 0.</summary>
         public int luckLevel;
 
+        /// <summary>
+        /// Pet upgrade level (review decision 2026-12-06, save v7): the pet with the Player clears
+        /// IdleConfig.PetPiecesAt(level) pieces per interval. Shared by all pets (one pet at a time). Old saves: see
+        /// SaveSystem.Migrate (v6 -> v7 maps the old per-pet levels).
+        /// </summary>
+        public int petLevel;
+
         // ---------- Buildings and ages (P3-W6, GDD 6.3) ----------
         /// <summary>Age of the island: 0 Wilderness, 1 Stone, 2 Iron, 3 Gunpowder, 4 Cyber-Interstellar. Missing in old saves = 0.</summary>
         public int age;

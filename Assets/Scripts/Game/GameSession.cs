@@ -104,8 +104,10 @@ namespace RayneoIdle.Game
             Pomodoro = new RayneoIdle.Pomodoro.PomodoroSystem(Core, Data.pomodoro);
             Data.pets ??= new RayneoIdle.Profile.PetState();
             Pets = new RayneoIdle.Profile.PetSystem(Core, Trash, Profile, Data.pets);
-            // Trigger: a pet adopted or leveled up in Profile -> save at once (like buildings).
-            Pets.OnLevelChanged += (id, level) => { Debug.Log($"{LogTag} pet {id} level {level}"); Save(); };
+            // Trigger: a pet adopted, or another pet (or "No pet") taken along in Profile -> save at once (like buildings).
+            Pets.OnPetChanged += id => { Debug.Log($"{LogTag} pet with the Player: {id ?? "none"}"); Save(); };
+            // Trigger: Pet upgrade bought on the map sidebar -> save at once (it changes what the pet clears).
+            Core.OnUpgraded += (kind, level) => { if (kind == UpgradeKind.Pet) { Debug.Log($"{LogTag} pet upgrade Lv {level}"); Save(); } };
             Buildings = new BuildingSystem(Core);
             // Trigger: building or landmark bought -> save at once (a kill right after a big purchase keeps it).
             Buildings.OnBuildingBought += (plot, age) => { Debug.Log($"{LogTag} building plot {plot + 1} age {age}"); Save(); };

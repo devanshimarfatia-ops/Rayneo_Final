@@ -120,21 +120,28 @@ namespace RayneoIdle.Idle
         /// </summary>
         public int trashStartPieces = 48;
 
-        // ---------- Pets (P3-W7, GDD 5.2; Economy.xlsx Params V2_Pet_*, Economy Design tab 4) ----------
-        // Pets are the automatic trash clearing. Buy prices are in ProfileSystem.Pets (Cat / Dog 1,500, Bird 3,000,
-        // Turtle 5,000); every pet starts at level 1 and has the same clearing speed (different abilities are out of
-        // scope). Pets work ONLY while the app is open (live ticks, x demo multiplier); offline / pause settles never
-        // move them (they sleep), so a day away still fills the island. Several pets add up. No level cap.
+        // ---------- Pets (P3-W7, GDD 5.2; review decision 2026-12-06) ----------
+        // Pets are the automatic trash clearing. All four pets cost the same (ProfileSystem.Pets: 1,500 each, looks only)
+        // and only ONE pet is with the Player at a time (Profile > Pets: choose it, or "No pet"); only that pet walks on
+        // the map and clears trash. Once any pet is owned, the map sidebar shows a fourth upgrade box "Pet" that raises
+        // the NUMBER of pieces the pet clears per interval ("1 per X min" -> "N per X min"). Pets work ONLY while the app
+        // is open (live ticks, x demo multiplier); offline / pause settles never move them (they sleep), so a day away
+        // still fills the island.
+        // PLACEHOLDERS (Yaxin 2026-12-06: "X, N use placeholder values first"): petClearMinutes, petPiecesPerLevel and
+        // the Pet upgrade price formula below are not tuned yet; change them once the economy sheet has the new pet design.
 
-        /// <summary>Minutes of live game time a level-1 pet needs per piece of trash (GDD: 60).</summary>
-        public double petClearMinutesLevel1 = 60;
+        /// <summary>PLACEHOLDER X: minutes of live game time per clearing interval (60 = the old level-1 pet).</summary>
+        public double petClearMinutes = 60;
 
-        /// <summary>Each pet level multiplies the minutes per piece by this (0.9: L2 54, L3 48.6 ... L8 28.7 = faster than regrowth).</summary>
-        public double petIntervalFactorPerLevel = 0.9;
+        /// <summary>Pieces the pet clears per interval at Pet upgrade level 0 (N at level 0).</summary>
+        public int petPiecesBase = 1;
 
-        /// <summary>Price of pet level 2 (GDD: level L+1 costs 500 x 1.5^(L-1)).</summary>
-        public double petLevelBaseCost = 500;
-        public double petLevelCostGrowth = 1.5;
+        /// <summary>PLACEHOLDER step: extra pieces per interval for each Pet upgrade level (N = 1 + 1 x level).</summary>
+        public int petPiecesPerLevel = 1;
+
+        /// <summary>PLACEHOLDER price of Pet upgrade level 1; level L costs ROUND(500 x 1.5^(L-1), -1) like the other upgrades.</summary>
+        public double petUpgradeBaseCost = 500;
+        public double petUpgradeCostGrowth = 1.5;
 
         /// <summary>
         /// Safety net for the map walk (real seconds): if the map view never reports that a pet reached its piece
@@ -142,19 +149,8 @@ namespace RayneoIdle.Idle
         /// </summary>
         public double petMaxWalkSeconds = 10;
 
-        /// <summary>Live game minutes per piece for a pet level (60 x 0.9^(L-1); level 0 = not owned = infinity).</summary>
-        public double PetClearMinutesAt(int level) =>
-            level <= 0 ? double.PositiveInfinity : petClearMinutesLevel1 * Math.Pow(petIntervalFactorPerLevel, level - 1);
-
-        /// <summary>
-        /// Price of pet level <paramref name="level"/> (2 or more; level 1 is the buy price in the Profile catalog) =
-        /// ROUND(500 x 1.5^(L-2), -1), rounded like the upgrades: 500 / 750 / 1,130 / 1,690 ... level 12 28,830.
-        /// </summary>
-        public double PetLevelCost(int level)
-        {
-            double raw = petLevelBaseCost * Math.Pow(petLevelCostGrowth, Math.Max(2, level) - 2);
-            return Math.Round(raw / upgradeCostRounding, MidpointRounding.AwayFromZero) * upgradeCostRounding;
-        }
+        /// <summary>N = pieces per interval at a Pet upgrade level (petPiecesBase + petPiecesPerLevel x level).</summary>
+        public int PetPiecesAt(int petLevel) => Math.Max(1, petPiecesBase + petPiecesPerLevel * Math.Max(0, petLevel));
 
         // ---------- Chests (island search) ----------
         /// <summary>Max chests waiting on the island (one per chest area). Search stops when all are full.</summary>
@@ -277,6 +273,7 @@ namespace RayneoIdle.Idle
             {
                 case UpgradeKind.Exploration: baseCost = explorationBaseCost; growth = explorationCostGrowth; break;
                 case UpgradeKind.Luck: baseCost = luckBaseCost; growth = luckCostGrowth; break;
+                case UpgradeKind.Pet: baseCost = petUpgradeBaseCost; growth = petUpgradeCostGrowth; break; // placeholder
                 default: baseCost = coinRateBaseCost; growth = coinRateCostGrowth; break;
             }
             double raw = baseCost * Math.Pow(growth, Math.Max(1, level) - 1);
@@ -303,8 +300,11 @@ namespace RayneoIdle.Idle
         }
     }
 
-    /// <summary>The three Player upgrades on the map's right sidebar (P3-W2, GDD 6.2). Order = sidebar order, top first.</summary>
-    public enum UpgradeKind { CoinRate = 0, Exploration = 1, Luck = 2 }
+    /// <summary>
+    /// Upgrades on the map's right sidebar (P3-W2, GDD 6.2). Order = sidebar order, top first. Pet (review decision
+    /// 2026-12-06) = more trash pieces per pet interval; its box shows only once a pet is owned.
+    /// </summary>
+    public enum UpgradeKind { CoinRate = 0, Exploration = 1, Luck = 2, Pet = 3 }
 
     /// <summary>Roll weights of one chest reward slot (any scale): coins / one card / blind pack.</summary>
     public readonly struct ChestSlotWeights

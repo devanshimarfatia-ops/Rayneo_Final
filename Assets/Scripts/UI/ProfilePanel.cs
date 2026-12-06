@@ -10,9 +10,10 @@ namespace RayneoIdle.UI
     /// Profile (character) tool, device test 4: two sections in the box layout. P3-W2: the upgrades moved to the
     /// map's right sidebar (UpgradeSidebar, GDD 6.2 / 9.3); Profile keeps Look and Pets.
     ///   Look:   outfit (incl. male / female clothes) and clothing color; free ones + ones bought with coins.
-    ///   Pets:   P3-W7: pets clear trash on the map while the app is open (PetSystem). Each row is one pet: a pet not
-    ///           owned shows its price and a tap adopts it (level 1); an owned pet shows its level and the next level's
-    ///           price, and a tap buys one level (faster clearing). Every owned pet works (several pets add up).
+    ///   Pets:   pets clear trash on the map while the app is open (PetSystem). Review decision 2026-12-06: only ONE pet
+    ///           is with the Player. Rows: "No pet", Cat, Dog, Bird, Turtle (all 1,500, looks only). A pet not owned shows
+    ///           its price and a tap adopts it and takes it along; a tap on an owned pet (or "No pet") takes that one along.
+    ///           How many pieces the pet clears is the Pet upgrade on the map sidebar (no pet levels here any more).
     /// Look / Pets: Prev / Next change the option on the focused row and preview it on the right; unlocked
     /// options are worn at once, locked ones show their price and a tap buys + wears them. Leaving the section
     /// drops a locked preview. Shop skins only, no stat effect (GDD).
@@ -30,7 +31,7 @@ namespace RayneoIdle.UI
                 switch (view)
                 {
                     case View.Look: return "Swipe: change   Tap: buy / wear   Double tap: back";
-                    case View.Pets: return "Swipe: choose   Tap: adopt / level up   Double tap: back";
+                    case View.Pets: return "Swipe: choose   Tap: adopt / take along   Double tap: back";
                     default: return "Swipe: choose   Tap: open   Double tap: back";
                 }
             }
@@ -57,8 +58,10 @@ namespace RayneoIdle.UI
         private ProfileSystem Profile => session.Profile;
         private PetSystem Pets => session.Pets;
 
-        /// <summary>Pets shown as rows: the catalog without "No pet" (every owned pet works, nothing to take off).</summary>
-        private static readonly Cosmetic[] PetRows = Array.FindAll(ProfileSystem.Pets, c => c.id != "none");
+        /// <summary>Pets shown as rows: the whole catalog, "No pet" first (one pet with the Player, or none).</summary>
+        private static readonly Cosmetic[] PetRows = ProfileSystem.Pets;
+        /// <summary>Real pets (without "No pet"), for the owned count.</summary>
+        private static readonly int PetCount = Array.FindAll(ProfileSystem.Pets, c => c.id != "none").Length;
 
         protected override void Build()
         {
@@ -126,13 +129,12 @@ namespace RayneoIdle.UI
             SetImage(boxImages[0], CharacterArt.Character(p, 0), 6f);
             boxes[0].status.text = $"{ProfileSystem.Find(CosmeticKind.Outfit, p.outfit).name}\n{ProfileSystem.Find(CosmeticKind.Color, p.color).name}";
 
-            // Pets box: the last adopted pet (or the first owned one), owned count and the best level.
+            // Pets box: the pet with the Player (or a cat outline before any pet), owned count.
             var owned = Pets.OwnedIds();
-            string shownPet = owned.Contains(p.pet) ? p.pet : owned.Count > 0 ? owned[0] : "cat";
-            SetImage(boxImages[1], CharacterArt.Pet(shownPet), 8f);
-            int best = 0;
-            foreach (var id in owned) best = Math.Max(best, Pets.Level(id));
-            boxes[1].status.text = owned.Count == 0 ? $"No pets yet\n0/{PetRows.Length} owned" : $"{owned.Count}/{PetRows.Length} owned\nbest Lv {best}";
+            string active = Pets.ActiveId;
+            SetImage(boxImages[1], CharacterArt.Pet(active ?? (owned.Count > 0 ? owned[0] : "cat")), 8f);
+            boxes[1].status.text = owned.Count == 0 ? $"No pets yet\n0/{PetCount} owned"
+                : $"{(active != null ? ProfileSystem.Find(CosmeticKind.Pet, active).name + " with you" : "No pet with you")}\n{owned.Count}/{PetCount} owned";
             for (int i = 0; i < SectionCount; i++) boxes[i].status.color = Palette.Main;
         }
 
@@ -163,21 +165,33 @@ namespace RayneoIdle.UI
         {
             title.text = "Pets";
             var shown = PetRows[petIndex];
-            SetImage(preview, CharacterArt.Pet(shown.id), 10f);
-            // Under the preview: what a tap does now (adopt price, or the speed now + the next level's price).
-            previewLabel.text = Pets.Owns(shown.id)
-                ? $"1 trash / {MinutesText(Pets.MinutesPerPiece(shown.id))}\nNext Lv {PriceText(Pets.NextLevelCost(shown.id))}"
-                : $"{PriceText(shown.price)} coins\nTap to adopt";
+            bool none = shown.id == "none";
+            SetImage(preview, none ? null : CharacterArt.Pet(shown.id), 10f);
+            // Under the preview: what a tap does now (adopt price, take along, or what the pet with you clears).
+            if (none) previewLabel.text = Pets.ActiveId == null ? "Going alone" : "Tap: go alone";
+            else if (!Pets.Owns(shown.id)) previewLabel.text = $"{PriceText(shown.price)} coins\nTap to adopt";
+            else if (Pets.IsWithPlayer(shown.id)) previewLabel.text = $"With you\n{RateText(Pets)}";
+            else previewLabel.text = "Tap: take along";
             for (int i = 0; i < rows.Count; i++)
             {
                 if (i >= PetRows.Length) { rows[i].Hide(); continue; }
-                rows[i].Set(PetRowText(PetRows[i]), i == petIndex, Pets.Owns(PetRows[i].id) ? (Color?)null : (Color)Palette.Secondary);
+                var c = PetRows[i];
+                bool available = c.id == "none" || Pets.Owns(c.id);
+                rows[i].Set(PetRowText(c), i == petIndex, available ? (Color?)null : (Color)Palette.Secondary);
             }
         }
 
-        /// <summary>"Cat   Lv 3" for an owned pet, "Dog   1,500" for one not owned yet.</summary>
-        private string PetRowText(Cosmetic c) =>
-            Pets.Owns(c.id) ? $"{c.name}   Lv {Pets.Level(c.id)}" : $"{c.name}   {PriceText(c.price)}";
+        /// <summary>"Cat   with you" / "Dog   owned" / "Bird   1,500" / "No pet   with you".</summary>
+        private string PetRowText(Cosmetic c)
+        {
+            bool with = c.id == "none" ? Pets.ActiveId == null : Pets.IsWithPlayer(c.id);
+            if (with) return $"{c.name}   with you";
+            if (c.id == "none" || Pets.Owns(c.id)) return c.id == "none" ? c.name : $"{c.name}   owned";
+            return $"{c.name}   {PriceText(c.price)}";
+        }
+
+        /// <summary>"1 trash / 60 min", "3 trash / 60 min": N pieces per X minutes (Pet upgrade level, placeholders).</summary>
+        public static string RateText(PetSystem pets) => $"{pets.PiecesPerInterval} trash / {MinutesText(pets.IntervalMinutes)}";
 
         private static string PriceText(double coins) => coins.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -186,25 +200,23 @@ namespace RayneoIdle.UI
             minutes >= 100 || Math.Abs(minutes - Math.Round(minutes)) < 0.05 ? $"{Math.Round(minutes):0} min" : $"{minutes:0.0} min";
 
         /// <summary>
-        /// Trigger: tap on a pet row. Not owned: buy it (catalog price, level 1; it starts clearing trash on the map at once).
-        /// Owned: buy one level (IdleConfig.PetLevelCost). Too few coins: toast, nothing changes.
+        /// Trigger: tap on a pet row.
+        /// - Not owned: adopt it (catalog price 1,500) and take it along at once; it starts clearing trash on the map.
+        /// - Owned (or "No pet"): take that one along; the pet that was with the Player goes home (stops clearing).
+        /// Too few coins: toast, nothing changes.
         /// </summary>
         private void TapPet(Cosmetic c)
         {
-            if (!Pets.Owns(c.id))
+            if (c.id != "none" && !Pets.Owns(c.id))
             {
                 if (Profile.BuyAndEquip(c)) { hud.Toast($"{c.name} adopted - it clears trash"); Debug.Log($"[Shop] bought {c.Key} for {c.price:N0}"); }
                 else hud.Toast($"Need {PriceText(c.price)} coins");
                 return;
             }
-            double cost = Pets.NextLevelCost(c.id);
-            if (Pets.TryLevelUp(c.id) == PetSystem.LevelResult.Done)
-            {
-                Profile.Equip(c); // the overview box shows the pet last touched
-                hud.Toast($"{c.name} Lv {Pets.Level(c.id)}: 1 trash / {MinutesText(Pets.MinutesPerPiece(c.id))}");
-                Debug.Log($"[Pets] {c.id} level {Pets.Level(c.id)} for {cost:N0}");
-            }
-            else hud.Toast($"Need {PriceText(cost)} coins");
+            if (Pets.ActiveId == (c.id == "none" ? null : c.id)) return; // already the choice
+            Profile.Equip(c);
+            hud.Toast(c.id == "none" ? "No pet with you" : $"{c.name} is with you");
+            Debug.Log($"[Pets] with the Player: {c.id}");
         }
 
         /// <summary>Pet rows as shown, "|"-separated (tests).</summary>
