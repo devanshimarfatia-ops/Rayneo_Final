@@ -280,7 +280,26 @@ namespace RayneoIdle.UI
             return true;
         }
 
-        private bool PlaceHere(int slot) => PlaceAnchor(slot, hud);
+        private bool PlaceHere(int slot)
+        {
+            bool ok = PlaceAnchor(slot, hud);
+            OnPlaceTapped?.Invoke(slot, ok);
+            return ok;
+        }
+
+        /// <summary>
+        /// (slot, placed) "Place anchor here" was tapped (P3-W4 onboarding: "tap to save this spot"). placed = false when
+        /// the anchor system is missing (Editor test scene, or no SLAM): the onboarding still moves on.
+        /// </summary>
+        public event System.Action<int, bool> OnPlaceTapped;
+
+        /// <summary>Opened by the onboarding (P3-W4 "What do you usually do in this spot?"): a slot's name list at once.</summary>
+        public void ShowNameList(int slot)
+        {
+            OpenSlotView(Mathf.Clamp(slot, 0, 2));
+            OpenNameView();
+            Refresh();
+        }
 
         /// <summary>Opened by onboarding: go straight to a slot view (focus on the Name row).</summary>
         public void ShowSlot(int slot)

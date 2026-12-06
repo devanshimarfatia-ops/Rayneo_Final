@@ -248,10 +248,10 @@ namespace RayneoIdle.UI
             // away (distanceM) then makes it look smaller: apparent size = 2 m / distanceM.
             canvasRt = UiFactory.CreateCanvas("Treasure Map Canvas", null, new Vector2(600, 464), ScaleReferenceM, cam);
 
-            var mapTex = DrawStaticMap();
-            var mapImg = UiFactory.CreatePixelImage(canvasRt, "Map", mapTex, PxPerTexel,
+            fullMapTex = DrawStaticMap(1f);
+            mapImage = UiFactory.CreatePixelImage(canvasRt, "Map", fullMapTex, PxPerTexel,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -56)); // top 48 px: the map's own progress row
-            mapRt = mapImg.rectTransform;
+            mapRt = mapImage.rectTransform;
 
             // Progress row ON the map (device test 4): world-locked with it, so it is there whenever the map is.
             // Font 26 at 2 / 2.9 scale = ~18 px on the glasses (spec min 16). The HUD row hides while the map is in view.
@@ -373,29 +373,89 @@ namespace RayneoIdle.UI
         private static float CoastRadius(float theta) =>
             1f + 0.10f * Mathf.Sin(3 * theta + 0.7f) + 0.06f * Mathf.Sin(5 * theta + 2.1f) + 0.04f * Mathf.Sin(8 * theta + 0.3f);
 
-        private static Texture2D DrawStaticMap()
+        // ---- The map draws itself (P3-W4 opening, P3.8 line 4) ----
+        // DrawProgress 0..1: 0-0.55 the coastline in one stroke from a single point, 0.55-0.75 the paper (rods, edges),
+        // 0.75-1 the dot grid of the ground and the sea waves. 1 = the finished map (default). The texture is redrawn only
+        // when the progress crosses one of DrawSteps steps.
+        private const int DrawSteps = 24;
+        private RawImage mapImage;
+        private Texture2D fullMapTex, drawTex;
+        private int drawStep = DrawSteps;
+
+        /// <summary>Map drawing progress 0..1 (1 = finished map). Onboarding hook (P3-W4 opening).</summary>
+        public float DrawProgress { get; private set; } = 1f;
+
+        public void SetDrawProgress(float progress)
+        {
+            DrawProgress = Mathf.Clamp01(progress);
+            int step = Mathf.Clamp(Mathf.FloorToInt(DrawProgress * DrawSteps), 0, DrawSteps);
+            if (step == drawStep || mapImage == null) return;
+            drawStep = step;
+            if (step >= DrawSteps) { mapImage.texture = fullMapTex; return; }
+            if (drawTex != null) Destroy(drawTex);
+            drawTex = DrawStaticMap(step / (float)DrawSteps);
+            mapImage.texture = drawTex;
+        }
+
+        // ---- The Player on the map (P3-W4: hidden until the opening's "sit up", P3.8 line 5) ----
+        /// <summary>False = the Player is not drawn (opening, before it sits up). Default true.</summary>
+        public bool ExplorerVisible { get; set; } = true;
+        [Tooltip("Seconds per frame of the Player's sit-up (3 frames: lying, sitting, standing).")]
+        [SerializeField] private float sitUpFrameSeconds = 0.3f;
+        private float sitUpStart = -1f;
+        private Texture2D lyingTex;
+        /// <summary>True while the sit-up plays.</summary>
+        public bool SittingUp => sitUpStart >= 0 && Time.unscaledTime - sitUpStart < 3 * sitUpFrameSeconds;
+
+        /// <summary>Show the Player and play the 3-frame sit-up at its rest spot.</summary>
+        public void PlaySitUp()
+        {
+            ExplorerVisible = true;
+            sitUpStart = Time.unscaledTime;
+            explorerPos = explorerTarget = IslandCenter + new Vector2(-3, -8);
+        }
+
+        /// <summary>The standing sprite turned 90 degrees (lying on its back, head to the left).</summary>
+        private static Texture2D Rotate90(Texture2D src)
+        {
+            var pc = new PixelCanvas(src.height, src.width);
+            pc.Clear();
+            var px = src.GetPixels32();
+            for (int y = 0; y < src.height; y++)
+            for (int x = 0; x < src.width; x++)
+                if (px[y * src.width + x].a > 0) pc.Set(src.height - 1 - y, x, px[y * src.width + x]);
+            return pc.ToTexture();
+        }
+
+        private static Texture2D DrawStaticMap(float progress)
         {
             var pc = new PixelCanvas(MapW, MapH);
             pc.Clear();
+            float coast = Mathf.Clamp01(progress / 0.55f);
+            float paper = Mathf.Clamp01((progress - 0.55f) / 0.2f);
+            float ground = Mathf.Clamp01((progress - 0.75f) / 0.25f);
 
             // Scroll rods (top / bottom) with end knobs, paper edges with small notches.
+            if (paper > 0f)
             foreach (int y in new[] { 1, 94 })
             {
                 pc.RectOutline(3, y, 134, 5, Palette.Main);
                 pc.RectOutline(0, y - 1, 3, 7, Palette.Secondary);
                 pc.RectOutline(137, y - 1, 3, 7, Palette.Secondary);
             }
-            for (int y = 7; y <= 92; y++)
+            for (int y = 7; y <= 92 && paper > 0f; y++)
             {
+                if ((y - 7) / 85f > paper) break; // edges draw downward
                 bool notch = y % 9 == 0;
                 pc.Set(notch ? 9 : 8, y, Palette.Secondary);
                 pc.Set(notch ? 130 : 131, y, Palette.Secondary);
             }
 
-            // Coastline: perturbed ellipse, closed polyline.
+            // Coastline: perturbed ellipse, closed polyline (drawn in one stroke while coast < 1).
             const int samples = 96;
+            int coastSamples = Mathf.RoundToInt(coast * samples);
             Vector2Int prev = default;
-            for (int i = 0; i <= samples; i++)
+            for (int i = 0; i <= coastSamples; i++)
             {
                 float t = i * Mathf.PI * 2f / samples;
                 float r = CoastRadius(t);
@@ -405,10 +465,13 @@ namespace RayneoIdle.UI
                 prev = p;
             }
 
-            // Sparse dot texture on land (staggered grid), kept away from the coast.
+            if (ground <= 0f) return pc.ToTexture();
+
+            // Sparse dot texture on land (staggered grid), kept away from the coast. Drawn row by row from the top.
             for (int y = 10; y < 90; y += 5)
             for (int x = 12 + (y / 5 % 2) * 3; x < 128; x += 6)
             {
+                if ((89 - y) / 80f > ground) continue;
                 float nx = (x - IslandCenter.x) / IslandRadius.x, ny = (y - IslandCenter.y) / IslandRadius.y;
                 float d = Mathf.Sqrt(nx * nx + ny * ny);
                 if (d < CoastRadius(Mathf.Atan2(ny, nx)) * 0.88f) pc.Set(x, y, Palette.Secondary);
@@ -585,7 +648,21 @@ namespace RayneoIdle.UI
             }
             // Look from the Profile (outfit + color); frame 1 = legs together while walking.
             var look = session.Profile.State;
-            explorer.texture = CharacterArt.Character(look, walking && Mathf.Repeat(walkPhase, 2f) >= 1f ? 1 : 0);
+            Texture2D tex = CharacterArt.Character(look, walking && Mathf.Repeat(walkPhase, 2f) >= 1f ? 1 : 0);
+            // P3-W4 sit-up (3 frames): lying (sprite turned 90 degrees), sitting (legs together), standing.
+            if (SittingUp)
+            {
+                int f = Mathf.FloorToInt((Time.unscaledTime - sitUpStart) / sitUpFrameSeconds);
+                if (f == 0)
+                {
+                    if (lyingTex == null) lyingTex = Rotate90(CharacterArt.Character(look, 0));
+                    tex = lyingTex;
+                }
+                else if (f == 1) tex = CharacterArt.Character(look, 1);
+            }
+            explorer.texture = tex;
+            explorer.rectTransform.sizeDelta = new Vector2(tex.width, tex.height) * PxPerTexel;
+            explorer.enabled = ExplorerVisible;
             explorer.rectTransform.anchoredPosition = new Vector2(Mathf.Round(explorerPos.x), Mathf.Round(explorerPos.y)) * PxPerTexel;
         }
 

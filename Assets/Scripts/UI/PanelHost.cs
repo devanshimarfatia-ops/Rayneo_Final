@@ -140,7 +140,13 @@ namespace RayneoIdle.UI
             bool shown = open && !Current.Suspended;
             if (shown) Current.Tick();
             hud.SetPanelMode(shown);
-            // Onboarding shows its own hint card in this line while a panel is open.
+        }
+
+        private void LateUpdate()
+        {
+            // The System onboarding's line replaces this hint row while a panel is open (HintOverride). Written in
+            // LateUpdate so the override set in the same frame (OnboardingController.Update runs later) applies at once.
+            bool shown = Current != null && Current.IsOpen && !Current.Suspended;
             hintText.text = shown && string.IsNullOrEmpty(HintOverride) ? Current.Hint : "";
         }
     }

@@ -41,6 +41,10 @@ namespace RayneoIdle.UI
             public string[] icon;
             public RawImage frame;
             public RawImage image;
+            /// <summary>P3-W4 HUD reveal: hidden icons are not drawn, not focusable, not opened.</summary>
+            public bool visible = true;
+            /// <summary>Icon blinks until this time (it just joined the toolbar).</summary>
+            public float blinkUntil = -1f;
         }
 
         /// <summary>Fired when a toolbar item is confirmed and no built-in action handled it (panels hook in here).</summary>
@@ -191,6 +195,9 @@ namespace RayneoIdle.UI
             barFill.rectTransform.sizeDelta = new Vector2(0, BarHeightPx - 8);
 
             SetFocus(0);
+            // P3-W4 reveal state set before the HUD was built (the onboarding may start first).
+            SetCoinsVisible(coinsVisible);
+            SetZoneTodosVisible(zoneTodosVisible);
         }
 
         // ---- progress row layout (canvas px from the bottom) ----
@@ -313,6 +320,62 @@ namespace RayneoIdle.UI
 
         private void AddTool(ToolId id, string label, string[] icon) => tools.Add(new Tool { id = id, label = label, icon = icon });
 
+        // ---- HUD reveal (P3-W4, P3-D2: the HUD starts empty, each part appears when the System teaches it) ----
+        // All parts are visible by default (a finished onboarding, tests without it). The onboarding sets them per step.
+        private bool coinsVisible = true, zoneTodosVisible = true;
+        /// <summary>Seconds a toolbar icon blinks when it joins the toolbar ("blinks once").</summary>
+        private const float ToolBlinkSeconds = 1.2f;
+
+        /// <summary>Coin icon, coin count and coins per hour at the upper left ("the coins appear with the first trash").</summary>
+        public bool CoinsVisible => coinsVisible;
+        public void SetCoinsVisible(bool visible)
+        {
+            coinsVisible = visible;
+            if (coinIcon == null) return; // not built yet: Build applies it
+            coinIcon.enabled = visible;
+            coinsText.enabled = visible;
+            rateText.enabled = visible;
+        }
+
+        /// <summary>Current zone name + its to-dos at the upper left (with the clock at the onboarding's to-do step).</summary>
+        public bool ZoneTodosVisible => zoneTodosVisible;
+        public void SetZoneTodosVisible(bool visible)
+        {
+            zoneTodosVisible = visible;
+            if (zoneHeader == null) return;
+            zoneHeader.enabled = visible;
+            zoneTodos.enabled = visible;
+        }
+
+        public bool IsToolVisible(ToolId id) { var t = tools.Find(x => x.id == id); return t != null && t.visible; }
+
+        /// <summary>Number of toolbar icons shown (tests).</summary>
+        public int VisibleToolCount => tools.FindAll(t => t.visible).Count;
+
+        /// <summary>
+        /// Show / hide one toolbar icon. A newly shown icon blinks for ToolBlinkSeconds (blink = true). Hidden icons are
+        /// skipped by the swipe focus and never opened. If the focused icon is hidden, the focus moves to a shown one.
+        /// </summary>
+        public void SetToolVisible(ToolId id, bool visible, bool blink = false)
+        {
+            var t = tools.Find(x => x.id == id);
+            if (t == null) return;
+            bool appeared = visible && !t.visible;
+            t.visible = visible;
+            if (appeared && blink) t.blinkUntil = Time.unscaledTime + ToolBlinkSeconds;
+            if (tools.Count > 0 && tools[0].frame != null) SetFocus(focus); // a hidden focus moves to the nearest shown icon
+        }
+
+        /// <summary>Everything on (end or skip of the onboarding).</summary>
+        public void ShowAllParts()
+        {
+            SetCoinsVisible(true);
+            SetZoneTodosVisible(true);
+            SetClockVisible(true);
+            foreach (var t in tools) t.visible = true;
+            if (tools.Count > 0 && tools[0].frame != null) SetFocus(focus);
+        }
+
         private void Subscribe()
         {
             var core = session.Core;
@@ -343,8 +406,24 @@ namespace RayneoIdle.UI
 
         // ================================================================ runtime
 
+        /// <summary>True while the System onboarding talks: toasts are dropped, not queued (set by OnboardingController).</summary>
+        public bool ToastsMuted
+        {
+            get => toastsMuted;
+            set
+            {
+                if (value && !toastsMuted) { toastQueue.Clear(); toastHideAt = 0; if (toastText != null) toastText.text = ""; } // drop what was waiting
+                toastsMuted = value;
+            }
+        }
+        private bool toastsMuted;
+
+        /// <summary>The toast on screen now ("" = none).</summary>
+        public string ToastShownText => toastText != null ? toastText.text : "";
+
         public void Toast(string message)
         {
+            if (ToastsMuted) return;
             if (Time.unscaledTime < toastHideAt) toastQueue.Enqueue(message);
             else ShowToastNow(message);
         }
@@ -376,12 +455,13 @@ namespace RayneoIdle.UI
             // Trigger: map in view -> hide everything but the toast (head-locked HUD would cover the map).
             if (mainRt.gameObject.activeSelf == mapVisible) mainRt.gameObject.SetActive(!mapVisible);
             // Arrow only, no text (Yaxin): also forced on by onboarding while it asks the user to look right.
-            bool showArrow = map != null && (chestWaiting || ForceMapArrow) && !mapVisible
+            bool showArrow = map != null && (chestWaiting || ForceMapArrow) && !mapVisible && !SuppressMapArrow
                              && Mathf.Repeat(Time.unscaledTime, arrowBlinkSeconds * 2) < arrowBlinkSeconds;
             arrow.enabled = showArrow;
             arrowLabel.text = "";
 
-            labelText.text = tools[focus].label;
+            labelText.text = tools[focus].visible ? tools[focus].label : "";
+            ApplyToolLook(); // blinking icons that just joined the toolbar (P3-W4)
             UpdateClock();
             UpdatePomodoro();
             UpdateZoneTodos();
@@ -391,16 +471,41 @@ namespace RayneoIdle.UI
         /// <summary>Onboarding sets this while it asks the user to turn right to the map.</summary>
         public bool ForceMapArrow { get; set; }
 
+        /// <summary>P3-W4: the System frame leads the head turn with its own arrow, so the HUD arrow stays off.</summary>
+        public bool SuppressMapArrow { get; set; }
+
         /// <summary>Onboarding intro / end card is showing: toolbar, zone list and progress row hide.</summary>
         public bool CardOpen { get; set; }
 
         private void SetFocus(int index)
         {
             focus = Mathf.Clamp(index, 0, tools.Count - 1); // clamped, not wrapped (same as the launcher)
+            // P3-W4: a hidden icon cannot hold the focus -> nearest shown icon (right first, then left).
+            if (!tools[focus].visible)
+            {
+                int right = NextVisible(focus, +1), left = NextVisible(focus, -1);
+                if (right >= 0) focus = right; else if (left >= 0) focus = left;
+            }
+            ApplyToolLook();
+        }
+
+        /// <summary>Next shown icon from `from` in direction `step` (not wrapped), or -1.</summary>
+        private int NextVisible(int from, int step)
+        {
+            for (int i = from + step; i >= 0 && i < tools.Count; i += step) if (tools[i].visible) return i;
+            return -1;
+        }
+
+        private void ApplyToolLook()
+        {
+            bool blinkOff = Mathf.Repeat(Time.unscaledTime, 0.4f) >= 0.2f;
             for (int i = 0; i < tools.Count; i++)
             {
-                tools[i].frame.enabled = i == focus;
-                tools[i].image.color = i == focus ? Color.white : DimIcon;
+                var t = tools[i];
+                bool blinking = t.blinkUntil > Time.unscaledTime;
+                t.frame.enabled = t.visible && i == focus;
+                t.image.enabled = t.visible && !(blinking && blinkOff);
+                t.image.color = i == focus ? Color.white : DimIcon;
             }
         }
 
@@ -409,9 +514,11 @@ namespace RayneoIdle.UI
         {
             switch (action)
             {
-                case GameAction.Prev: SetFocus(focus - 1); return true;
-                case GameAction.Next: SetFocus(focus + 1); return true;
-                case GameAction.Confirm: Activate(tools[focus].id); return true;
+                case GameAction.Prev: { int n = NextVisible(focus, -1); if (n >= 0) SetFocus(n); return true; }
+                case GameAction.Next: { int n = NextVisible(focus, +1); if (n >= 0) SetFocus(n); return true; }
+                case GameAction.Confirm:
+                    if (tools[focus].visible) Activate(tools[focus].id); // nothing shown yet (onboarding): nothing opens
+                    return true;
                 default: return false;
             }
         }

@@ -68,6 +68,15 @@ namespace RayneoIdle.UI
         /// </summary>
         public event Action<int> OnGuidedExploreTap;
 
+        /// <summary>
+        /// Onboarding hook (P3-W4): false = no map view at all (no reticle, taps never go to the map). The opening keeps it
+        /// off until "Which one first, Host?" (the reticle appears for the first time). Default true.
+        /// </summary>
+        public bool AimEnabled { get; set; } = true;
+
+        /// <summary>True while the reticle is on the map (map view). Tests.</summary>
+        public bool InAim => aimMode;
+
         private struct Target
         {
             public Kind kind;
@@ -158,7 +167,7 @@ namespace RayneoIdle.UI
         {
             float now = Time.unscaledTime;
             float angle = AngleToMapCenter();
-            bool blocked = panels.AnyShown || trackingLost;
+            bool blocked = panels.AnyShown || trackingLost || !AimEnabled;
 
             if (!aimMode)
             {
@@ -169,7 +178,7 @@ namespace RayneoIdle.UI
                 }
                 else enterSince = -1f;
             }
-            else if (blocked) ExitAim(trackingLost ? "tracking lost" : "panel shown");
+            else if (blocked) ExitAim(trackingLost ? "tracking lost" : !AimEnabled ? "aim off" : "panel shown");
             else if (angle > exitAngleDeg) ExitAim($"angle {angle:F1}");
 
             if (aimMode) UpdateAim();

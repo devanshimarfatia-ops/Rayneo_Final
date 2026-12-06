@@ -314,7 +314,10 @@ namespace RayneoIdle.UI
         }
 
         /// <summary>For tests / snapshots: show a rarity page.</summary>
-        public void ShowPageForTest(int rarity)
+        public void ShowPageForTest(int rarity) => ShowPage(rarity);
+
+        /// <summary>Show a rarity page (its gray silhouettes): P3-W4 onboarding "the gray silhouettes" line, tests.</summary>
+        public void ShowPage(int rarity)
         {
             pageRarity = Mathf.Clamp(rarity, 0, 2);
             pageFocusIndex = 0;
