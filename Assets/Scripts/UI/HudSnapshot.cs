@@ -140,9 +140,37 @@ namespace RayneoIdle.UI
                 host.Current.Close();
             }
 
+            yield return TrashSequence(session, demo, map, head, cam);
+
             demo.SetActive(false);
             Debug.Log($"{LogTag} DONE");
             Finish();
+        }
+
+        /// <summary>
+        /// P3-W1 trash: empty island, then Demo "Skip 8 hours" three times (16 / 32 / 48 pieces, the last one full =
+        /// exploring paused), then one piece cleared (exploring resumed).
+        /// </summary>
+        private IEnumerator TrashSequence(GameSession session, DemoMode demo, TreasureMapView map, Transform head, Camera cam)
+        {
+            demo.SetTier(0);
+            if (map.GetComponent<TrashView>() == null) map.gameObject.AddComponent<TrashView>();
+            session.Trash.SetPieces(0);
+            head.rotation = Quaternion.Euler(6f, 55f, 0); // look a bit down so the whole map is in the shot
+            yield return null; yield return null; yield return null;
+            Capture(cam, "trash_0h");
+            for (int i = 1; i <= 3; i++)
+            {
+                demo.SkipOffline();
+                yield return null; yield return null;
+                if (i == 3) yield return new WaitForSecondsRealtime(3.5f); // let the queued toasts reach "exploring paused"
+                Capture(cam, $"trash_skip_{i * 8}h");
+            }
+            session.Trash.Clear(session.Trash.FirstOccupied(), Idle.TrashClearer.Player);
+            yield return null; yield return null;
+            yield return new WaitForSecondsRealtime(3f); // "Exploring resumed" toast
+            Capture(cam, "trash_cleared_one");
+            head.rotation = Quaternion.identity;
         }
 
         // Waits until Repeat(t, 2*half) is in the first half (the blink "on" phase), plus a small offset.

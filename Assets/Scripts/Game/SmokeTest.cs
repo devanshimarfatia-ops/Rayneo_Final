@@ -41,6 +41,7 @@ namespace RayneoIdle.Game
             public int chestsWaiting;
             public string spots;
             public long savedUtcMs;
+            public long trashMask;
         }
 
         private static string SnapshotPath => Path.Combine(Application.temporaryCachePath, "smoketest_snapshot.json");
@@ -70,7 +71,8 @@ namespace RayneoIdle.Game
             SaveSystem.Delete(SaveSystem.DemoSlot);
             s.ResetSlot();
             Check("reset: empty", core.State.coins < 0.01 && core.State.coinRateLevel == 0 && cards.State.OwnedDistinct() == 0
-                                  && core.State.chestsWaiting == 0, $"coins {core.State.coins}");
+                                  && core.State.chestsWaiting == 0 && s.Trash.Count == 0,
+                $"coins {core.State.coins}, trash {s.Trash.Count}");
 
             // Tutorial chest
             int area = island.PlaceTutorialChest();
@@ -130,6 +132,8 @@ namespace RayneoIdle.Game
             Check("search: 3 areas full, search stops", core.State.chestsWaiting == 3 && island.State.spots.All(p => p.hasChest)
                 && island.State.searchArea == -1 && core.ChestProgress01 == 0, $"waiting {core.State.chestsWaiting}");
             core.SetDemoTier(0);
+            // 3 chests = 15 game hours at 1800x live -> about 30 pieces of trash (one per 30 min, x demo multiplier).
+            Check("trash: grows live at 1800x", s.Trash.Count >= 28 && s.Trash.Count <= 32 && !s.Trash.IsFull, $"trash {s.Trash.Count}");
 
             // Open a chest
             int ownedBefore = cards.State.OwnedDistinct();
@@ -138,15 +142,72 @@ namespace RayneoIdle.Game
                 && core.State.chestsWaiting == 2 && !island.State.spots[1].hasChest && island.State.searchArea == 1,
                 opened == null ? "null" : string.Join(",", opened.slots.Select(x => x.kind)));
 
+            TrashChecks(s);
+
             // Snapshot for phase 2, then a real exit
             s.Save();
             var snap = new Snapshot
             {
                 coins = core.State.coins, coinRateLevel = core.State.coinRateLevel, cardsOwned = cards.State.OwnedDistinct(),
                 chestsWaiting = core.State.chestsWaiting, spots = SpotsText(s), savedUtcMs = core.State.lastCreditUtcMs,
+                trashMask = s.Trash.State.occupiedMask,
             };
             File.WriteAllText(SnapshotPath, JsonUtility.ToJson(snap));
             Log($"phase 1 snapshot: coins {snap.coins:F4}, level {snap.coinRateLevel}, cards {snap.cardsOwned}, chests {snap.chestsWaiting} {snap.spots}");
+        }
+
+        /// <summary>
+        /// P3-W1 trash rules, driven through Demo "Skip" settles (same code path as offline time, no frames in between):
+        /// regrowth 1 per 30 min, offline cap 24 h = 48 = full, full pauses the chest search (also part-way through a
+        /// settle), one clear resumes it and pays 5, trash saved in the slot.
+        /// Expects: tier 1x, chest search active with a free slot (after "chest: opened").
+        /// </summary>
+        private void TrashChecks(GameSession s)
+        {
+            var core = s.Core;
+            var trash = s.Trash;
+            var cfg = core.Config;
+            Check("trash: wired into IdleCore", trash != null && core.Trash == trash);
+            if (trash == null) return;
+
+            trash.SetPieces(0);
+            core.DemoSkipHours(1.25);
+            Check("trash: regrowth 1 per 30 min (1.25 h -> 2, next in 0.25 h)",
+                trash.Count == 2 && Math.Abs(trash.HoursToNextPiece - 0.25) < 1e-6, $"count {trash.Count}, next {trash.HoursToNextPiece:F4} h");
+
+            trash.SetPieces(0);
+            core.DemoSkipHours(30);
+            Check("trash: offline cap (30 h away pays 24 h -> 48 = full)",
+                trash.Count == cfg.trashCapacity && trash.IsFull && core.TrashBlocksSearch, $"count {trash.Count}");
+
+            // Free a chest slot so the search could run, then 2 h more: no search progress, still 48.
+            int area = -1;
+            for (int i = 0; i < s.Island.State.spots.Count; i++)
+                if (s.Island.State.spots[i].hasChest && !s.Island.State.spots[i].isTutorial) { area = i; break; }
+            if (area >= 0) s.Island.OpenAt(area);
+            core.DemoSkipHours(2);
+            Check("trash: full island pauses exploring", area >= 0 && !core.ChestSlotsFull && core.State.chestSearchHours < 1e-9
+                && trash.Count == cfg.trashCapacity, $"area {area}, search {core.State.chestSearchHours:F4} h, trash {trash.Count}");
+
+            trash.SetPieces(cfg.trashCapacity - 2);
+            core.DemoSkipHours(3);
+            Check("trash: fills part-way through a settle, search stops at full (46 + 3 h -> search 1 h)",
+                trash.IsFull && Math.Abs(core.State.chestSearchHours - 1.0) < 1e-6, $"search {core.State.chestSearchHours:F4} h");
+
+            double before = core.State.coins;
+            int slot = trash.FirstOccupied();
+            double paid = trash.Clear(slot, Idle.TrashClearer.Player);
+            Check("trash: clear one pays 5, island no longer full",
+                Math.Abs(paid - cfg.trashCoinsPerUnit) < 1e-9 && Math.Abs(core.State.coins - before - paid) < 1e-6
+                && trash.Count == cfg.trashCapacity - 1 && !core.TrashBlocksSearch && !trash.IsOccupied(slot), $"paid {paid}, trash {trash.Count}");
+            core.DemoSkipHours(0.25);
+            Check("trash: exploring resumes after one clear", Math.Abs(core.State.chestSearchHours - 1.25) < 1e-6
+                && trash.Count == cfg.trashCapacity - 1, $"search {core.State.chestSearchHours:F4} h, trash {trash.Count}");
+
+            s.Save();
+            var loaded = SaveSystem.Load(s.Slot);
+            Check("trash: saved in the slot", loaded?.trash != null && loaded.trash.occupiedMask == trash.State.occupiedMask
+                && Math.Abs(loaded.trash.growHours - 0.25) < 1e-6, loaded?.trash == null ? "no trash block" : $"mask {loaded.trash.occupiedMask}");
         }
 
         private IEnumerator Phase2(GameSession s)
@@ -164,20 +225,24 @@ namespace RayneoIdle.Game
                 && core.State.chestsWaiting == snap.chestsWaiting && SpotsText(s) == snap.spots
                 && core.State.coins >= snap.coins - 0.001,
                 $"coins {core.State.coins:F4} vs {snap.coins:F4}, spots {SpotsText(s)} vs {snap.spots}");
+            Check("relaunch: trash kept (same slots, a few seconds away grow nothing)",
+                s.Trash.State.occupiedMask == snap.trashMask && info.trashGrown == 0, $"trash {s.Trash.Count}, grown {info.trashGrown}");
 
             // Demo slot on / off
             var demo = FindObjectOfType<DemoMode>();
             if (demo == null) { Fail("demo", "no DemoMode"); yield break; }
             double mainCoins = core.State.coins;
             demo.SetActive(true);
-            Check("demo: on = fresh demo slot", demo.IsActive && s.IsDemoSlot && core.State.coins < 0.01, $"coins {core.State.coins}");
+            Check("demo: on = fresh demo slot", demo.IsActive && s.IsDemoSlot && core.State.coins < 0.01 && s.Trash.Count == 0,
+                $"coins {core.State.coins}, trash {s.Trash.Count}");
             demo.SetTier(1);
             Check("demo: badge 60x DEMO", demo.BadgeText == "60x DEMO", demo.BadgeText);
             yield return new WaitForSecondsRealtime(1f);
             Check("demo: 60x income", core.State.coins > 1.5 && core.State.coins < 2.5, $"{core.State.coins:F3} after ~1 s"); // 100/h x 60 = 1.67/s
             demo.SetActive(false);
             Check("demo: off = main slot back, tier 1x", !demo.IsActive && !s.IsDemoSlot && core.DemoTier == 0
-                && core.State.coins >= mainCoins - 0.001 && core.State.coinRateLevel == snap.coinRateLevel, $"coins {core.State.coins:F4}");
+                && core.State.coins >= mainCoins - 0.001 && core.State.coinRateLevel == snap.coinRateLevel
+                && s.Trash.State.occupiedMask == snap.trashMask, $"coins {core.State.coins:F4}, trash {s.Trash.Count}");
         }
 
         private static string SpotsText(GameSession s) =>
