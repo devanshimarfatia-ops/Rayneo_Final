@@ -160,6 +160,8 @@ namespace RayneoIdle.Onboarding
             Check("piece 1 cleared: +5 coins, the coins appear, \"There were 5 coins\"", ob.CurrentLineId == "ct01" && hud.CoinsVisible
                 && Math.Abs(session.Core.State.coins - coins0 - 5) < 0.6, $"{ob.CurrentLineId} +{session.Core.State.coins - coins0:F2}");
             Shot("ob_10_first_coins");
+            Check("the System talks at the top of the map view: the map info row hides under it", sys.CurrentLayout == SystemLineView.Layout.MapTop
+                && hud.MapInfoForTest == "", $"'{hud.MapInfoForTest}'");
             yield return Send(GameAction.Confirm);
             Check("pieces 2-3: the face waits with a count hint", ob.CurrentLineId == "" && sys.CurrentHint == "2 more", $"'{sys.CurrentHint}'");
             yield return ClearNearestTrash(session);
@@ -217,21 +219,43 @@ namespace RayneoIdle.Onboarding
             int fresh = pack != null ? pack.Count(c => c.isNew) : -1;
             bool dupLast = pack != null && pack.Count == 5 && !pack[4].isNew && pack[4].cardIndex == session.Cards.State.tutorialChestCard;
             Check("tutorial pack: 4 new cards + 1 duplicate of the chest's card (last)", fresh == 4 && dupLast, $"new {fresh}, dup last {dupLast}");
-            Check("P3-D3: chest 500 + duplicate 50 + trash 15 pays coin rate level 1 (500)",
+            Check("P3-D3: chest 500 + duplicate 50 + trash 15 pays coin rate level 1 (15)",
                 session.Core.State.coins >= session.Core.NextUpgradeCost(Idle.UpgradeKind.CoinRate), $"coins {session.Core.State.coins:F0}");
             Check("\"Records left behind\": the Collection icon joins the toolbar", ob.CurrentLineId == "pk02" && hud.IsToolVisible(MainHud.ToolId.Collection)
                 && hud.VisibleToolCount == 1);
             yield return new WaitForSecondsRealtime(1.6f);
             Shot("ob_16_pack_cards");
+            Check("P3-D3 + cheap early levels: the tutorial pays coin rate Lv 1 and more (>= Lv 1 + Lv 2 + Lv 3)",
+                session.Core.State.coins + 15 >= session.Config.UpgradeCost(Idle.UpgradeKind.CoinRate, 1)
+                + session.Config.UpgradeCost(Idle.UpgradeKind.CoinRate, 2) + session.Config.UpgradeCost(Idle.UpgradeKind.CoinRate, 3),
+                $"coins {session.Core.State.coins:F0}");
             yield return Page("pk03");
             yield return Page("pk04");
-            yield return Send(GameAction.Confirm);
-            Check("Collection opened while the map is in view (suspended): the face asks to turn back", ob.CurrentLineId == ""
-                && sys.CurrentHint == "Turn back to face forward" && host.Current is CollectionPanel && !host.AnyShown, $"'{sys.CurrentHint}'");
+            // Device test 1: back on the main view the Collection is NOT opened for the player; the System asks for it.
+            yield return Page("pk04a");
+            Check("\"Open the Collection\": nothing opens by itself; the reward window waits for its own tap",
+                host.Current is RewardWindow && host.AnyOpen && hud.PointedTool == MainHud.ToolId.Collection && !ob.IsPage
+                && sys.CurrentHint == "Tap to continue", $"{host.Current?.Name} '{sys.CurrentHint}'");
+            yield return Send(GameAction.Confirm);   // closes the reward window (pack opened, all shown)
+            yield return Frames(2);
+            Check("reward window closed with the map in view: no panel opens, the face asks to turn back",
+                !host.AnyOpen && ob.CurrentLineId == "pk04a" && sys.CurrentHint == "Turn back to face forward", $"'{sys.CurrentHint}'");
             head.rotation = Quaternion.identity;
-            yield return WaitFor(() => ob.CurrentLineId == "pk05", 3f);
-            Check("\"The gray silhouettes\": the Collection opens", host.Current is CollectionPanel && host.AnyShown);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Check("facing forward: the Collection icon blinks with the arrow over it, \"Tap to open\" (still not opened)",
+                !host.AnyOpen && hud.FocusedTool == MainHud.ToolId.Collection && sys.CurrentHint == "Tap to open", $"'{sys.CurrentHint}'");
+            Shot("ob_16b_open_collection_arrow");
+            yield return Send(GameAction.Confirm);   // the toolbar opens the Collection
+            yield return Frames(2);
+            Check("tap on the icon opens the Collection -> \"The gray silhouettes\" on a rarity page", host.Current is CollectionPanel
+                && host.AnyShown && ob.CurrentLineId == "pk05" && hud.PointedTool == null, $"{ob.CurrentLineId}");
             Shot("ob_17_collection_silhouettes");
+            var collection = host.Get<CollectionPanel>();
+            int focusBefore = collection.PageFocusForTest;
+            yield return Send(GameAction.Next);
+            yield return Send(GameAction.Next);
+            Check("while the System talks in the Collection, swipes move the card focus (the page stays)",
+                ob.CurrentLineId == "pk05" && collection.PageFocusForTest == focusBefore + 2, $"focus {focusBefore} -> {collection.PageFocusForTest}");
             yield return Page("pk06");
             yield return Send(GameAction.Back);
             Check("double tap with a panel open closes it, never the skip prompt", !ob.SkipPromptShown);
@@ -253,8 +277,8 @@ namespace RayneoIdle.Onboarding
             yield return HudSnapshot.AimAt(map, head, UpgradeSidebar.BoxRectTexels(Idle.UpgradeKind.CoinRate).center);
             yield return Send(GameAction.Confirm);
             yield return Frames(2);
-            Check("aim + tap on the coin-rate box buys level 1 (500)", session.Core.UpgradeLevel(Idle.UpgradeKind.CoinRate) == 1
-                && Math.Abs(before - session.Core.State.coins - 500) < 0.5 && ob.CurrentLineId == "up04", $"{ob.CurrentLineId}");
+            Check("aim + tap on the coin-rate box buys level 1 (15, cheap early level)", session.Core.UpgradeLevel(Idle.UpgradeKind.CoinRate) == 1
+                && Math.Abs(before - session.Core.State.coins - 15) < 0.5 && ob.CurrentLineId == "up04", $"{ob.CurrentLineId}");
             Shot("ob_19_first_upgrade");
             yield return Page("up05");
             Check("\"Still in the Wilderness Age\": the Buildings box appears", map.GetComponent<BuildingsBox>().Visible);
@@ -270,10 +294,21 @@ namespace RayneoIdle.Onboarding
             head.rotation = Quaternion.identity;
             yield return WaitFor(() => ob.CurrentLineId == "wz03", 3f);
             Check("turned back: \"Let's set something up\" in the center", ob.CurrentLineId == "wz03" && sys.CurrentLayout == SystemLineView.Layout.Center);
-            yield return Page("wz04");
+            yield return Page("wz04a");
             var anchors = host.Get<AnchorPanel>();
-            Check("the Anchors icon joins, the name list opens", hud.IsToolVisible(MainHud.ToolId.Anchors) && host.Current == anchors && anchors.InNameView);
-            yield return new WaitForSecondsRealtime(1.3f); // new toolbar icons blink for 1.2 s
+            Check("\"Open Anchors\": the icon joins and is pointed at, nothing opens by itself",
+                hud.IsToolVisible(MainHud.ToolId.Anchors) && !host.AnyOpen && hud.PointedTool == MainHud.ToolId.Anchors && !ob.IsPage,
+                $"{host.Current?.Name} open {host.AnyOpen}");
+            yield return new WaitForSecondsRealtime(0.5f);
+            Check("focus not on Anchors yet: \"Swipe to Anchors\"", hud.FocusedTool != MainHud.ToolId.Anchors && sys.CurrentHint == "Swipe to Anchors",
+                $"{hud.FocusedTool} '{sys.CurrentHint}'");
+            Shot("ob_20b_open_anchors_arrow");
+            for (int i = 0; i < 3 && hud.FocusedTool != MainHud.ToolId.Anchors; i++) yield return Send(GameAction.Prev);
+            Check("swiped to Anchors: \"Tap to open\"", hud.FocusedTool == MainHud.ToolId.Anchors && sys.CurrentHint == "Tap to open", $"'{sys.CurrentHint}'");
+            yield return Send(GameAction.Confirm);
+            yield return Frames(2);
+            Check("tap opens Anchors from the toolbar -> the name list, \"What do you usually do\"", host.Current == anchors && anchors.InNameView
+                && ob.CurrentLineId == "wz04" && hud.PointedTool == null, $"{ob.CurrentLineId}");
             Shot("ob_21_zone_names");
             yield return Page("wz05");
             yield return Send(GameAction.Next);
@@ -282,7 +317,17 @@ namespace RayneoIdle.Onboarding
             yield return Send(GameAction.Confirm);   // Place anchor here (no anchor system here: "not available")
             Check("\"Place anchor here\" tapped -> \"Saved!\"", ob.CurrentLineId == "wz07");
             Shot("ob_22_zone_saved");
-            yield return Send(GameAction.Confirm);
+            yield return Page("wz08");
+            Check("after the first anchor: \"Double-tap to go back\", waits with Anchors open", !ob.IsPage && host.Current == anchors
+                && anchors.InSlotView && sys.CurrentLine == "Double-tap to go back.", $"{sys.CurrentLine}");
+            Shot("ob_22b_double_tap_back");
+            yield return Send(GameAction.Back);   // slot view -> the three boxes
+            Check("one double tap: back at the three boxes, \"Double-tap again\"; slots 2 and 3 show only Empty",
+                host.Current == anchors && host.AnyOpen && !anchors.InSlotView && sys.CurrentHint == "Double-tap again"
+                && anchors.BoxesForTest.EndsWith("|/Empty|/Empty") && !anchors.BoxesForTest.StartsWith("/"),
+                $"'{sys.CurrentHint}' {anchors.BoxesForTest}");
+            Shot("ob_22c_anchor_boxes_empty");
+            yield return Send(GameAction.Back);   // closes Anchors -> the to-do step
             yield return Frames(3);
 
             // ---- To-do (Editor: the voice screen returns a to-do at once) ----
@@ -384,8 +429,8 @@ namespace RayneoIdle.Onboarding
                 ob.CurrentLineId == "rs01" && hud.IsToolVisible(MainHud.ToolId.Collection) && hud.VisibleToolCount == 1
                 && !map.GetComponent<UpgradeSidebar>().Visible);
             yield return Send(GameAction.Confirm);
-            Check("then the upgrade step again (sidebar appears; a short save is topped up to 500)", ob.CurrentLineId == "up01"
-                && map.GetComponent<UpgradeSidebar>().Visible && session.Core.State.coins >= 499.9, $"{ob.CurrentLineId} coins {session.Core.State.coins:F0}");
+            Check("then the upgrade step again (sidebar appears; a short save is topped up to the Lv 1 price, 15)", ob.CurrentLineId == "up01"
+                && map.GetComponent<UpgradeSidebar>().Visible && session.Core.State.coins >= 14.9, $"{ob.CurrentLineId} coins {session.Core.State.coins:F0}");
             ob.Skip();
             yield return Frames(2);
             Check("resume: skip from there finishes", !ob.Active && session.Data.onboardingDone);
@@ -503,8 +548,37 @@ namespace RayneoIdle.Onboarding
             Check("explore: Auto box shows its price", autoBox.Offered && autoBox.TextForTest == "Auto|1,000", autoBox.TextForTest);
             if (area < 0) yield break;
 
+            // Device test 1: a tap on empty land right next to a piece of trash (a missed trash tap) starts no trip,
+            // the Player keeps waiting and the map row still says "Tap a ? to explore".
+            session.Trash.SetPieces(1);
+            yield return Frames(3);
+            var piece = map.GetComponent<TrashView>().Items.FirstOrDefault(i => i.image != null);
+            bool aimedEmpty = false;
+            if (piece != null)
+            {
+                foreach (var off in new[] { new Vector2(6, 0), new Vector2(-6, 0), new Vector2(0, 6), new Vector2(0, -6), new Vector2(7, 3), new Vector2(-7, -3) })
+                {
+                    var spot = piece.center + off;
+                    if (!TreasureMapView.IsOnLand(spot, 1f)) continue;
+                    yield return HudSnapshot.AimAt(map, head, spot);
+                    yield return Frames(2);
+                    if (aim.HoverNameForTest == "empty") { aimedEmpty = true; break; }
+                }
+            }
+            if (aimedEmpty) yield return Send(GameAction.Confirm);
+            yield return Frames(2);
+            Check("explore: a tap on empty land next to trash (missed trash tap) starts no trip; the Player waits, 'Tap a ? to explore'",
+                aimedEmpty && !core.State.tripActive && !core.SearchRunning && session.Island.State.searchArea < 0 && map.StatusText == "Tap a ? to explore",
+                $"aimed empty {aimedEmpty}, trip {core.State.tripActive}, status '{map.StatusText}'");
+            Shot("ob_412b_explore_missed_trash_no_trip");
+            session.Trash.SetPieces(0);
+            yield return new WaitForSecondsRealtime(1.6f); // result hint fades
+
             yield return HudSnapshot.AimAt(map, head, map.AreaRectTexels(area).center);
             Shot("ob_413_explore_aim");
+            Check("map view: clock, coins and zone shown on the map (row above it), same clock as the HUD",
+                hud.MapInfoForTest.StartsWith(hud.ClockShownText + "|") && hud.MapInfoForTest.Split('|')[1].Length > 0,
+                $"'{hud.MapInfoForTest}'");
             yield return Send(GameAction.Confirm);
             Check("explore: aim at a ? + tap sends the Player there", core.State.tripActive && core.SearchRunning
                 && session.Island.State.searchArea == area && !host.AnyOpen, $"trip {core.State.tripActive}, area {session.Island.State.searchArea}");

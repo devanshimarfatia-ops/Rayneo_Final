@@ -120,8 +120,8 @@ namespace RayneoIdle.Game
 
             // Upgrade
             double beforeUpgrade = core.State.coins;
-            Check("upgrade: Coin Rate 1 costs 500 -> 110/h", core.TryBuyCoinRate() && core.State.coinRateLevel == 1
-                && Math.Abs(core.CoinsPerHour - 110) < 0.01 && Math.Abs(beforeUpgrade - core.State.coins - 500) < 0.01,
+            Check("upgrade: Coin Rate 1 costs 15 (cheap early level) -> 110/h", core.TryBuyCoinRate() && core.State.coinRateLevel == 1
+                && Math.Abs(core.CoinsPerHour - 110) < 0.01 && Math.Abs(beforeUpgrade - core.State.coins - 15) < 0.01,
                 $"{core.CoinsPerHour}/h, paid {beforeUpgrade - core.State.coins:F2}");
 
             // P3-W5 manual exploration: the end of the onboarding opens exploring, but the Player waits for a tap.
@@ -301,16 +301,22 @@ namespace RayneoIdle.Game
             var cfg = core.Config;
             const Idle.UpgradeKind C = Idle.UpgradeKind.CoinRate, E = Idle.UpgradeKind.Exploration, L = Idle.UpgradeKind.Luck;
 
-            // Economy Design tab 4 (levels 1-12 table).
+            // Device test 1 (2026-12-06): cheap early levels (IdleConfig *EarlyCosts, placeholder), then the v2 curve one
+            // level later (Economy Design tab 4 levels 1-12 shift to levels 5-16).
             double[] got =
             {
                 cfg.UpgradeCost(C, 1), cfg.UpgradeCost(C, 2), cfg.UpgradeCost(C, 3), cfg.UpgradeCost(C, 12),
                 cfg.UpgradeCost(E, 1), cfg.UpgradeCost(E, 2), cfg.UpgradeCost(E, 6), cfg.UpgradeCost(E, 12),
                 cfg.UpgradeCost(L, 1), cfg.UpgradeCost(L, 3), cfg.UpgradeCost(L, 4), cfg.UpgradeCost(L, 12),
             };
-            double[] want = { 500, 730, 1050, 29790, 800, 1200, 6080, 69200, 1000, 2560, 4100, 175920 };
-            Check("upgrade: v2 prices (Economy.xlsx Upgrades sheet: coin rate 500 / 730 / 1,050 .. 29,790; exploration 800 .. 69,200; luck 1,000 .. 175,920)",
+            double[] want = { 15, 40, 100, 6740, 20, 60, 1200, 13670, 30, 200, 440, 26840 };
+            Check("upgrade: early prices then the v2 curve (coin rate 15 / 40 / 100 .. L12 6,740; exploration 20 / 60 .. L6 1,200 .. L12 13,670; luck 30 .. L3 200 / L4 440 .. L12 26,840)",
                 got.SequenceEqual(want), string.Join(",", got));
+            Check("upgrade: the early table joins the old curve (level 5 = old level 1: 500 / 800 / 1,000; level 6 = old level 2: 730 / 1,200 / 1,600; Pet keeps 500 / 750)",
+                cfg.UpgradeCost(C, 5) == 500 && cfg.UpgradeCost(E, 5) == 800 && cfg.UpgradeCost(L, 5) == 1000
+                && cfg.UpgradeCost(C, 6) == 730 && cfg.UpgradeCost(E, 6) == 1200 && cfg.UpgradeCost(L, 6) == 1600
+                && cfg.UpgradeCost(Idle.UpgradeKind.Pet, 1) == 500 && cfg.UpgradeCost(Idle.UpgradeKind.Pet, 2) == 750,
+                $"{cfg.UpgradeCost(C, 5)}/{cfg.UpgradeCost(C, 6)}, {cfg.UpgradeCost(E, 5)}/{cfg.UpgradeCost(E, 6)}, {cfg.UpgradeCost(L, 5)}/{cfg.UpgradeCost(L, 6)}");
 
             double c59 = cfg.UpgradeCost(C, 59), c60 = cfg.UpgradeCost(C, 60);
             Check("upgrade: no level cap (level 60 has a price above level 59)", !double.IsInfinity(c60) && !double.IsNaN(c60) && c60 > c59,
@@ -331,21 +337,21 @@ namespace RayneoIdle.Game
 
             // Not enough coins: nothing spent, no level.
             double keepCoins = core.State.coins;
-            core.State.coins = 999;
-            bool refused = !core.TryBuyUpgrade(L) && core.State.luckLevel == 0 && Math.Abs(core.State.coins - 999) < 1e-9;
-            Check("upgrade: too few coins (999 < luck 1,000) buys nothing", refused, $"coins {core.State.coins}, luck {core.State.luckLevel}");
+            core.State.coins = 29;
+            bool refused = !core.TryBuyUpgrade(L) && core.State.luckLevel == 0 && Math.Abs(core.State.coins - 29) < 1e-9;
+            Check("upgrade: too few coins (29 < luck 30) buys nothing", refused, $"coins {core.State.coins}, luck {core.State.luckLevel}");
 
             // Buy one level of each with exactly enough coins.
             int events = 0;
             System.Action<Idle.UpgradeKind, int> count = (k, lv) => events++;
             core.OnUpgraded += count;
             double rateBefore = core.CoinsPerHour;
-            core.State.coins = cfg.UpgradeCost(C, 2) + cfg.UpgradeCost(E, 1) + cfg.UpgradeCost(L, 1); // 730 + 800 + 1,000
+            core.State.coins = cfg.UpgradeCost(C, 2) + cfg.UpgradeCost(E, 1) + cfg.UpgradeCost(L, 1); // 40 + 20 + 30
             bool okC = core.TryBuyUpgrade(C), okE = core.TryBuyUpgrade(E);
             double rateAfterE = core.CoinsPerHour;
             bool okL = core.TryBuyUpgrade(L);
             core.OnUpgraded -= count;
-            Check("upgrade: one tap each buys one level, spends the exact price (2,530 -> 0)",
+            Check("upgrade: one tap each buys one level, spends the exact price (90 -> 0)",
                 okC && okE && okL && events == 3 && core.State.coinRateLevel == 2 && core.State.explorationLevel == 1
                 && core.State.luckLevel == 1 && Math.Abs(core.State.coins) < 1e-6,
                 $"levels {core.State.coinRateLevel}/{core.State.explorationLevel}/{core.State.luckLevel}, coins {core.State.coins:F2}, events {events}");
