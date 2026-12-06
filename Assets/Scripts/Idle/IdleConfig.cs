@@ -40,6 +40,19 @@ namespace RayneoIdle.Idle
         /// <summary>Luck level 1 price.</summary>
         public double luckBaseCost = 1000;
         public double luckCostGrowth = 1.6;
+
+        // ---------- Cheap early levels (device test 1, Yaxin 2026-12-06: "first upgrades cheaper, early levels ramp up slowly") ----------
+        // PLACEHOLDER until the economy re-tune (Economy.xlsx still has the plain curve). Level L <= table length costs
+        // table[L-1]; the last entry equals the base cost, and from there the old curve continues one level later:
+        // level L > n costs ROUND(baseCost x growth^(L-n), -1) (coin rate: ... 220, 500, 730, 1,050 ...).
+        // Empty table = the plain curve from level 1 (base x growth^(L-1)). Effects per level are unchanged.
+        // P3-D3 still holds: the tutorial (chest 500 + duplicate 50 + trash 15) pays level 1 and several more.
+        /// <summary>Coin rate prices of levels 1..5 (placeholder): 15 / 40 / 100 / 220 / 500, then x1.45 per level.</summary>
+        public double[] coinRateEarlyCosts = { 15, 40, 100, 220, 500 };
+        /// <summary>Exploration prices of levels 1..5 (placeholder, coin rate table x1.6 rounded): 20 / 60 / 160 / 350 / 800, then x1.5.</summary>
+        public double[] explorationEarlyCosts = { 20, 60, 160, 350, 800 };
+        /// <summary>Luck prices of levels 1..5 (placeholder, coin rate table x2): 30 / 80 / 200 / 440 / 1,000, then x1.6.</summary>
+        public double[] luckEarlyCosts = { 30, 80, 200, 440, 1000 };
         /// <summary>
         /// Luck effect: the "coins" chest slot weight x this per level (never 0, so the worst chest is still 3 coin
         /// rewards). The freed weight goes to cards and packs (luckFreedToCardShare to cards, the rest to packs).
@@ -262,25 +275,31 @@ namespace RayneoIdle.Idle
         public double CoinsPerHourAt(int coinRateLevel) => baseCoinsPerHour + coinRateBonusPerLevel * Math.Max(0, coinRateLevel);
 
         /// <summary>
-        /// Price of level <paramref name="level"/> (1-based) of an upgrade = ROUND(base x growth^(L-1), -1).
-        /// No cap: every level has a price (coin rate 500 / 730 / 1,050, exploration 800 / 1,200 / 1,800,
-        /// luck 1,000 / 1,600 / 2,560 ...).
+        /// Price of level <paramref name="level"/> (1-based) of an upgrade. No cap: every level has a price.
+        /// Levels inside the early table (coinRateEarlyCosts ...) cost the table entry; after it the curve
+        /// ROUND(base x growth^(L-n), -1) continues (n = table length; no table: n = 1, the plain v2 curve).
+        /// Coin rate 15 / 40 / 100 / 220 / 500 / 730 / 1,050, exploration 20 / 60 / 160 / 350 / 800 / 1,200,
+        /// luck 30 / 80 / 200 / 440 / 1,000 / 1,600 ...; Pet (no table) 500 / 750 / 1,130.
         /// </summary>
         public double UpgradeCost(UpgradeKind kind, int level)
         {
             double baseCost, growth;
+            double[] early;
             switch (kind)
             {
-                case UpgradeKind.Exploration: baseCost = explorationBaseCost; growth = explorationCostGrowth; break;
-                case UpgradeKind.Luck: baseCost = luckBaseCost; growth = luckCostGrowth; break;
-                case UpgradeKind.Pet: baseCost = petUpgradeBaseCost; growth = petUpgradeCostGrowth; break; // placeholder
-                default: baseCost = coinRateBaseCost; growth = coinRateCostGrowth; break;
+                case UpgradeKind.Exploration: baseCost = explorationBaseCost; growth = explorationCostGrowth; early = explorationEarlyCosts; break;
+                case UpgradeKind.Luck: baseCost = luckBaseCost; growth = luckCostGrowth; early = luckEarlyCosts; break;
+                case UpgradeKind.Pet: baseCost = petUpgradeBaseCost; growth = petUpgradeCostGrowth; early = null; break; // placeholder
+                default: baseCost = coinRateBaseCost; growth = coinRateCostGrowth; early = coinRateEarlyCosts; break;
             }
-            double raw = baseCost * Math.Pow(growth, Math.Max(1, level) - 1);
+            level = Math.Max(1, level);
+            int n = early != null && early.Length > 0 ? early.Length : 1;
+            if (early != null && level <= early.Length) return early[level - 1];
+            double raw = baseCost * Math.Pow(growth, level - n);
             return Math.Round(raw / upgradeCostRounding, MidpointRounding.AwayFromZero) * upgradeCostRounding;
         }
 
-        /// <summary>Cost to buy Coin Rate level <paramref name="level"/> (1-based). Matches ROUND(500*1.45^(L-1), -1) in Economy.xlsx.</summary>
+        /// <summary>Cost to buy Coin Rate level <paramref name="level"/> (1-based): the early table, then ROUND(500*1.45^(L-5), -1).</summary>
         public double CoinRateCost(int level) => UpgradeCost(UpgradeKind.CoinRate, level);
 
         /// <summary>Game hours of searching to find one chest at an exploration level (5 h x 0.92^L, never 0).</summary>
