@@ -35,6 +35,9 @@ namespace RayneoIdle.Save
         /// <summary>Character looks and pet: equipped + bought (Profile tool).</summary>
         public Profile.ProfileState profile = new Profile.ProfileState();
 
+        /// <summary>Trash on the island (P3-W1): occupied map slots + regrowth progress. Missing in old saves = empty island.</summary>
+        public TrashState trash = new TrashState();
+
         /// <summary>Pomodoro timer (running phase, end time, cycle), so it survives pause / restart.</summary>
         public Pomodoro.PomodoroState pomodoro = new Pomodoro.PomodoroState();
 

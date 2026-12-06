@@ -64,6 +64,18 @@ namespace RayneoIdle.Idle
         /// </summary>
         public bool SearchPaused { get; set; }
 
+        /// <summary>
+        /// Trash on the island (P3-W1). Set by GameSession after construction; null = no trash (tests, aim scene).
+        /// Every credited game hour also drives its regrowth, and a full island pauses the chest search.
+        /// </summary>
+        public TrashSystem Trash { get; set; }
+
+        /// <summary>Trigger: true while the island is full of trash; chest search pauses until one piece is cleared.</summary>
+        public bool TrashBlocksSearch => Trash != null && Trash.IsFull;
+
+        /// <summary>True while live exploring stands still (trash errand running, or the island is full of trash).</summary>
+        public bool ExploringPaused => SearchPaused || TrashBlocksSearch;
+
         /// <summary>0..1 progress of the next chest. 0 while all slots are full or search is off.</summary>
         public double ChestProgress01 =>
             State.chestSearchActive && !ChestSlotsFull ? State.chestSearchHours / Config.chestDiscoveryHours : 0;
@@ -153,13 +165,18 @@ namespace RayneoIdle.Idle
             return coins;
         }
 
-        /// <summary>Pays passive coins and advances chest search for the given game hours.</summary>
+        /// <summary>
+        /// Pays passive coins, grows trash and advances chest search for the given game hours.
+        /// Trash first: if the island fills up inside this span, the search only gets the hours before it was full
+        /// (P3-W1: a full island pauses exploring, also part-way through an offline settle).
+        /// </summary>
         private void AdvanceGameHours(double gameHours, CoinSource source, out double coins, out int chestsFound, bool searchToo = true)
         {
             coins = CoinsPerHour * gameHours;
             State.coins += coins;
             State.totalCoinsEarned += coins;
-            chestsFound = searchToo ? AdvanceChestSearch(gameHours) : 0;
+            double searchHours = Trash != null ? Trash.Advance(gameHours) : gameHours;
+            chestsFound = searchToo ? AdvanceChestSearch(searchHours) : 0;
         }
 
         // =====================================================================

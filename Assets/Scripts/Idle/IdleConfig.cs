@@ -75,12 +75,30 @@ namespace RayneoIdle.Idle
         /// </summary>
         public double pomodoroMaxDemoSpeed = 60;
 
-        // ---------- Trash (prototype, Yaxin 2026-11-22) ----------
+        // ---------- Trash (P3-W1, GDD 5.2; Economy tab: 48 a day, 5 coins each) ----------
         /// <summary>
-        /// Coins per trash unit cleared (a 4-layer pile pays 4x). Placeholder until the economy sheet has trash:
+        /// Coins per trash piece cleared (a 4-piece pile pays 4x), whoever clears it (player or pet).
         /// 48 trash a day (one per 30 min) x 5 = 240 coins, about 2.4 h of base passive income.
         /// </summary>
         public double trashCoinsPerUnit = 5;
+
+        /// <summary>
+        /// Regrowth trigger: one piece of trash turns up per this many game hours (0.5 = 30 min), live and offline.
+        /// Live time counts x the demo multiplier; offline / pause time counts 1x, capped at offlineCapHours.
+        /// </summary>
+        public double trashGrowHours = 0.5;
+
+        /// <summary>
+        /// Full island = this many pieces (48 = 24 h x 2 per hour = the offline cap made visible). At this count
+        /// regrowth stops and exploring (chest search) pauses until one piece is cleared. Max 63 (slots fit in a long).
+        /// </summary>
+        public int trashCapacity = 48;
+
+        /// <summary>
+        /// Pieces on the island when the onboarding opening starts (P3-D4: 48, exploring resumes after the first 3).
+        /// Used by the System-led onboarding (P3-W4); a fresh save before that starts with an empty island.
+        /// </summary>
+        public int trashStartPieces = 48;
 
         // ---------- Chests (island search) ----------
         /// <summary>Max chests waiting on the island (one per chest area). Search stops when all are full.</summary>

@@ -18,6 +18,8 @@ namespace RayneoIdle.Game
     /// - OnApplicationPause(true) (startTodo, screen off, glasses off): credit, save.
     /// - OnApplicationPause(false): settle the pause silently (Resume), no toast.
     /// - OnApplicationQuit: save. A system kill skips this; the last pause/autosave save is used instead.
+    /// Trash (P3-W1) rides on the same settles: Core.Trash grows one piece per 30 game min inside every Tick / Settle,
+    /// so time away (capped at 24 h) also fills the island; LaunchSettleInfo reports the pieces that turned up.
     /// </summary>
     [DefaultExecutionOrder(-100)] // before UI scripts, so Core exists in their Awake/OnEnable
     public class GameSession : MonoBehaviour
@@ -43,6 +45,8 @@ namespace RayneoIdle.Game
         public IdleCore Core { get; private set; }
         public CardSystem Cards { get; private set; }
         public IslandMap Island { get; private set; }
+        /// <summary>Trash on the island (P3-W1). Grows through Core's Tick / Settle, saved in Data.trash.</summary>
+        public TrashSystem Trash { get; private set; }
         /// <summary>Character looks + pet shop (Profile tool).</summary>
         public RayneoIdle.Profile.ProfileSystem Profile { get; private set; }
         /// <summary>Pomodoro focus timer (toolbar tool). Ticked here, saved in Data.pomodoro.</summary>
@@ -82,6 +86,10 @@ namespace RayneoIdle.Game
 
             IGameRandom random = randomSeed != 0 ? new SystemGameRandom(randomSeed) : new SystemGameRandom();
             Core = new IdleCore(config, Data.idle, new SystemGameClock());
+            // Trash has its own random source so trash rolls never shift seeded card / chest rolls in tests.
+            Data.trash ??= new TrashState();
+            Trash = new TrashSystem(Core, Data.trash, randomSeed != 0 ? new SystemGameRandom(randomSeed + 1) : new SystemGameRandom());
+            Core.Trash = Trash; // regrowth runs inside every Tick / Settle (also the launch settle below)
             Cards = new CardSystem(Core, CardCatalog.CreateMvp(), Data.cards, random);
             Island = new IslandMap(Core, Cards, Data.island, random);
             Profile = new RayneoIdle.Profile.ProfileSystem(Core, Data.profile);
@@ -139,6 +147,7 @@ namespace RayneoIdle.Game
             bool hadSave = !IsFreshSave;
             double before = Core.State.coins;
             int chestsBefore = Core.State.chestsWaiting;
+            int trashBefore = Trash.Count;
             long lastCredit = Core.State.lastCreditUtcMs;
 
             // Trigger: launch after a real exit. A focus session still running when the app closed ends early at
@@ -154,10 +163,13 @@ namespace RayneoIdle.Game
                 hadSave = hadSave,
                 coins = Core.State.coins - before,
                 chestsFound = Core.State.chestsWaiting - chestsBefore,
+                trashGrown = Trash.Count - trashBefore,
+                trashFull = Trash.IsFull,
                 awaySeconds = lastCredit == 0 ? 0 : Math.Max(0, (Core.Clock.UtcNowMs - lastCredit) / 1000.0),
             };
             Debug.Log($"{LogTag} launch slot {Slot}, fresh={IsFreshSave}, away {LastLaunchSettle.awaySeconds:F0}s, " +
-                      $"+{LastLaunchSettle.coins:F10} coins, +{LastLaunchSettle.chestsFound} chests");
+                      $"+{LastLaunchSettle.coins:F10} coins, +{LastLaunchSettle.chestsFound} chests, " +
+                      $"+{LastLaunchSettle.trashGrown} trash ({Trash.Count}/{Trash.Capacity})");
             if (hadSave) OnLaunchSettled?.Invoke(LastLaunchSettle);
             Save();
         }
@@ -197,6 +209,8 @@ namespace RayneoIdle.Game
             Data = data;
             IsFreshSave = fresh;
             Core.ReplaceState(Data.idle);
+            Data.trash ??= new TrashState();
+            Trash.ReplaceState(Data.trash); // Reset: new SaveData = empty island
             Cards.ReplaceState(Data.cards);
             Island.ReplaceState(Data.island);
             Profile.ReplaceState(Data.profile);
@@ -216,5 +230,9 @@ namespace RayneoIdle.Game
         public double awaySeconds;
         public double coins;
         public int chestsFound;
+        /// <summary>Trash pieces that turned up while away (capped by the 24 h settle and the 48 pieces).</summary>
+        public int trashGrown;
+        /// <summary>True when the island is full after the settle (exploring paused).</summary>
+        public bool trashFull;
     }
 }
