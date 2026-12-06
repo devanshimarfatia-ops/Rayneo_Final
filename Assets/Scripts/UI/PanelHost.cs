@@ -35,6 +35,12 @@ namespace RayneoIdle.UI
         /// <summary>Launch modal (offline earnings + Start). Onboarding waits for StartScreen.OnStarted.</summary>
         public StartScreen StartScreen { get; private set; }
 
+        /// <summary>P3-W6 Buildings list, opened from the map sidebar's Buildings box (not a toolbar tool).</summary>
+        public BuildingsPanel Buildings { get; private set; }
+
+        /// <summary>System frame + subtitle line (P3-W6 age change; reused by the onboarding, P3-W4).</summary>
+        public SystemLineView SystemLine { get; private set; }
+
         private void Start()
         {
             hud = FindObjectOfType<MainHud>();
@@ -62,6 +68,22 @@ namespace RayneoIdle.UI
 
             Rewards = new RewardWindow();
             Rewards.Init(hud.PanelParent, hud, session);
+
+            // P3-W6 buildings and ages.
+            Buildings = new BuildingsPanel();
+            Buildings.Init(hud.PanelParent, hud, session);
+            SystemLine = gameObject.AddComponent<SystemLineView>();
+            SystemLine.Init(hud.PanelParent);
+            // Trigger: a building bought -> everyday event = short HUD toast "Campfire  +5% coins/h" (P3-D8).
+            session.Buildings.OnBuildingBought += (plot, age) =>
+                hud.Toast($"{Idle.BuildingSystem.BuildingName(age, plot)}  {Idle.BuildingSystem.BonusText(session.Config.BuildingBonus(age))} {Idle.BuildingSystem.PlotBonusLabels[plot]}");
+            // Trigger: a landmark moved the island into the next age -> close the list, the System says one line
+            // (key story moment, GDD Appendix C "The island entered the Iron Age. And yours?").
+            session.Buildings.OnAgeChanged += age =>
+            {
+                if (Current == Buildings && Buildings.IsOpen) Buildings.Close();
+                SystemLine.Say(Idle.BuildingSystem.AgeChangeLine(age));
+            };
             // Trigger: any chest opened (map tap, tests) -> reward window (replaces the old summary toast).
             session.Island.OnChestOpened += (_, result) =>
             {
@@ -77,6 +99,17 @@ namespace RayneoIdle.UI
             session.OnStateReplaced += () => { if (Current != null && Current.IsOpen) Current.Refresh(); };
         }
 
+        /// <summary>
+        /// Trigger: aim + tap on the Buildings box (MapAimController). Opens the current age's Buildings list over the
+        /// HUD (it is never suspended while the map is in view, like the reward window).
+        /// </summary>
+        public void OpenBuildings()
+        {
+            if (Current != null && Current.IsOpen) Current.Close();
+            Current = Buildings;
+            Buildings.Open();
+        }
+
         public void Open(MainHud.ToolId tool)
         {
             if (!panels.TryGetValue(tool, out var panel)) { hud.Toast("Coming soon"); return; }
@@ -88,6 +121,7 @@ namespace RayneoIdle.UI
         public T Get<T>() where T : PanelBase
         {
             foreach (var p in panels.Values) if (p is T t) return t;
+            if (Buildings is T b) return b;
             return null;
         }
 
@@ -100,7 +134,7 @@ namespace RayneoIdle.UI
             // at the map). The reward window and Start screen are never suspended.
             if (open)
             {
-                bool suspend = map != null && map.InView && Current != Rewards && Current != StartScreen;
+                bool suspend = map != null && map.InView && Current != Rewards && Current != StartScreen && Current != Buildings;
                 Current.SetSuspended(suspend);
             }
             bool shown = open && !Current.Suspended;

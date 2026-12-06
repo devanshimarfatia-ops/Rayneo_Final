@@ -295,7 +295,7 @@ namespace RayneoIdle.UI
         }
 
         /// <summary>
-        /// Seeded positions (bottom-center texels) on land and clear of chest areas. If `count` does not fit at
+        /// Seeded positions (bottom-center texels) on land and clear of chest areas and building plots (P3-W6). If `count` does not fit at
         /// `spacing`, the spacing shrinks by 10% and placement continues, so the full count is always reached.
         /// </summary>
         private List<Vector2> Place(int count, float spacing, int seed)
@@ -313,6 +313,10 @@ namespace RayneoIdle.UI
                 bool clear = true;
                 foreach (var a in areas)
                     if (p.x > a.xMin - AreaMargin && p.x < a.xMax + AreaMargin && p.y > a.yMin - AreaMargin && p.y < a.yMax + AreaMargin) { clear = false; break; }
+                // P3-W6: also keep clear of the building plots and the landmark (piece art is 5 texels wide, 4 high,
+                // anchored bottom-center, so the left / right margin is wider).
+                foreach (var b in BuildingArt.AllRects)
+                    if (p.x > b.xMin - 4f && p.x < b.xMax + 4f && p.y > b.yMin - 5f && p.y < b.yMax + 1f) { clear = false; break; }
                 if (!clear) continue;
                 foreach (var q in pts) if (Vector2.Distance(p, q) < spacing) { clear = false; break; }
                 if (clear) pts.Add(p);

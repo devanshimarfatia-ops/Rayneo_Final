@@ -219,6 +219,9 @@ namespace RayneoIdle.UI
             if (GetComponent<UpgradeSidebar>() == null) gameObject.AddComponent<UpgradeSidebar>();
             // P3-W5: one-time "Auto" exploration box in the map's top-left sea corner.
             if (GetComponent<AutoExploreButton>() == null) gameObject.AddComponent<AutoExploreButton>();
+            // P3-W6: building plots + landmark on the island, and the Buildings box at the bottom of the sidebar.
+            if (GetComponent<BuildingsView>() == null) gameObject.AddComponent<BuildingsView>();
+            if (GetComponent<BuildingsBox>() == null) gameObject.AddComponent<BuildingsBox>();
             SetSizePreset(PlayerPrefs.GetInt(SizePrefKey, RecommendedSizePreset));
             Recenter();
 

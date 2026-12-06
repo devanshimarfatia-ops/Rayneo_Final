@@ -28,6 +28,7 @@ namespace RayneoIdle.UI
     /// - A tap that started in map view but arrives after exit is swallowed (no toolbar action).
     /// - A target picks the reticle if its aim box/radius contains it; the nearest one wins.
     /// - Upgrade boxes of the map's right sidebar (P3-W2, UpgradeSidebar) are targets too: tap = buy one level.
+    /// - The Buildings box under them (P3-W6, BuildingsBox) is a target: tap = open the Buildings list (PanelHost).
     ///   Looking at the sidebar column counts as map view as well.
     /// - Manual exploration (P3-W5): while the Player waits for a trip (IdleCore.CanStartTrip), free chest areas show a
     ///   steady "?" and are targets: tap = send the Player there (IslandMap.TryStartTrip). A tap on empty land picks
@@ -58,7 +59,7 @@ namespace RayneoIdle.UI
         [Tooltip("Extra texels around a chest's art that still count as aiming at it.")]
         [SerializeField] private float chestAimMargin = 3f;
 
-        private enum Kind { None, Chest, Trash, Upgrade, Explore, Auto }
+        private enum Kind { None, Chest, Trash, Upgrade, Explore, Auto, Buildings }
 
         /// <summary>
         /// Onboarding hook (P3-W4 "Tap to explore"): fired with the area when the player taps the map's
@@ -77,13 +78,14 @@ namespace RayneoIdle.UI
             public bool Same(Target o) => kind == o.kind && area == o.area && trash == o.trash && upgrade == o.upgrade;
             public string Name => kind == Kind.Chest ? $"chest {area}" : kind == Kind.Trash ? $"trash x{trash.trash}"
                 : kind == Kind.Upgrade ? $"upgrade {upgrade}" : kind == Kind.Explore ? $"explore area {area}"
-                : kind == Kind.Auto ? "auto explore" : "empty";
+                : kind == Kind.Auto ? "auto explore" : kind == Kind.Buildings ? "buildings box" : "empty";
         }
 
         private TreasureMapView map;
         private TrashView trash;
         private UpgradeSidebar sidebar; // P3-W2: upgrade boxes right of the map (aim + tap buys one level)
         private AutoExploreButton autoBox; // P3-W5: one-time auto exploration box (aim + tap buys it)
+        private BuildingsBox buildingsBox; // P3-W6: Buildings box at the bottom of the sidebar (aim + tap opens the list)
         private Vector2 aimTexel, touchTexel; // reticle position (map texels): now / at finger-down
         private MainHud hud;
         private Color resultColor = Palette.Accent;
@@ -281,6 +283,10 @@ namespace RayneoIdle.UI
             if (autoBox == null) autoBox = map.GetComponent<AutoExploreButton>();
             if (autoBox != null && autoBox.Pick(texel))
                 best = new Target { kind = Kind.Auto, box = AutoExploreButton.BoxTexels };
+            // P3-W6: the Buildings box (sidebar's fourth slot, outside the map image).
+            if (buildingsBox == null) buildingsBox = map.GetComponent<BuildingsBox>();
+            if (buildingsBox != null && buildingsBox.Pick(texel))
+                best = new Target { kind = Kind.Buildings, box = BuildingsBox.BoxTexels };
             SetHover(best);
         }
 
@@ -392,6 +398,14 @@ namespace RayneoIdle.UI
                     }
                     StartTrip(t.area, "area");
                     break;
+                case Kind.Buildings:
+                    // P3-W6 trigger: tap on the Buildings box opens the current age's Buildings list (a panel, so map
+                    // view ends; swipes choose, tap builds, double tap closes).
+                    if (buildingsBox == null || !buildingsBox.Visible) return;
+                    Debug.Log($"{LogTag} tap buildings box: open list");
+                    SetHover(default);
+                    panels.OpenBuildings();
+                    break;
                 case Kind.Auto:
                     // P3-W5 trigger: tap on the Auto box buys auto exploration (one time) if coins >= its price.
                     if (autoBox == null || !autoBox.Offered) return;
@@ -497,6 +511,7 @@ namespace RayneoIdle.UI
             else if (aimMode && hover.kind == Kind.Chest) hint = "Chest  -  tap to open";
             else if (aimMode && hover.kind == Kind.Trash) hint = hover.trash.trash > 1 ? "Trash pile  -  tap to clear" : "Trash  -  tap to clear";
             else if (aimMode && hover.kind == Kind.Explore) hint = "Explore here  -  tap";
+            else if (aimMode && hover.kind == Kind.Buildings) hint = "Buildings  -  tap to open";
             else if (aimMode && hover.kind == Kind.Auto)
             {
                 var core = session.Core;
