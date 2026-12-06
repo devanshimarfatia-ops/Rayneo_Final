@@ -40,6 +40,7 @@ namespace RayneoIdle.Save
         /// Brings a loaded save up to SaveData.CurrentVersion (also fills blocks missing in old saves).
         /// v1 -> v2 (P3-W2 map sidebar upgrades): the Coin Rate level is kept as it is (it now pays +10/h per level
         /// and has no cap); exploration and luck start at level 0 (JsonUtility leaves missing fields at 0).
+        /// v2 -> v3 (P3-W5 manual + auto exploration): auto exploration is owned if the chest search was already on.
         /// </summary>
         public static void Migrate(SaveData data)
         {
@@ -52,6 +53,16 @@ namespace RayneoIdle.Save
                 data.idle.luckLevel = Math.Max(0, data.idle.luckLevel);
                 Debug.Log($"{LogTag} migrate v{data.version} -> v2: Coin Rate level {data.idle.coinRateLevel} kept, " +
                           $"exploration {data.idle.explorationLevel}, luck {data.idle.luckLevel}");
+            }
+            if (data.version < 3)
+            {
+                // P3-W5 decision: a save that was already past the onboarding (chest search on) explored automatically
+                // before manual exploration existed, so it keeps doing so: auto exploration counts as owned (nothing
+                // the player had is taken away, GDD E2; the GDD timeline has it bought on day 1). A save still in the
+                // onboarding starts with manual exploration like a new player.
+                data.idle.autoExplore = data.idle.chestSearchActive;
+                data.idle.tripActive = false;
+                Debug.Log($"{LogTag} migrate -> v3: auto exploration {(data.idle.autoExplore ? "owned (search was on)" : "not owned")}");
             }
             data.version = SaveData.CurrentVersion;
             data.cards ??= new Cards.CardCollectionState();

@@ -65,6 +65,27 @@ namespace RayneoIdle.Idle
 
         public bool ChestSlotsFull => State.chestsWaiting >= Config.chestSlots;
 
+        // ---------- Exploration (P3-W5, GDD 5.1) ----------
+        /// <summary>Auto exploration owned (one-time purchase). False = manual: each chest needs a trip the player starts.</summary>
+        public bool AutoExplore => State.autoExplore;
+
+        /// <summary>
+        /// True while the chest search runs: exploring is open (onboarding done) and either auto exploration is owned
+        /// or a manual trip is running, and a chest area is still free. Trash pauses (full island, errands) are
+        /// applied on top of this (see ExploringPaused).
+        /// </summary>
+        public bool SearchRunning => State.chestSearchActive && (State.autoExplore || State.tripActive) && !ChestSlotsFull;
+
+        /// <summary>
+        /// Trigger for the "Tap to explore" prompt: manual exploration, no trip running, a free chest area and the
+        /// island not full of trash. While this is true the map shows the free areas as "?" and a tap starts a trip.
+        /// </summary>
+        public bool CanStartTrip => CheckTrip() == TripStart.Started;
+
+        /// <summary>Price of auto exploration (one time).</summary>
+        public double AutoExploreCost => Config.autoExploreCost;
+        public bool CanBuyAutoExplore => !State.autoExplore && State.coins >= Config.autoExploreCost;
+
         /// <summary>
         /// Trigger: true while the explorer runs an errand (clearing trash the player tapped). Live chest search
         /// stops meanwhile (trash has priority over exploring); passive coins and offline / pause settles are not
@@ -86,7 +107,7 @@ namespace RayneoIdle.Idle
 
         /// <summary>0..1 progress of the next chest. 0 while all slots are full or search is off.</summary>
         public double ChestProgress01 =>
-            State.chestSearchActive && !ChestSlotsFull ? Math.Min(1.0, State.chestSearchHours / ChestDiscoveryHours) : 0;
+            SearchRunning ? Math.Min(1.0, State.chestSearchHours / ChestDiscoveryHours) : 0;
 
         // ---------- Events ----------
         /// <summary>(amount, source). Fired for every credit except the per-frame passive drip.</summary>
@@ -105,6 +126,12 @@ namespace RayneoIdle.Idle
         public event Action<SettleReason, double, double, int> OnSettled;
         /// <summary>(new tier)</summary>
         public event Action<int> OnDemoTierChanged;
+        /// <summary>A manual trip started (P3-W5). The onboarding (P3-W4) can wait for it ("Tap to explore").</summary>
+        public event Action OnTripStarted;
+        /// <summary>A manual trip ended because its chest was found (the Player now waits for the next tap).</summary>
+        public event Action OnTripEnded;
+        /// <summary>Auto exploration was bought (one time).</summary>
+        public event Action OnAutoExploreBought;
 
         public IdleCore(IdleConfig config, IdleState state, IGameClock clock)
         {
@@ -193,7 +220,10 @@ namespace RayneoIdle.Idle
         // Chests
         // =====================================================================
 
-        /// <summary>Start the island search (called when onboarding ends). Search progress starts at 0.</summary>
+        /// <summary>
+        /// Opens exploring (called when onboarding ends). Search progress starts at 0. P3-W5: without auto exploration
+        /// nothing is searched yet; the player starts each trip with a tap (TryStartTrip).
+        /// </summary>
         public void StartChestSearch()
         {
             if (State.chestSearchActive) return;
@@ -201,13 +231,58 @@ namespace RayneoIdle.Idle
             State.chestSearchHours = 0;
         }
 
+        /// <summary>Why a manual trip did or did not start (P3-W5). The map shows a short hint for each refusal.</summary>
+        public enum TripStart { Started, Locked, AutoOwned, AlreadyExploring, ChestsFull, TrashFull }
+
+        private TripStart CheckTrip()
+        {
+            if (!State.chestSearchActive) return TripStart.Locked;      // onboarding not done
+            if (State.autoExplore) return TripStart.AutoOwned;           // the Player explores on its own
+            if (State.tripActive) return TripStart.AlreadyExploring;
+            if (ChestSlotsFull) return TripStart.ChestsFull;             // all 3 areas hold a chest: open one first
+            if (TrashBlocksSearch) return TripStart.TrashFull;           // P3-W1: a full island pauses exploring
+            return TripStart.Started;
+        }
+
+        /// <summary>
+        /// Trigger: the player aims at a free chest area on the map and taps (manual exploration, GDD 5.1). Starts one
+        /// trip: the search runs (live, and also offline / paused, like the automatic search) until one chest is found,
+        /// then stops until the next tap. Progress starts at 0. Returns why it did not start otherwise.
+        /// </summary>
+        public TripStart TryStartTrip()
+        {
+            var check = CheckTrip();
+            if (check != TripStart.Started) return check;
+            State.tripActive = true;
+            State.chestSearchHours = 0;
+            OnTripStarted?.Invoke();
+            return TripStart.Started;
+        }
+
+        /// <summary>
+        /// Trigger: the player taps the "Auto" box on the map (one-time, autoExploreCost = 1,000). From then on the
+        /// search runs without taps; a running manual trip keeps its progress. False (nothing spent) when already owned
+        /// or too few coins.
+        /// </summary>
+        public bool TryBuyAutoExplore()
+        {
+            if (State.autoExplore) return false;
+            if (!TrySpend(Config.autoExploreCost)) return false;
+            State.autoExplore = true;
+            State.tripActive = false; // the automatic search carries on with the trip's progress
+            OnAutoExploreBought?.Invoke();
+            return true;
+        }
+
         /// <summary>
         /// Trigger: search progress reaches ChestDiscoveryHours (chestDiscoveryHours x 0.92^exploration level) -> one
         /// chest found. Search pauses (progress held at 0) while all chestSlots are full; it restarts when a chest is taken.
+        /// P3-W5: runs only while SearchRunning (auto exploration owned, or a manual trip running). A manual trip ends
+        /// with its one chest: leftover search time is dropped and the Player waits for the next tap.
         /// </summary>
         private int AdvanceChestSearch(double gameHours)
         {
-            if (!State.chestSearchActive || ChestSlotsFull) return 0;
+            if (!SearchRunning) return 0;
 
             int found = 0;
             double discoveryHours = ChestDiscoveryHours;
@@ -219,6 +294,15 @@ namespace RayneoIdle.Idle
                 State.chestsWaiting++;
                 State.totalChestsFound++;
                 found++;
+                if (!State.autoExplore)
+                {
+                    // Manual trip done: one chest per trip (GDD 5.1), the rest of the span is not searched.
+                    State.tripActive = false;
+                    State.chestSearchHours = 0;
+                    OnChestFound?.Invoke(State.chestsWaiting);
+                    OnTripEnded?.Invoke();
+                    return found;
+                }
                 OnChestFound?.Invoke(State.chestsWaiting);
             }
             if (ChestSlotsFull) State.chestSearchHours = 0; // leftover search time is lost while full

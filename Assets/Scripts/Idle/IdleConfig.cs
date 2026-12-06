@@ -130,13 +130,25 @@ namespace RayneoIdle.Idle
         /// <summary>Rewards rolled per chest.</summary>
         public int rewardsPerChest = 3;
 
-        /// <summary>Roll weights per reward slot: coins / one card / blind pack (percent, any scale).</summary>
-        public double slotWeightCoins = 73;
-        public double slotWeightCard = 22;
+        /// <summary>
+        /// Roll weights per reward slot at luck 0: coins / one card / blind pack (percent, any scale).
+        /// P3-W5: economy v2 (GDD 5.1, Economy Design tab 4) 70 / 25 / 5 (MVP was 73 / 22 / 5). The luck upgrade then
+        /// shifts weight from coins to cards and packs (ChestSlotWeightsAt).
+        /// </summary>
+        public double slotWeightCoins = 70;
+        public double slotWeightCard = 25;
         public double slotWeightPack = 5;
 
-        /// <summary>Coins for a "coins" reward slot.</summary>
-        public double chestCoinReward = 100;
+        /// <summary>Coins for a "coins" reward slot (P3-W5: v2 150, worst chest = 3 x 150 = 450; MVP was 100).</summary>
+        public double chestCoinReward = 150;
+
+        // ---------- Exploration (P3-W5, GDD 5.1) ----------
+        /// <summary>
+        /// One-time price of auto exploration (GDD 5.1 / Economy Design tab 4: 1,000 coins, bought on day 1). Before it,
+        /// every chest needs a manual trip (aim at a chest area, tap); after it the Player searches on its own.
+        /// A manual trip finds the same chest and pays no extra coins (auto exploration only saves taps).
+        /// </summary>
+        public double autoExploreCost = 1000;
 
         // ---------- Tutorial chest (onboarding only, fixed contents) ----------
         public double tutorialChestCoins = 500;

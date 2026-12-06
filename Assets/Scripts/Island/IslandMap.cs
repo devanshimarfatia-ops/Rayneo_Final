@@ -75,6 +75,7 @@ namespace RayneoIdle.Island
             this.random = random ?? throw new ArgumentNullException(nameof(random));
             Areas = areas ?? DefaultAreas();
             core.OnChestFound += _ => Sync();
+            core.OnAutoExploreBought += UpdateSearchArea; // P3-W5: the automatic search picks an area at once
             ReplaceState(state);
         }
 
@@ -117,7 +118,8 @@ namespace RayneoIdle.Island
         private void UpdateSearchArea()
         {
             int before = State.searchArea;
-            bool searching = core.State.chestSearchActive && !core.ChestSlotsFull;
+            // P3-W5: only while the search runs (auto exploration, or a manual trip). An idle manual Player has no area.
+            bool searching = core.SearchRunning;
             if (!searching) State.searchArea = -1;
             else if (State.searchArea < 0 || State.spots[State.searchArea].hasChest) State.searchArea = RandomFreeArea();
             if (State.searchArea != before) OnSearchAreaChanged?.Invoke(State.searchArea);
@@ -174,5 +176,44 @@ namespace RayneoIdle.Island
 
         /// <summary>Call after IdleCore.StartChestSearch() so the search area shows at once.</summary>
         public void OnSearchStarted() => UpdateSearchArea();
+
+        // ---------------------------------------------------------------- manual exploration (P3-W5, GDD 5.1)
+
+        /// <summary>True if a chest area can take a manual trip now: free (no chest) and IdleCore.CanStartTrip.</summary>
+        public bool IsExplorable(int area) =>
+            area >= 0 && area < State.spots.Count && !State.spots[area].hasChest && core.CanStartTrip;
+
+        /// <summary>
+        /// Trigger: the player aims at a free chest area and taps (MapAimController). Sends the Player there: the
+        /// search runs in that area until its chest is found (the chest drops into this area). An area that already
+        /// holds a chest is refused as ChestsFull; see IdleCore.TryStartTrip for the other refusals (locked, auto
+        /// owned, trip running, all areas full, island full of trash).
+        /// </summary>
+        public IdleCore.TripStart TryStartTrip(int area)
+        {
+            if (area < 0 || area >= State.spots.Count || State.spots[area].hasChest) return IdleCore.TripStart.ChestsFull;
+            var result = core.TryStartTrip();
+            if (result != IdleCore.TripStart.Started) return result;
+            int before = State.searchArea;
+            State.searchArea = area;
+            if (before != area) OnSearchAreaChanged?.Invoke(area);
+            return result;
+        }
+
+        /// <summary>Free chest area nearest to a normalized map point (0..1), or -1. Used for taps on empty land.</summary>
+        public int NearestFreeArea(float x, float y)
+        {
+            int best = -1;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < State.spots.Count && i < Areas.Count; i++)
+            {
+                if (State.spots[i].hasChest) continue;
+                var a = Areas[i];
+                float dx = a.x + a.width / 2f - x, dy = a.y + a.height / 2f - y;
+                float d = dx * dx + dy * dy;
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            return best;
+        }
     }
 }

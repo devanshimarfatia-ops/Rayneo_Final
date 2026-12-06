@@ -15,8 +15,9 @@ namespace RayneoIdle.Save
         /// <summary>
         /// 1 = MVP / Prototype 2 (Coin Rate in Profile, 20-level cap). 2 = P3-W2: three uncapped upgrades on the map
         /// sidebar (idle.explorationLevel, idle.luckLevel added; the Coin Rate level is kept).
+        /// 3 = P3-W5: manual + auto exploration (idle.autoExplore, idle.tripActive added; see SaveSystem.Migrate).
         /// </summary>
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
 
         public int version = CurrentVersion;
 

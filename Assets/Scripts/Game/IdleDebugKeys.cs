@@ -14,6 +14,7 @@ namespace RayneoIdle.Game
     /// Keys:
     ///   T = finish a To-do (+todoReward)     U = buy Coin Rate level
     ///   G = open tutorial chest               S = start chest search (end of onboarding)
+    ///   X = manual trip to a free area (P3-W5) B = buy auto exploration (P3-W5)
     ///   C = open a waiting chest              P = open a stored pack
     ///   1 / 2 / 3 = demo tier 1x / 60x / 1800x
     ///   K = demo "skip offline 8 h"           F5 = save now
@@ -67,6 +68,8 @@ namespace RayneoIdle.Game
             if (Input.GetKeyDown(KeyCode.T)) { core.RewardTodo(); lastAction = "To-do finished"; }
             if (Input.GetKeyDown(KeyCode.U)) lastAction = core.TryBuyCoinRate() ? $"Bought Coin Rate {core.State.coinRateLevel}" : "Cannot buy";
             if (Input.GetKeyDown(KeyCode.S)) { core.StartChestSearch(); session.Island.OnSearchStarted(); lastAction = "Chest search started"; }
+            if (Input.GetKeyDown(KeyCode.X)) { int a = session.Island.NearestFreeArea(0.5f, 0.5f); lastAction = $"Trip to area {a}: {session.Island.TryStartTrip(a)}"; }
+            if (Input.GetKeyDown(KeyCode.B)) lastAction = core.TryBuyAutoExplore() ? "Auto exploration bought" : "Cannot buy auto exploration";
             if (Input.GetKeyDown(KeyCode.G)) { int a = session.Island.PlaceTutorialChest(); var r = session.Island.OpenAt(a); lastAction = r == null ? "No free area" : $"Area {a}: " + Describe(r); }
             if (Input.GetKeyDown(KeyCode.C)) { int a = FirstChestArea(); var r = session.Island.OpenAt(a); lastAction = r == null ? "No chest waiting" : $"Area {a}: " + Describe(r); }
             if (Input.GetKeyDown(KeyCode.P))
@@ -147,7 +150,7 @@ namespace RayneoIdle.Game
             sb.AppendLine($"Slot {session.Slot}{(session.IsDemoSlot ? " (DEMO)" : "")}   Tier {core.DemoMultiplier}x   anim {core.AnimationSpeed}x");
             sb.AppendLine($"Coins {System.Math.Floor(st.coins)}  ({st.coins:F4})   {core.CoinsPerHour}/h");
             sb.AppendLine($"Coin Rate L{st.coinRateLevel} next {core.NextCoinRateCost:F0}   Exploration L{st.explorationLevel} ({core.ChestDiscoveryHours:F2} h)   Luck L{st.luckLevel} ({core.ChestSlotWeights})");
-            sb.AppendLine($"Search {(st.chestSearchActive ? "on" : "off")}   chests {st.chestsWaiting}/{core.Config.chestSlots}   next {core.ChestProgress01:P1}   searching area {session.Island.State.searchArea}   chests at [{string.Join(",", session.Island.State.spots.Select(s => s.hasChest ? (s.isTutorial ? "T" : "C") : "-"))}]");
+            sb.AppendLine($"Search {(st.chestSearchActive ? "on" : "off")} {(st.autoExplore ? "auto" : st.tripActive ? "trip" : "manual idle")}   chests {st.chestsWaiting}/{core.Config.chestSlots}   next {core.ChestProgress01:P1}   searching area {session.Island.State.searchArea}   chests at [{string.Join(",", session.Island.State.spots.Select(s => s.hasChest ? (s.isTutorial ? "T" : "C") : "-"))}]");
             sb.AppendLine($"Packs {cs.unopenedPacks}   cards {cs.OwnedDistinct()}/{session.Cards.Catalog.Count}   draws {cs.totalDraws}   pity {cs.drawsSinceNewSpecial}");
             if (demo != null) sb.AppendLine($"Demo {(demo.IsActive ? "ON" : "off")}   badge '{demo.BadgeText}'   reset step {resetGate.Step}");
             if (todos != null)
