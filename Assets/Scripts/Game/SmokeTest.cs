@@ -143,6 +143,7 @@ namespace RayneoIdle.Game
                 opened == null ? "null" : string.Join(",", opened.slots.Select(x => x.kind)));
 
             TrashChecks(s);
+            ClockChecks(s);
 
             // Snapshot for phase 2, then a real exit
             s.Save();
@@ -154,6 +155,23 @@ namespace RayneoIdle.Game
             };
             File.WriteAllText(SnapshotPath, JsonUtility.ToJson(snap));
             Log($"phase 1 snapshot: coins {snap.coins:F4}, level {snap.coinRateLevel}, cards {snap.cardsOwned}, chests {snap.chestsWaiting} {snap.spots}");
+        }
+
+        /// <summary>
+        /// P3-W3 HUD clock text (the live HUD clock is checked in the onboarding test, this scene has no HUD):
+        /// 24 h HH:mm with leading zeros, in the device's local time zone, from the game clock's UTC time.
+        /// </summary>
+        private void ClockChecks(GameSession s)
+        {
+            string a = UI.MainHud.ClockText(new DateTimeOffset(new DateTime(2026, 12, 6, 9, 7, 59, DateTimeKind.Local)).ToUnixTimeMilliseconds());
+            string b = UI.MainHud.ClockText(new DateTimeOffset(new DateTime(2026, 12, 6, 23, 5, 0, DateTimeKind.Local)).ToUnixTimeMilliseconds());
+            Check("clock: 24 h HH:mm with leading zeros (09:07, 23:05)", a == "09:07" && b == "23:05", $"{a}, {b}");
+
+            long now = s.Core.Clock.UtcNowMs;
+            string shown = UI.MainHud.ClockText(now);
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            string sysNow = DateTime.Now.ToString("HH:mm", inv), sysPrev = DateTime.Now.AddMinutes(-1).ToString("HH:mm", inv);
+            Check("clock: game clock time shown in local time", shown == sysNow || shown == sysPrev, $"{shown} vs system {sysNow}");
         }
 
         /// <summary>

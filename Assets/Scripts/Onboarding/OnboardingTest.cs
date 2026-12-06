@@ -46,6 +46,20 @@ namespace RayneoIdle.Onboarding
             for (int i = 0; i < 3 && host.StartScreen.IsOpen; i++) yield return Send(GameAction.Confirm);
             Check("Start pressed: game begins", !host.StartScreen.IsOpen && host.StartScreen.Started);
 
+            // P3-W3 HUD clock: HH:mm of the game clock at the upper left; the onboarding hook hides and shows it.
+            var clockHud = FindObjectOfType<MainHud>();
+            yield return null;
+            string clockNow = MainHud.ClockText(session.Core.Clock.UtcNowMs);
+            string clockPrev = MainHud.ClockText(session.Core.Clock.UtcNowMs - 60000);
+            string shownClock = clockHud.ClockShownText;
+            Check("HUD clock shows HH:mm", clockHud.ClockVisible && (shownClock == clockNow || shownClock == clockPrev),
+                $"'{shownClock}' vs {clockNow}");
+            clockHud.SetClockVisible(false);
+            bool hiddenOk = !clockHud.ClockVisible && clockHud.ClockShownText == "";
+            clockHud.SetClockVisible(true);
+            Check("HUD clock hide / show hook", hiddenOk && clockHud.ClockVisible && clockHud.ClockShownText.Length == 5,
+                $"hidden {hiddenOk}, '{clockHud.ClockShownText}'");
+
             // Fresh demo slot -> onboarding restarts at Welcome (intro card).
             demo.SetActive(true);
             session.ResetSlot();
