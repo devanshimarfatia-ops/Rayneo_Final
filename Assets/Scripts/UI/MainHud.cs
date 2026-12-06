@@ -10,7 +10,7 @@ namespace RayneoIdle.UI
 {
     /// <summary>
     /// W8 HUD, head-locked, 640x480 canvas zones (RayNeo spec):
-    ///   top-left  = coins + coins/h        top-center = toasts (auto-hide)       top-right = demo badge
+    ///   top-left  = clock HH:mm + coins + coins/h        top-center = toasts (auto-hide)       top-right = demo badge
     ///   right edge = "look right" arrow to the map (shown while the map is out of view and a chest waits)
     ///   bottom    = toolbar of square pixel icons; swipe = focus, tap = open, label above the focused icon.
     /// Bottom toolbar is the base input handler; the map / panels push themselves above it.
@@ -109,13 +109,17 @@ namespace RayneoIdle.UI
             toolbarRt = UiFactory.CreateRect(mainRt, "Toolbar", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero,
                 new Vector2(UiFactory.CanvasWidthPx, UiFactory.CanvasHeightPx));
 
-            // top-left: coins
-            UiFactory.CreatePixelImage(mainRt, "Coin icon", PixelCanvas.FromSprite(PixelSprites.Coin), 3f,
+            // top-left: clock (P3-W3), then coins on the same row. In mainRt, so it hides with the coins while the
+            // map is in view and stays while a panel is open. Positions are set by ApplyClockLayout.
+            clockText = UiFactory.CreateText(mainRt, "Clock", 24, Palette.Main, TextAnchor.UpperLeft,
+                new Vector2(0, 1), new Vector2(0, 1), new Vector2(m, -m), new Vector2(ClockWidthPx, 30));
+            coinIcon = UiFactory.CreatePixelImage(mainRt, "Coin icon", PixelCanvas.FromSprite(PixelSprites.Coin), 3f,
                 new Vector2(0, 1), new Vector2(0, 1), new Vector2(m, -m - 2));
             coinsText = UiFactory.CreateText(mainRt, "Coins", 24, Palette.Accent, TextAnchor.UpperLeft,
                 new Vector2(0, 1), new Vector2(0, 1), new Vector2(m + 32, -m), new Vector2(320, 30));
             rateText = UiFactory.CreateText(mainRt, "Rate", UiFactory.AuxFont, Palette.Secondary, TextAnchor.UpperLeft,
                 new Vector2(0, 1), new Vector2(0, 1), new Vector2(m + 32, -m - 30), new Vector2(200, 24));
+            ApplyClockLayout();
 
             // top-center: toast (between the coin block and the badge)
             toastText = UiFactory.CreateText(canvasRt, "Toast", UiFactory.BodyFont, Palette.Accent, TextAnchor.UpperCenter,
@@ -229,6 +233,65 @@ namespace RayneoIdle.UI
             barFill.rectTransform.sizeDelta = new Vector2(Mathf.Round(map.Progress01 * inner / 4f) * 4f, BarHeightPx - 8);
         }
 
+        // ---- HUD clock (P3-W3, GDD 5 "Clock" + 9.2): HH:mm local time at the upper left, before the coins ----
+        // Not tappable (HUD text has no raycast target). Time comes from the game's injectable clock (UTC, the
+        // glasses' system time; Demo Mode never changes it), shown in the glasses' local time zone.
+        // Trigger: the text is rewritten only when the UTC minute changes (one string per minute, none per frame),
+        // or right after the clock is shown again. A time zone change shows at the next minute.
+        /// <summary>Clock box width (canvas px): "00:00" at 24 px bold is about 61 px wide.</summary>
+        private const float ClockWidthPx = 64f;
+        /// <summary>Gap between the clock and the coin icon (canvas px).</summary>
+        private const float ClockGapPx = 12f;
+        private Text clockText;
+        private RawImage coinIcon;
+        private long clockMinute = long.MinValue;
+        private bool clockVisible = true;
+
+        /// <summary>Clock shown at the upper left (default on; the onboarding may hide it until its to-do step).</summary>
+        public bool ClockVisible => clockVisible;
+
+        /// <summary>Text the clock currently shows ("" before the HUD is built or while hidden): for tests.</summary>
+        public string ClockShownText => clockText != null && clockText.enabled ? clockText.text : "";
+
+        /// <summary>
+        /// Show / hide hook for the onboarding (P3-W4: "the clock and the to-do appear at the upper left").
+        /// Hidden = the coin block moves back to the left edge. Safe to call before the HUD is built.
+        /// </summary>
+        public void SetClockVisible(bool visible)
+        {
+            if (clockVisible == visible) return;
+            clockVisible = visible;
+            clockMinute = long.MinValue; // shown again -> refresh at once
+            ApplyClockLayout();
+            UpdateClock();
+        }
+
+        /// <summary>Clock on: clock at the left margin, coin icon / coins / rate shifted right. Off: coins at the margin.</summary>
+        private void ApplyClockLayout()
+        {
+            if (clockText == null) return; // not built yet: Build calls this
+            float m = UiFactory.MarginPx;
+            float x = clockVisible ? ClockWidthPx + ClockGapPx : 0f;
+            clockText.enabled = clockVisible;
+            coinIcon.rectTransform.anchoredPosition = new Vector2(m + x, -m - 2);
+            coinsText.rectTransform.anchoredPosition = new Vector2(m + 32 + x, -m);
+            rateText.rectTransform.anchoredPosition = new Vector2(m + 32 + x, -m - 30);
+        }
+
+        private void UpdateClock()
+        {
+            if (!clockVisible || clockText == null || session == null) return;
+            long now = session.Core.Clock.UtcNowMs;
+            long minute = now / 60000L;
+            if (minute == clockMinute) return; // same minute: nothing to do (no allocation)
+            clockMinute = minute;
+            clockText.text = ClockText(now);
+        }
+
+        /// <summary>UTC ms since the Unix epoch -> "HH:mm" in the device's local time zone (24 h).</summary>
+        public static string ClockText(long utcMs) =>
+            DateTimeOffset.FromUnixTimeMilliseconds(utcMs).ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
         private Text pomodoroText;
         private RawImage pomodoroIcon;
 
@@ -319,6 +382,7 @@ namespace RayneoIdle.UI
             arrowLabel.text = "";
 
             labelText.text = tools[focus].label;
+            UpdateClock();
             UpdatePomodoro();
             UpdateZoneTodos();
             UpdateProgress(mapVisible);
