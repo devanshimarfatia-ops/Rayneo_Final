@@ -5,7 +5,7 @@
 2. Add an empty GameObject and put **AnchorZoneBootstrap** on it. That is all.
    All tuning (radii, dwell time, swipe direction, SLAM debug fallback) is on this component.
 3. `withDebugUi` ON (test scenes) builds the anchor menu input, debug HUD and markers. OFF (the game scene
-   `Game.unity`) builds only SLAM + store + detector + ModeManager; the game's Anchors panel and onboarding
+   `Game_Prototype3.unity`) builds only SLAM + store + detector + ModeManager; the game's Anchors panel and onboarding
    place anchors with `ZoneAnchorStore.SetSlot` (one anchor per slot = ZoneType).
 
 ## Files

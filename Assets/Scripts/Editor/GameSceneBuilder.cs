@@ -14,7 +14,8 @@ using UnityEngine.SceneManagement;
 namespace RayneoIdle.EditorTools
 {
     /// <summary>
-    /// Builds the device game scene Assets/Scenes/Game.unity and puts it FIRST in Build Settings.
+    /// Builds the device game scene (ScenePath, Prototype 3) and puts it FIRST in Build Settings.
+    /// The Prototype 2 scene is kept as an archive (ArchivedScenePath) and left out of Build Settings.
     /// Contents:
     ///   - RayNeo "XR Plugin" prefab (head camera, tag MainCamera)
     ///   - "Zones": AnchorZoneBootstrap with withDebugUi OFF (SLAM + store + detector + ModeManager only)
@@ -27,7 +28,11 @@ namespace RayneoIdle.EditorTools
     public static class GameSceneBuilder
     {
         private const string LogTag = "[GameSceneBuilder]";
-        public const string ScenePath = "Assets/Scenes/Game.unity";
+        public const string ScenePath = "Assets/Scenes/Game_Prototype3.unity";
+        /// <summary>Prototype 2 game scene, kept for reference only (not in Build Settings).</summary>
+        public const string ArchivedScenePath = "Assets/Scenes/Game_Prototype2.unity";
+        /// <summary>Old name of the Prototype 2 scene; moved to ArchivedScenePath on the next build.</summary>
+        private const string LegacyScenePath = "Assets/Scenes/Game.unity";
         private const string XrPluginPrefab = "Packages/com.unity.xr.rayneo.openxr/SDK/Runtime/Resources/Prefab/XR Plugin.prefab";
         private const string RequestFile = "Temp/build-game-scene.request";
         private const string ResultFile = "Temp/build-game-scene.result";
@@ -39,7 +44,7 @@ namespace RayneoIdle.EditorTools
             EditorApplication.update += Poll;
         }
 
-        // Play check: Temp/play-game-scene.request opens Game.unity, plays PlayCheckSeconds, then stops.
+        // Play check: Temp/play-game-scene.request opens the game scene, plays PlayCheckSeconds, then stops.
         // Look for exceptions in the Console / Editor.log between "[GameSceneBuilder] play check start/end".
         private const string PlayRequestFile = "Temp/play-game-scene.request";
         private const string PlayResultFile = "Temp/play-game-scene.result";
@@ -103,6 +108,15 @@ namespace RayneoIdle.EditorTools
             }
             string prevScene = SceneManager.GetActiveScene().path;
 
+            // Trigger: the Prototype 2 scene still has its old name -> rename it inside Unity (keeps its GUID).
+            if (File.Exists(LegacyScenePath) && !File.Exists(ArchivedScenePath))
+            {
+                if (prevScene == LegacyScenePath) prevScene = ArchivedScenePath;
+                string err = AssetDatabase.MoveAsset(LegacyScenePath, ArchivedScenePath);
+                if (!string.IsNullOrEmpty(err)) Debug.LogError($"{LogTag} could not archive {LegacyScenePath}: {err}");
+                else Debug.Log($"{LogTag} archived {LegacyScenePath} as {ArchivedScenePath}");
+            }
+
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             // Head camera rig. RayNeo spec: solid black clear (= transparent), no skybox.
@@ -138,7 +152,9 @@ namespace RayneoIdle.EditorTools
             }
 
             // Game scene first in Build Settings; keep the test scenes after it.
-            var list = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
+            // The archived Prototype 2 scene (old or new name) is left out of the APK.
+            var list = EditorBuildSettings.scenes
+                .Where(s => s.path != ScenePath && s.path != ArchivedScenePath && s.path != LegacyScenePath).ToList();
             list.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
             EditorBuildSettings.scenes = list.ToArray();
             AssetDatabase.SaveAssets();

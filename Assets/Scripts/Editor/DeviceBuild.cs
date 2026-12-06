@@ -7,7 +7,7 @@ using UnityEngine;
 namespace RayneoIdle.EditorTools
 {
     /// <summary>
-    /// Builds the Android APK for the glasses from the enabled Build Settings scenes (Game.unity first).
+    /// Builds the Android APK for the glasses from the enabled Build Settings scenes (the game scene first).
     /// Output: ../Build/Meanwhile.apk (working folder, outside the repo).
     /// Start: Tools > RayneoIdle > Build APK, or the file Temp/build-apk.request.
     /// Summary in the Console / Editor.log ("[DeviceBuild]") and in Temp/build-apk.result.
