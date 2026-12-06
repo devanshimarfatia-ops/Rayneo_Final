@@ -43,6 +43,13 @@ namespace RayneoIdle.Save
         /// <summary>Anchor slot names (slot 1..3 = TodoZone Work / Bedroom / Kitchen). Used for the todo prefix (D3).</summary>
         public string[] zoneNames = { "Work", "Bedroom", "Kitchen" };
 
+        /// <summary>
+        /// Slot named by the player (any name confirmed in Anchors, even the default one). Device test 1: unnamed slots
+        /// show only "Empty". Missing in older saves = all false; AnchorPanel then also counts a placed anchor or a
+        /// non-default name as named (no version bump needed).
+        /// </summary>
+        public bool[] zoneNamed = new bool[3];
+
         /// <summary>Character looks and pet: equipped + bought (Profile tool).</summary>
         public Profile.ProfileState profile = new Profile.ProfileState();
 

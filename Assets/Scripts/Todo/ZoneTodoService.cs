@@ -141,6 +141,8 @@ namespace RayneoIdle.Todo
 
             var oldNames = (string[])session.Data.zoneNames.Clone();
             session.Data.zoneNames[slot] = newName;
+            if (session.Data.zoneNamed == null || session.Data.zoneNamed.Length < 3) session.Data.zoneNamed = new bool[3];
+            session.Data.zoneNamed[slot] = true; // device test 1: the slot now shows its name (unnamed = "Empty" only)
             session.Save();
 
             var zone = ZoneTag.FromSlot(slot);

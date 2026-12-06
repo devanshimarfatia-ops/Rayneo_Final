@@ -95,6 +95,19 @@ namespace RayneoIdle.UI
         }
 
         private string SlotName(int slot) => todos != null ? todos.ZoneDisplayName(ZoneTag.FromSlot(slot)) : ZoneTag.DefaultNames[slot];
+        /// <summary>
+        /// Device test 1 (Yaxin 2026-12-06: "2、3 的 anchor 只写了 empty，不要写名字"): unnamed slots show no name, only "Empty".
+        /// A slot counts as named once the player confirmed a name (SaveData.zoneNamed, set by ZoneTodoService.RenameSlot),
+        /// or (older saves without the flag) it has an anchor or a name other than its built-in default.
+        /// </summary>
+        private bool Named(int slot)
+        {
+            var flags = Game.GameSession.Instance != null ? Game.GameSession.Instance.Data.zoneNamed : null;
+            if (flags != null && slot < flags.Length && flags[slot]) return true;
+            return Placed(slot) || !string.Equals(SlotName(slot), ZoneTag.DefaultNames[slot], System.StringComparison.OrdinalIgnoreCase);
+        }
+        /// <summary>Name as shown in the panel ("" = not named yet).</summary>
+        private string ShownName(int slot) => Named(slot) ? SlotName(slot) : "";
         private bool Placed(int slot) => store != null && store.Get((ZoneType)slot) != null;
         private bool Here(int slot) => modes != null && ZoneTodoService.MapMode(modes.CurrentMode) == ZoneTag.FromSlot(slot);
         private int NameItemCount => PresetNames.Length + 1; // presets + voice
@@ -115,7 +128,7 @@ namespace RayneoIdle.UI
                     b.SetFocused(i == focusSlot, BoxTex, BoxFocusTex);
                     b.big.text = (i + 1).ToString();
                     b.big.color = i == focusSlot ? (Color)Palette.Accent : Palette.Main;
-                    b.name.text = SlotName(i);
+                    b.name.text = ShownName(i); // unnamed slots: no name, only "Empty"
                     b.status.text = !Placed(i) ? "Empty" : Here(i) ? "Placed\nYou are here" : "Placed";
                     b.status.color = Here(i) ? (Color)Palette.Accent : Palette.Secondary;
                 }
@@ -135,7 +148,7 @@ namespace RayneoIdle.UI
                     bool f = i == focusName;
                     if (i < PresetNames.Length)
                     {
-                        bool current = string.Equals(PresetNames[i], SlotName(slotView), System.StringComparison.OrdinalIgnoreCase);
+                        bool current = Named(slotView) && string.Equals(PresetNames[i], SlotName(slotView), System.StringComparison.OrdinalIgnoreCase);
                         rows[r].Set(current ? $"{PresetNames[i]}   (current)" : PresetNames[i], f);
                     }
                     else rows[r].Set(todos != null && todos.WaitingForVoice ? "Listening..." : "Say a name (voice)", f);
@@ -143,7 +156,7 @@ namespace RayneoIdle.UI
                 return;
             }
 
-            title.text = $"Anchor {slotView + 1}   {SlotName(slotView)}";
+            title.text = Named(slotView) ? $"Anchor {slotView + 1}   {SlotName(slotView)}" : $"Anchor {slotView + 1}";
             int count = SlotRowCount;
             focusRow = Mathf.Clamp(focusRow, 0, count - 1);
             for (int i = 0; i < rows.Count; i++)
@@ -152,7 +165,7 @@ namespace RayneoIdle.UI
                 bool f = i == focusRow;
                 switch (rowsOrder[i])
                 {
-                    case SlotAction.Name: rows[i].Set($"Name:  {SlotName(slotView)}", f); break;
+                    case SlotAction.Name: rows[i].Set(Named(slotView) ? $"Name:  {SlotName(slotView)}" : "Name:  (none)", f); break;
                     case SlotAction.Place: rows[i].Set(Placed(slotView) ? "Move anchor here" : "Place anchor here", f); break;
                     case SlotAction.Remove: rows[i].Set("Remove anchor", f, Palette.Secondary); break;
                 }
@@ -306,6 +319,17 @@ namespace RayneoIdle.UI
         {
             OpenSlotView(Mathf.Clamp(slot, 0, 2));
             Refresh();
+        }
+
+        /// <summary>Tests: the three boxes as "name/status" joined by "|" (unnamed slots: "/Empty").</summary>
+        public string BoxesForTest
+        {
+            get
+            {
+                var parts = new string[3];
+                for (int i = 0; i < 3; i++) parts[i] = $"{ShownName(i)}/{(!Placed(i) ? "Empty" : "Placed")}";
+                return string.Join("|", parts);
+            }
         }
 
         /// <summary>True while a slot (not the three boxes) is shown, including its name list.</summary>
