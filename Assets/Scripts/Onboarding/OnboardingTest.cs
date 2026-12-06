@@ -1,4 +1,8 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using RayneoIdle.Cards;
 using RayneoIdle.Game;
 using RayneoIdle.GameInput;
 using RayneoIdle.UI;
@@ -7,10 +11,11 @@ using UnityEngine;
 namespace RayneoIdle.Onboarding
 {
     /// <summary>
-    /// Editor test: walks the whole onboarding in the DEMO slot with injected gestures (InputAdapter.Send, same
-    /// path as the touchpad) and head turns, checks every step, and saves screenshots Temp/ob_*.png.
-    /// Started by SmokeTestLauncher (Temp/onboarding-test.request). Logs "[OnboardingTest] PASS/FAIL" + DONE.
-    /// Runs without the anchor system, so the Work zone uses the manual fallback (anchors: test on device).
+    /// Editor test of the P3-W4 System-led onboarding: walks every section in the DEMO slot with injected gestures
+    /// (InputAdapter.Send, same path as the touchpad) and head turns / head aim at the map, checks each page, the HUD
+    /// appearing step by step, skip (with and without a panel) and resume, then runs the W2 / W5 / W6 / W7 live-scene checks.
+    /// Screenshots Temp/ob_*.png. Started by SmokeTestLauncher (Temp/onboarding-test.request).
+    /// Logs "[OnboardingTest] PASS/FAIL" + DONE. Runs without the anchor system ("Place anchor here" reports not available).
     /// </summary>
     public class OnboardingTest : MonoBehaviour
     {
@@ -19,6 +24,10 @@ namespace RayneoIdle.Onboarding
         private OnboardingController ob;
         private InputAdapter input;
         private Camera cam;
+        private Transform head;
+        private TreasureMapView map;
+        private MainHud hud;
+        private SystemLineView sys;
 
         private IEnumerator Start()
         {
@@ -31,144 +40,382 @@ namespace RayneoIdle.Onboarding
             var host = FindObjectOfType<PanelHost>();
             ob = FindObjectOfType<OnboardingController>();
             input = InputAdapter.Instance;
-            var head = UiFactory.FindHead();
+            head = UiFactory.FindHead();
             cam = head != null ? head.GetComponent<Camera>() : null;
-            if (session == null || demo == null || host == null || ob == null || input == null || cam == null)
+            map = FindObjectOfType<TreasureMapView>();
+            hud = FindObjectOfType<MainHud>();
+            if (session == null || demo == null || host == null || ob == null || input == null || cam == null || map == null || hud == null
+                || FindObjectOfType<MapAimController>() == null)
             {
                 Fail("setup", "missing component");
                 Finish();
                 yield break;
             }
+            sys = host.SystemLine;
             cam.fieldOfView = UiFactory.VerticalFovDeg();
 
-            // Launch flow: offline earnings window (if a save existed) + Start screen; tutorial waits for Start.
-            Check("launch shows the Start screen", host.StartScreen != null && host.StartScreen.IsOpen && !ob.Active);
+            // Launch flow: offline earnings window (if a save existed) + Start screen; the onboarding waits for Start.
+            Check("launch shows the Start screen, onboarding waits", host.StartScreen != null && host.StartScreen.IsOpen && ob.CurrentLineId == "");
             for (int i = 0; i < 3 && host.StartScreen.IsOpen; i++) yield return Send(GameAction.Confirm);
             Check("Start pressed: game begins", !host.StartScreen.IsOpen && host.StartScreen.Started);
 
-            // P3-W3 HUD clock: HH:mm of the game clock at the upper left; the onboarding hook hides and shows it.
-            var clockHud = FindObjectOfType<MainHud>();
-            yield return null;
-            string clockNow = MainHud.ClockText(session.Core.Clock.UtcNowMs);
-            string clockPrev = MainHud.ClockText(session.Core.Clock.UtcNowMs - 60000);
-            string shownClock = clockHud.ClockShownText;
-            Check("HUD clock shows HH:mm", clockHud.ClockVisible && (shownClock == clockNow || shownClock == clockPrev),
-                $"'{shownClock}' vs {clockNow}");
-            clockHud.SetClockVisible(false);
-            bool hiddenOk = !clockHud.ClockVisible && clockHud.ClockShownText == "";
-            clockHud.SetClockVisible(true);
-            Check("HUD clock hide / show hook", hiddenOk && clockHud.ClockVisible && clockHud.ClockShownText.Length == 5,
-                $"hidden {hiddenOk}, '{clockHud.ClockShownText}'");
-
-            // Fresh demo slot -> onboarding restarts at Welcome (intro card).
+            // P3-W3 HUD clock hook (the live clock text).
             demo.SetActive(true);
             session.ResetSlot();
-            yield return null;
-            Check("fresh save starts at Welcome with the intro card", ob.Step == OnboardingStep.Welcome && ob.CardShown, ob.Step.ToString());
-            yield return Frames(3);
-            Shot("ob_1_welcome");
-
-            yield return Send(GameAction.Confirm);
-            Check("tap -> Tap step, card gone", ob.Step == OnboardingStep.Tap && !ob.CardShown);
-            Shot("ob_1b_tap");
-            yield return Send(GameAction.Confirm);
-            Check("tap -> Swipe step", ob.Step == OnboardingStep.Swipe);
-            var hudRef = FindObjectOfType<MainHud>();
-            var toolBefore = hudRef.FocusedTool;
-            yield return Send(GameAction.Next);
-            Check("swipe moves the toolbar focus (feedback), still Swipe step", ob.Step == OnboardingStep.Swipe && hudRef.FocusedTool != toolBefore,
-                hudRef.FocusedTool.ToString());
-            float sw0 = Time.realtimeSinceStartup;
-            while (ob.Step == OnboardingStep.Swipe && Time.realtimeSinceStartup - sw0 < 5f) yield return null;
-            Check("after the feedback delay -> SetAnchor: Anchors panel on slot 1", ob.Step == OnboardingStep.SetAnchor
-                && host.Current is AnchorPanel ap && ap.InSlotView && host.AnyOpen);
             yield return Frames(2);
-            Shot("ob_2_anchor");
-
-            // Name first: Name row -> name list -> confirm -> back on the slot view with focus on Place.
-            yield return Send(GameAction.Confirm);   // Name row -> name list
-            Check("tap Name opens the name list", host.Current is AnchorPanel ap2 && ap2.InNameView);
-            yield return Send(GameAction.Next);      // next preset
-            yield return Send(GameAction.Confirm);   // confirm name
-            Check("confirm name -> slot view, name confirmed", host.Current is AnchorPanel ap3 && !ap3.InNameView && ap3.InSlotView && ap3.NameConfirmed);
-            // No anchor system in this test scene: Place reports "not available", closing the panel continues.
-            yield return Send(GameAction.Confirm);   // Place anchor here
-            yield return Send(GameAction.Back);      // slot -> boxes
-            yield return Send(GameAction.Back);      // close
+            ob.Skip();               // finished state = full HUD, clock on
             yield return Frames(2);
-            Check("anchor panel closed -> Todo step, panel NOT auto-opened", ob.Step == OnboardingStep.Todo && !host.AnyOpen
-                && FindObjectOfType<MainHud>().FocusedTool == MainHud.ToolId.Todo);
-            Shot("ob_3_todo_pointer");
-            yield return Send(GameAction.Confirm);   // open To-do from the toolbar
-            Check("tap opens To-do", host.Current is TodoPanel && host.AnyOpen);
-            Shot("ob_3b_todo");
+            string clockNow = MainHud.ClockText(session.Core.Clock.UtcNowMs);
+            string clockPrev = MainHud.ClockText(session.Core.Clock.UtcNowMs - 60000);
+            string shownClock = hud.ClockShownText;
+            Check("HUD clock shows HH:mm", hud.ClockVisible && (shownClock == clockNow || shownClock == clockPrev), $"'{shownClock}' vs {clockNow}");
+            hud.SetClockVisible(false);
+            bool hiddenOk = !hud.ClockVisible && hud.ClockShownText == "";
+            hud.SetClockVisible(true);
+            Check("HUD clock hide / show hook", hiddenOk && hud.ClockVisible && hud.ClockShownText.Length == 5, $"hidden {hiddenOk}, '{hud.ClockShownText}'");
 
-            double before = session.Core.State.coins;
-            yield return Send(GameAction.Down);      // focus the first todo
-            yield return Send(GameAction.Confirm);   // finish it (D5 path: existing todo, no voice)
-            Check("finish todo -> Toolbar step, +320", ob.Step == OnboardingStep.Toolbar && session.Core.State.coins - before >= 319.9,
-                $"{ob.Step}, +{session.Core.State.coins - before:F1}");
-            yield return Send(GameAction.Back);      // close the To-do panel
-            Check("panel closed by double tap", !host.AnyOpen);
-            Shot("ob_4_toolbar");
-            yield return Send(GameAction.Next);
-            Check("swipe toolbar -> TurnToMap", ob.Step == OnboardingStep.TurnToMap);
-
-            head.rotation = Quaternion.Euler(0, 55f, 0);
-            yield return Frames(3);
-            Check("map in view -> TutorialSearch", ob.Step == OnboardingStep.TutorialSearch);
-            yield return new WaitForSecondsRealtime(4f);
-            Shot("ob_5_search");
-            float t0 = Time.realtimeSinceStartup;
-            while (ob.Step == OnboardingStep.TutorialSearch && Time.realtimeSinceStartup - t0 < 15f) yield return null;
-            Check("tutorial chest found after the fixed delay", ob.Step == OnboardingStep.OpenChest, ob.Step.ToString());
-            yield return Frames(20);
-            Shot("ob_6_chest");
-
-            yield return Send(GameAction.Confirm);
-            Check("open tutorial chest -> OpenPack, reward window open", ob.Step == OnboardingStep.OpenPack
-                && session.Data.tutorialChestOpened && session.Cards.State.unopenedPacks == 1 && host.Current is RewardWindow && host.AnyOpen);
-            yield return new WaitForSecondsRealtime(1.5f);   // rewards appear one by one
-            Shot("ob_7_rewards");
-            yield return Send(GameAction.Confirm);          // tap the pack: open it in the window
-            Check("pack opened in the window -> OpenCollection", ob.Step == OnboardingStep.OpenCollection
-                && session.Cards.State.unopenedPacks == 0 && host.AnyOpen);
-            yield return new WaitForSecondsRealtime(2.5f);
-            Shot("ob_8_pack");
-            yield return Send(GameAction.Confirm);          // close the window
-            Check("reward window closed by tap", !host.AnyOpen);
-
-            head.rotation = Quaternion.identity;
-            yield return Frames(3);
-            yield return Send(GameAction.Confirm);          // toolbar is focused on Collection
-            Check("collection opens -> BrowseCollection", ob.Step == OnboardingStep.BrowseCollection && host.Current is CollectionPanel);
-            Shot("ob_9_collection");
-            yield return Send(GameAction.Back);             // close the collection
-            yield return Frames(2);
-            Check("onboarding done, search started", !ob.Active && session.Data.onboardingDone && session.Core.State.chestSearchActive);
-            Check("end card shown", ob.CardShown, ob.CurrentHint);
-            yield return Frames(2);
-            Shot("ob_10_end");
-            yield return Send(GameAction.Confirm);
-            Check("tap closes the end card", !ob.CardShown);
-
+            yield return FullFlow(session, host);
             yield return SidebarChecks(session, host, head);
             yield return ExploreChecks(session, host, head);
             yield return BuildingChecks(session, host, head);
             yield return PetChecks(session, host, head, demo);
-
-            // Skip path: reset, skip at once, tutorial chest must stay on the map (not granted).
-            session.ResetSlot();
-            yield return Frames(2);
-            yield return Send(GameAction.Back);
-            Check("double tap shows skip prompt", ob.CurrentHint.StartsWith("Skip"), ob.CurrentHint);
-            yield return Send(GameAction.Confirm);
-            bool chestLeft = session.Island.State.spots.Exists(s => s.hasChest && s.isTutorial);
-            Check("skip: done, tutorial chest left on the map, no reward", !ob.Active && chestLeft && session.Core.State.coins < 1,
-                $"chest {chestLeft}, coins {session.Core.State.coins:F2}");
+            yield return SkipChecks(session);
+            yield return ResumeChecks(session, host);
 
             demo.SetActive(false);
             Finish();
+        }
+
+        // ================================================================ the whole onboarding
+
+        private IEnumerator FullFlow(GameSession session, PanelHost host)
+        {
+            var data = session.Data;
+            head.rotation = Quaternion.identity;
+            session.ResetSlot();
+            yield return Frames(3);
+            data = session.Data;
+
+            // ---- Opening ----
+            Check("fresh save: opening line 1, subtitles only (no frame)", ob.Section == OnboardingSection.Opening && ob.CurrentLineId == "op01"
+                && ob.IsPage && sys.IsShowing && sys.CurrentLayout == SystemLineView.Layout.TextOnly && sys.CurrentLine.StartsWith("Host?!"),
+                $"{ob.Section} {ob.CurrentLineId} {sys.CurrentLayout}");
+            Check("fresh save: HUD empty (no coins, clock, to-dos or toolbar icons), map hidden, island clean",
+                !hud.CoinsVisible && !hud.ClockVisible && !hud.ZoneTodosVisible && hud.VisibleToolCount == 0 && session.Trash.Count == 0,
+                $"coins {hud.CoinsVisible} clock {hud.ClockVisible} tools {hud.VisibleToolCount} trash {session.Trash.Count}");
+            yield return Frames(2);
+            Shot("ob_01_opening_subtitle");
+            yield return Send(GameAction.Next);
+            Check("a swipe does not turn a page", ob.CurrentLineId == "op01");
+            yield return Page("op02");
+            Check("line 2: the frame appears in the center, crying face", sys.CurrentLayout == SystemLineView.Layout.Center && sys.CurrentFace == SystemFace.Cry);
+            Shot("ob_02_frame_cry");
+            yield return Page("op03");
+            Check("line 3: professional face", sys.CurrentFace == SystemFace.Pro);
+            yield return Page("op04");
+            Check("line 4: the frame leads to the right (arrow), waits for the head turn; the map is still undrawn",
+                !ob.IsPage && sys.CurrentLayout == SystemLineView.Layout.RightEdge && sys.CurrentFace == SystemFace.Look && map.DrawProgress < 0.01f,
+                $"{sys.CurrentLayout} draw {map.DrawProgress:F2}");
+            yield return Frames(2);
+            Shot("ob_03_lead_right");
+            yield return Send(GameAction.Confirm);
+            Check("a tap does not skip the head turn", ob.CurrentLineId == "op04");
+
+            head.rotation = Quaternion.Euler(6f, 55f, 0);
+            yield return new WaitForSecondsRealtime(1.2f);
+            Check("map in view: it draws itself, the frame sits at the map's upper left", map.DrawProgress > 0.2f && map.DrawProgress < 1f
+                && sys.CurrentLayout == SystemLineView.Layout.MapTop, $"draw {map.DrawProgress:F2} {sys.CurrentLayout}");
+            Shot("ob_04_map_drawing");
+            yield return WaitFor(() => ob.CurrentLineId == "op05", 6f);
+            Check("line 5: map drawn, the Player sits up", ob.CurrentLineId == "op05" && map.DrawProgress >= 1f && map.ExplorerVisible && map.SittingUp);
+            Shot("ob_05_sit_up");
+            yield return Page("op06");
+            yield return Page("op07");
+            yield return Page("op08");
+            Check("line 8: dashed outline of the old city", ob.Fx.OldCityShown);
+            Shot("ob_06_old_city");
+            yield return Page("op09");
+            yield return Page("op10");
+            yield return Page("op11");
+            yield return Page("op12");
+            Check("line 12: 48 pieces of trash cover the island, shocked face", session.Trash.Count == session.Config.trashStartPieces
+                && sys.CurrentFace == SystemFace.Shock, $"trash {session.Trash.Count}");
+            yield return Frames(3);
+            Shot("ob_07_trash_everywhere");
+            Check("the island filling up shows no toast (HUD toasts muted while the System talks)", hud.ToastsMuted && hud.ToastShownText == "", $"'{hud.ToastShownText}'");
+            yield return Page("op13");
+            yield return Page("op14");
+            Check("line 14: dashed skyline flashes", ob.Fx.SkylineShown);
+            Shot("ob_08_skyline");
+            yield return Page("op15");
+
+            // ---- Clear trash ----
+            Check("line 15: clear-trash step, three pieces light up, the reticle is on", ob.Section == OnboardingSection.ClearTrash && !ob.IsPage
+                && ob.Fx.HighlightCount == 3, $"{ob.Section} highlights {ob.Fx.HighlightCount}");
+            yield return new WaitForSecondsRealtime(0.5f);
+            Shot("ob_09_three_pieces");
+            double coins0 = session.Core.State.coins;
+            yield return ClearNearestTrash(session);
+            yield return WaitFor(() => ob.CurrentLineId == "ct01", 8f);
+            Check("piece 1 cleared: +5 coins, the coins appear, \"There were 5 coins\"", ob.CurrentLineId == "ct01" && hud.CoinsVisible
+                && Math.Abs(session.Core.State.coins - coins0 - 5) < 0.6, $"{ob.CurrentLineId} +{session.Core.State.coins - coins0:F2}");
+            Shot("ob_10_first_coins");
+            yield return Send(GameAction.Confirm);
+            Check("pieces 2-3: the face waits with a count hint", ob.CurrentLineId == "" && sys.CurrentHint == "2 more", $"'{sys.CurrentHint}'");
+            yield return ClearNearestTrash(session);
+            yield return WaitFor(() => sys.CurrentHint == "1 more", 8f);
+            yield return ClearNearestTrash(session);
+            yield return WaitFor(() => ob.CurrentLineId == "ct02", 8f);
+            int guided = ob.GuidedArea;
+            Check("third piece: \"We've cleared some space\", a dashed ? area appears", ob.CurrentLineId == "ct02" && guided >= 0
+                && map.IsExploreTarget(guided) && data.onboardingTrashCleared == 3, $"{ob.CurrentLineId} area {guided} cleared {data.onboardingTrashCleared}");
+            Shot("ob_11_question_area");
+            yield return Page("ct03");
+            yield return Page("ct04");
+            yield return Page("ex01");
+
+            // ---- Explore ----
+            Check("\"Tap to explore\": explore step waits for the ? tap", ob.Section == OnboardingSection.Explore && !ob.IsPage);
+            yield return HudSnapshot.AimAt(map, head, map.AreaRectTexels(guided).center);
+            yield return Send(GameAction.Confirm);
+            yield return new WaitForSecondsRealtime(2.5f);
+            Check("tap on the ?: the tutorial search runs, the progress bar appears", map.ShowProgress && map.Progress01 > 0.1f && map.Progress01 < 1f,
+                $"progress {map.Progress01:F2}");
+            Shot("ob_12_tutorial_search");
+            yield return WaitFor(() => ob.CurrentLineId == "ex02", 10f);
+            Check("the search ends: a tutorial chest drops, \"A sealed chest\"", ob.Section == OnboardingSection.Chest && ob.CurrentLineId == "ex02"
+                && session.Island.State.spots[guided].hasChest && session.Island.State.spots[guided].isTutorial);
+            yield return Frames(15);
+            Shot("ob_13_chest_found");
+            yield return Page("ex03");
+            int flashes = sys.FlashCount;
+            yield return Send(GameAction.Confirm);
+            bool catNow = sys.CurrentFace == SystemFace.Cat || sys.FlashCount == flashes + 1;
+            yield return new WaitForSecondsRealtime(0.2f);
+            Check("\"...Ahem. Anyway.\": the cat face flashes once, then the neutral face", ob.CurrentLineId == "ex04" && catNow
+                && sys.FlashCount == flashes + 1 && sys.CurrentFace == SystemFace.Neutral, $"flashes {sys.FlashCount - flashes} face {sys.CurrentFace}");
+            yield return Page("ex05");
+            yield return HudSnapshot.AimAt(map, head, map.ChestRectTexels(guided).center);
+            Shot("ob_14_chest_aim");
+            yield return Send(GameAction.Confirm);
+            yield return Frames(3);
+            Check("chest opened: reward window (coins, card, pack), pack step, the System at the bottom",
+                data.tutorialChestOpened && host.Current is RewardWindow && host.AnyOpen && ob.Section == OnboardingSection.Pack
+                && ob.CurrentLineId == "pk01" && sys.CurrentLayout == SystemLineView.Layout.Bottom && session.Cards.State.unopenedPacks == 1,
+                $"{ob.Section} {ob.CurrentLineId} {sys.CurrentLayout}");
+            yield return new WaitForSecondsRealtime(1.2f);
+            Shot("ob_15_rewards");
+
+            // ---- Pack ----
+            List<CardDrawResult> pack = null;
+            Action<List<CardDrawResult>> onPack = c => pack = c;
+            session.Cards.OnPackOpened += onPack;
+            yield return Send(GameAction.Confirm);   // show all (if still revealing)
+            if (pack == null && session.Cards.State.unopenedPacks > 0) yield return Send(GameAction.Confirm); // open the pack
+            session.Cards.OnPackOpened -= onPack;
+            yield return Frames(2);
+            int fresh = pack != null ? pack.Count(c => c.isNew) : -1;
+            bool dupLast = pack != null && pack.Count == 5 && !pack[4].isNew && pack[4].cardIndex == session.Cards.State.tutorialChestCard;
+            Check("tutorial pack: 4 new cards + 1 duplicate of the chest's card (last)", fresh == 4 && dupLast, $"new {fresh}, dup last {dupLast}");
+            Check("P3-D3: chest 500 + duplicate 50 + trash 15 pays coin rate level 1 (500)",
+                session.Core.State.coins >= session.Core.NextUpgradeCost(Idle.UpgradeKind.CoinRate), $"coins {session.Core.State.coins:F0}");
+            Check("\"Records left behind\": the Collection icon joins the toolbar", ob.CurrentLineId == "pk02" && hud.IsToolVisible(MainHud.ToolId.Collection)
+                && hud.VisibleToolCount == 1);
+            yield return new WaitForSecondsRealtime(1.6f);
+            Shot("ob_16_pack_cards");
+            yield return Page("pk03");
+            yield return Page("pk04");
+            yield return Send(GameAction.Confirm);
+            Check("Collection opened while the map is in view (suspended): the face asks to turn back", ob.CurrentLineId == ""
+                && sys.CurrentHint == "Turn back to face forward" && host.Current is CollectionPanel && !host.AnyShown, $"'{sys.CurrentHint}'");
+            head.rotation = Quaternion.identity;
+            yield return WaitFor(() => ob.CurrentLineId == "pk05", 3f);
+            Check("\"The gray silhouettes\": the Collection opens", host.Current is CollectionPanel && host.AnyShown);
+            Shot("ob_17_collection_silhouettes");
+            yield return Page("pk06");
+            yield return Send(GameAction.Back);
+            Check("double tap with a panel open closes it, never the skip prompt", !ob.SkipPromptShown);
+            if (host.AnyOpen) yield return Send(GameAction.Back);
+            yield return Frames(2);
+
+            // ---- Upgrade ----
+            Check("Collection closed -> first upgrade: the sidebar appears", ob.Section == OnboardingSection.Upgrade && ob.CurrentLineId == "up01"
+                && map.GetComponent<UpgradeSidebar>().Visible && !map.GetComponent<BuildingsBox>().Visible, $"{ob.Section} {ob.CurrentLineId}");
+            head.rotation = Quaternion.identity;
+            yield return Frames(3);
+            Check("map step with the map out of view: the frame leads right", sys.CurrentLayout == SystemLineView.Layout.RightEdge);
+            head.rotation = Quaternion.Euler(6f, 55f, 0);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Shot("ob_18_sidebar_appears");
+            yield return Page("up02");
+            yield return Page("up03");
+            double before = session.Core.State.coins;
+            yield return HudSnapshot.AimAt(map, head, UpgradeSidebar.BoxRectTexels(Idle.UpgradeKind.CoinRate).center);
+            yield return Send(GameAction.Confirm);
+            yield return Frames(2);
+            Check("aim + tap on the coin-rate box buys level 1 (500)", session.Core.UpgradeLevel(Idle.UpgradeKind.CoinRate) == 1
+                && Math.Abs(before - session.Core.State.coins - 500) < 0.5 && ob.CurrentLineId == "up04", $"{ob.CurrentLineId}");
+            Shot("ob_19_first_upgrade");
+            yield return Page("up05");
+            Check("\"Still in the Wilderness Age\": the Buildings box appears", map.GetComponent<BuildingsBox>().Visible);
+            Shot("ob_20_buildings_box");
+            yield return Page("up06");
+            yield return Page("up07");
+            yield return Page("wz01");
+
+            // ---- Work zone ----
+            Check("work zone step: exploring is open (manual)", ob.Section == OnboardingSection.WorkZone && session.Core.State.chestSearchActive
+                && !session.Core.AutoExplore);
+            yield return Page("wz02");
+            head.rotation = Quaternion.identity;
+            yield return WaitFor(() => ob.CurrentLineId == "wz03", 3f);
+            Check("turned back: \"Let's set something up\" in the center", ob.CurrentLineId == "wz03" && sys.CurrentLayout == SystemLineView.Layout.Center);
+            yield return Page("wz04");
+            var anchors = host.Get<AnchorPanel>();
+            Check("the Anchors icon joins, the name list opens", hud.IsToolVisible(MainHud.ToolId.Anchors) && host.Current == anchors && anchors.InNameView);
+            yield return new WaitForSecondsRealtime(1.3f); // new toolbar icons blink for 1.2 s
+            Shot("ob_21_zone_names");
+            yield return Page("wz05");
+            yield return Send(GameAction.Next);
+            yield return Send(GameAction.Confirm);
+            Check("a name confirmed -> \"Stay right there and tap\"", anchors.NameConfirmed && ob.CurrentLineId == "wz06");
+            yield return Send(GameAction.Confirm);   // Place anchor here (no anchor system here: "not available")
+            Check("\"Place anchor here\" tapped -> \"Saved!\"", ob.CurrentLineId == "wz07");
+            Shot("ob_22_zone_saved");
+            yield return Send(GameAction.Confirm);
+            yield return Frames(3);
+
+            // ---- To-do (Editor: the voice screen returns a to-do at once) ----
+            Check("to-do: the To-do icon joins, the voice to-do came back: \"Got it!\", clock + to-dos appear",
+                ob.Section == OnboardingSection.Todo && ob.CurrentLineId == "td03" && hud.IsToolVisible(MainHud.ToolId.Todo)
+                && hud.ClockVisible && hud.ZoneTodosVisible && !host.AnyOpen, $"{ob.Section} {ob.CurrentLineId}");
+            yield return new WaitForSecondsRealtime(1.3f); // new toolbar icons blink for 1.2 s
+            Shot("ob_23_todo_got_it");
+            yield return Page("td04");
+            yield return Page("tb01");
+
+            // ---- Toolbar ----
+            Check("toolbar: Profile + Settings join (5 icons), waits for a swipe", hud.IsToolVisible(MainHud.ToolId.Profile)
+                && hud.IsToolVisible(MainHud.ToolId.Settings) && hud.VisibleToolCount == 5 && !ob.IsPage);
+            var focus0 = hud.FocusedTool;
+            yield return Send(GameAction.Next);
+            Check("a swipe moves the toolbar focus -> \"Visit Profile\"", ob.CurrentLineId == "tb02" && hud.FocusedTool != focus0, hud.FocusedTool.ToString());
+            yield return new WaitForSecondsRealtime(1.3f); // new toolbar icons blink for 1.2 s
+            Shot("ob_24_toolbar");
+            yield return Page("tb03");
+            yield return Page("pm01");
+            Check("Pomodoro: the last icon joins (6)", hud.IsToolVisible(MainHud.ToolId.Pomodoro) && hud.VisibleToolCount == 6);
+            yield return new WaitForSecondsRealtime(1.3f); // new toolbar icons blink for 1.2 s
+            Shot("ob_25_pomodoro");
+            yield return Page("pm02");
+            yield return Page("pm03");
+            yield return Page("pm04");
+            yield return Page("en01");
+            yield return Page("en02");
+            Shot("ob_26_end_line");
+            yield return Send(GameAction.Confirm);
+            yield return WaitFor(() => !ob.Active, 2f);
+            yield return Frames(2);
+            Check("end: the frame folds away, onboarding done, full HUD, Auto box offered",
+                !ob.Active && data.onboardingDone && !sys.IsShowing && hud.VisibleToolCount == 6 && hud.CoinsVisible && hud.ClockVisible
+                && map.GetComponent<AutoExploreButton>().Visible && input.Overlay == null, $"active {ob.Active} sys {sys.IsShowing}");
+            yield return new WaitForSecondsRealtime(1.3f); // new toolbar icons blink for 1.2 s
+            Shot("ob_27_full_hud");
+        }
+
+        // ================================================================ skip
+
+        private IEnumerator SkipChecks(GameSession session)
+        {
+            head.rotation = Quaternion.identity;
+            session.ResetSlot();
+            yield return Frames(3);
+            Check("skip: fresh save back at line 1", ob.CurrentLineId == "op01");
+            yield return Send(GameAction.Back);
+            Check("double tap with no panel: \"Skip tutorial?\"", ob.SkipPromptShown && sys.CurrentLine == "Skip tutorial?" && sys.CurrentHint.StartsWith("Tap"));
+            Shot("ob_28_skip_prompt");
+            yield return Send(GameAction.Next);
+            Check("any other gesture stays: back on line 1", !ob.SkipPromptShown && ob.CurrentLineId == "op01" && sys.CurrentLine.StartsWith("Host?!"));
+            yield return Send(GameAction.Back);
+            yield return Send(GameAction.Confirm);
+            yield return Frames(2);
+            var d = session.Data;
+            bool chestLeft = session.Island.State.spots.Exists(s => s.hasChest && s.isTutorial);
+            Check("tap confirms: done, full HUD, 48 trash, tutorial chest left on the map (not granted), exploring open",
+                !ob.Active && d.onboardingDone && hud.VisibleToolCount == 6 && hud.CoinsVisible && session.Trash.Count == session.Config.trashStartPieces
+                && chestLeft && session.Core.State.coins < 1 && session.Core.State.chestSearchActive && !sys.IsShowing,
+                $"trash {session.Trash.Count} chest {chestLeft} coins {session.Core.State.coins:F2}");
+            yield return Frames(2);
+            Shot("ob_29_skipped");
+        }
+
+        // ================================================================ resume
+
+        private IEnumerator ResumeChecks(GameSession session, PanelHost host)
+        {
+            head.rotation = Quaternion.identity;
+            // Resume in the clear-trash step with 2 pieces done: welcome back, then only "1 more".
+            session.ResetSlot();
+            yield return Frames(2);
+            var d = session.Data;
+            d.onboardingStep = (int)OnboardingSection.ClearTrash;
+            d.onboardingSeen = true;
+            d.onboardingTrashCleared = 2;
+            session.Trash.SetPieces(46);
+            session.Save();
+            ob.RestartFromSaveForTest();
+            yield return Frames(2);
+            Check("resume: the welcome-back line first", ob.ResumedWithWelcome && ob.CurrentLineId == "rs01" && ob.IsPage
+                && sys.CurrentLine == "Welcome back! Let's pick up where we left off.");
+            Check("resume: HUD as it was (coins shown, no toolbar icons yet), map shown", hud.CoinsVisible && hud.VisibleToolCount == 0 && map.ExplorerVisible);
+            Shot("ob_30_welcome_back");
+            yield return Send(GameAction.Confirm);
+            Check("resume at the saved step: only one piece left", ob.Section == OnboardingSection.ClearTrash && sys.CurrentHint == "1 more",
+                $"{ob.Section} '{sys.CurrentHint}'");
+
+            // Resume at the first upgrade: Collection icon kept, sidebar comes back with its line.
+            d.onboardingStep = (int)OnboardingSection.Upgrade;
+            d.tutorialChestOpened = true;
+            session.Core.State.coins = 0;
+            session.Save();
+            ob.RestartFromSaveForTest();
+            yield return Frames(2);
+            Check("resume at the upgrade: welcome back, Collection icon kept, sidebar still hidden",
+                ob.CurrentLineId == "rs01" && hud.IsToolVisible(MainHud.ToolId.Collection) && hud.VisibleToolCount == 1
+                && !map.GetComponent<UpgradeSidebar>().Visible);
+            yield return Send(GameAction.Confirm);
+            Check("then the upgrade step again (sidebar appears; a short save is topped up to 500)", ob.CurrentLineId == "up01"
+                && map.GetComponent<UpgradeSidebar>().Visible && session.Core.State.coins >= 499.9, $"{ob.CurrentLineId} coins {session.Core.State.coins:F0}");
+            ob.Skip();
+            yield return Frames(2);
+            Check("resume: skip from there finishes", !ob.Active && session.Data.onboardingDone);
+        }
+
+        // ================================================================ helpers
+
+        /// <summary>Aim at the free trash piece nearest to the Player and tap; returns once the errand is queued.</summary>
+        private IEnumerator ClearNearestTrash(GameSession session)
+        {
+            var trash = map.GetComponent<TrashView>();
+            var it = trash.Items.Where(i => i.image != null && !i.queued).OrderBy(i => Vector2.Distance(i.center, map.ExplorerTexel)).FirstOrDefault();
+            if (it == null) { Fail("trash: a piece to clear", "none"); yield break; }
+            yield return HudSnapshot.AimAt(map, head, it.center);
+            yield return Send(GameAction.Confirm);
+        }
+
+        /// <summary>Tap the current page and check the next one is `next`.</summary>
+        private IEnumerator Page(string next)
+        {
+            string from = ob.CurrentLineId;
+            yield return Send(GameAction.Confirm);
+            yield return Frames(1);
+            if (ob.CurrentLineId != next) Fail($"page {from} -> {next}", $"now '{ob.CurrentLineId}' (section {ob.Section})");
+        }
+
+        private static IEnumerator WaitFor(Func<bool> done, float seconds)
+        {
+            float t0 = Time.realtimeSinceStartup;
+            while (!done() && Time.realtimeSinceStartup - t0 < seconds) yield return null;
         }
 
         /// <summary>
@@ -197,13 +444,13 @@ namespace RayneoIdle.Onboarding
                 && shown == $"Lv {level0}|{UpgradeSidebar.PriceText(cost)}", shown);
 
             yield return HudSnapshot.AimAt(map, head, UpgradeSidebar.BoxRectTexels(C).center);
-            Shot("ob_11_sidebar_aim");
+            Shot("ob_411_sidebar_aim");
             yield return Send(GameAction.Confirm);
             Check("sidebar: aim + tap buys one coin rate level", core.UpgradeLevel(C) == level0 + 1
                 && System.Math.Abs(core.State.coins - (2000 - cost)) < 0.5 && !host.AnyOpen,
                 $"level {core.UpgradeLevel(C)}, coins {core.State.coins:F1}");
             yield return Frames(2);
-            Shot("ob_12_sidebar_bought");
+            Shot("ob_412_sidebar_bought");
 
             core.State.coins = 0;
             int luck0 = core.UpgradeLevel(L);
@@ -257,12 +504,12 @@ namespace RayneoIdle.Onboarding
             if (area < 0) yield break;
 
             yield return HudSnapshot.AimAt(map, head, map.AreaRectTexels(area).center);
-            Shot("ob_13_explore_aim");
+            Shot("ob_413_explore_aim");
             yield return Send(GameAction.Confirm);
             Check("explore: aim at a ? + tap sends the Player there", core.State.tripActive && core.SearchRunning
                 && session.Island.State.searchArea == area && !host.AnyOpen, $"trip {core.State.tripActive}, area {session.Island.State.searchArea}");
             yield return Frames(2);
-            Shot("ob_14_explore_trip");
+            Shot("ob_414_explore_trip");
 
             // Onboarding hook (P3-W4): the guided area is offered even now; its tap is only reported.
             int guided = -1;
@@ -286,12 +533,12 @@ namespace RayneoIdle.Onboarding
             core.State.coins = 1000;
             yield return new WaitForSecondsRealtime(1.6f);
             yield return HudSnapshot.AimAt(map, head, AutoExploreButton.BoxTexels.center + new Vector2(0, 1));
-            Shot("ob_15_auto_aim");
+            Shot("ob_415_auto_aim");
             yield return Send(GameAction.Confirm);
             yield return Frames(2);
             Check("auto: aim + tap buys auto exploration once, the box is gone", core.AutoExplore && core.State.coins < 1
                 && !autoBox.Offered && autoBox.TextForTest == "" && core.SearchRunning, $"auto {core.AutoExplore}, coins {core.State.coins:F1}");
-            Shot("ob_16_auto_bought");
+            Shot("ob_416_auto_bought");
 
             head.rotation = Quaternion.identity;
             yield return new WaitForSecondsRealtime(1.6f);
@@ -323,7 +570,7 @@ namespace RayneoIdle.Onboarding
                 && b.Age == 0 && view.TextureForTest(0) == BuildingArt.EmptyPlot, box.TextForTest);
 
             yield return HudSnapshot.AimAt(map, head, BuildingsBox.BoxTexels.center);
-            Shot("ob_17_buildings_aim");
+            Shot("ob_417_buildings_aim");
             yield return Send(GameAction.Confirm);
             yield return Frames(2);
             var panel = host.Buildings;
@@ -331,7 +578,7 @@ namespace RayneoIdle.Onboarding
                 host.Current == panel && panel.IsOpen && host.AnyShown && panel.TitleForTest == "Wilderness Age  -  Buildings"
                 && panel.RowsForTest.Split('|').Length == 4 && panel.RowsForTest.StartsWith("Campfire"),
                 $"{panel.TitleForTest} / {panel.RowsForTest}");
-            Shot("ob_18_buildings_list");
+            Shot("ob_418_buildings_list");
 
             yield return Send(GameAction.Confirm);
             Check("buildings: too few coins, tap builds nothing", core.PlotAge(0) == -1 && panel.IsOpen, $"plot 1 {core.PlotAge(0)}");
@@ -342,7 +589,7 @@ namespace RayneoIdle.Onboarding
                 core.PlotAge(0) == 0 && core.PlotAge(1) == 0 && core.PlotAge(2) == 0 && core.State.coins < 1
                 && view.TextureForTest(0) == BuildingArt.Building(0, 0) && view.TextureForTest(2) == BuildingArt.Building(0, 2) && panel.Focus == 3,
                 $"plots {core.PlotAge(0)},{core.PlotAge(1)},{core.PlotAge(2)}, coins {core.State.coins:F1}, focus {panel.Focus}");
-            Shot("ob_19_buildings_built");
+            Shot("ob_419_buildings_built");
 
             yield return Send(GameAction.Prev);
             yield return Send(GameAction.Next);
@@ -357,7 +604,7 @@ namespace RayneoIdle.Onboarding
             Check("buildings: bonuses kept after the age change, box shows the Stone price (2,500)",
                 System.Math.Abs(core.PassiveBonus - 0.05) < 1e-9 && System.Math.Abs(core.WorkBonus - 0.05) < 1e-9 && box.TextForTest == "Build|2,500",
                 box.TextForTest);
-            Shot("ob_20_age_stone");
+            Shot("ob_420_age_stone");
 
             box.SetVisible(false);
             bool hidden = !box.Pick(BuildingsBox.BoxTexels.center) && box.TextForTest == "";
@@ -418,7 +665,7 @@ namespace RayneoIdle.Onboarding
             yield return Send(GameAction.Confirm);
             Check("pets: tap on an owned pet buys one level (500 -> Lv 2, 54 min)", pets.Level("cat") == 2 && core.State.coins < 1
                 && profile.PetPreviewForTest.Contains("54 min"), profile.PetPreviewForTest);
-            Shot("ob_21_profile_pets");
+            Shot("ob_421_profile_pets");
             host.Current.Close();
             yield return Frames(2);
 
@@ -441,7 +688,7 @@ namespace RayneoIdle.Onboarding
                     sawWalk = true;
                     var picked = trashView.Pick(spot + new Vector2(0, 2f));
                     aimBlocked = picked == null || !picked.slots.Contains(slot);
-                    Shot("ob_22_pet_walking");
+                    Shot("ob_422_pet_walking");
                 }
                 yield return null;
             }
@@ -450,7 +697,7 @@ namespace RayneoIdle.Onboarding
                 sawWalk && aimBlocked && view.WalkedPickups > walked0 && pets.State.totalCleared > cleared0,
                 $"walk {sawWalk}, aim blocked {aimBlocked}, walked {view.WalkedPickups - walked0}, cleared {pets.State.totalCleared - cleared0}");
             yield return Frames(3);
-            Shot("ob_23_pet_cleared");
+            Shot("ob_423_pet_cleared");
 
             head.rotation = Quaternion.identity;
             yield return new WaitForSecondsRealtime(0.5f);
@@ -472,7 +719,7 @@ namespace RayneoIdle.Onboarding
         private void Check(string name, bool ok, string detail = "")
         {
             if (ok) { passed++; Debug.Log($"{LogTag} PASS {name} {detail}"); }
-            else Fail(name, $"{detail} (step {ob?.Step})");
+            else Fail(name, $"{detail} (section {ob?.Section}, line {ob?.CurrentLineId})");
         }
 
         private void Fail(string name, string detail) { failed++; Debug.LogWarning($"{LogTag} FAIL {name} {detail}"); }

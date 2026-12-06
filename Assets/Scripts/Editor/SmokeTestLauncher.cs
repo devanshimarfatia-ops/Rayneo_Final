@@ -82,6 +82,7 @@ namespace RayneoIdle.EditorTools
             go.AddComponent<UI.PanelHost>();
             if (onboarding)
             {
+                go.AddComponent<UI.MapAimController>(); // P3-W4: the System onboarding is played by aiming at the map
                 go.AddComponent<Onboarding.OnboardingController>();
                 go.AddComponent<Onboarding.OnboardingTest>();
             }

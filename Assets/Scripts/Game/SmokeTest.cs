@@ -201,6 +201,7 @@ namespace RayneoIdle.Game
             ExplorationChecks(s);
             BuildingChecks(s);
             yield return PetChecks(s);
+            OnboardingSaveChecks(s);
 
             // Snapshot for phase 2, then a real exit
             s.Save();
@@ -468,6 +469,37 @@ namespace RayneoIdle.Game
                 v2On.version == SaveData.CurrentVersion && v2On.idle.autoExplore && !v2On.idle.tripActive && v2On.idle.chestsWaiting == 1);
             Check("explore: old saves still in the onboarding start manual (v2 search off -> no auto)", v2Off.version == SaveData.CurrentVersion && !v2Off.idle.autoExplore);
             Check("explore: v3 saves keep manual + a running trip", !v3Trip.idle.autoExplore && v3Trip.idle.tripActive);
+        }
+
+        /// <summary>
+        /// P3-W4 System onboarding, save side: v5 -> v6 migration (finished stays finished, unfinished restarts at the
+        /// opening) and the fixed tutorial pack (4 new cards + 1 duplicate of the chest's card, P3-D3 coins for coin rate 1).
+        /// </summary>
+        private void OnboardingSaveChecks(GameSession s)
+        {
+            var done5 = JsonUtility.FromJson<SaveData>("{\"version\":5,\"onboardingDone\":true,\"onboardingStep\":2}");
+            var mid5 = JsonUtility.FromJson<SaveData>("{\"version\":5,\"onboardingDone\":false,\"onboardingStep\":2}");
+            var old5 = JsonUtility.FromJson<SaveData>("{\"version\":5,\"onboardingDone\":false,\"idle\":{\"chestSearchActive\":true}}");
+            SaveSystem.Migrate(done5);
+            SaveSystem.Migrate(mid5);
+            SaveSystem.Migrate(old5);
+            Check("onboarding: v5 -> v6, a finished onboarding stays finished", done5.version == 6 && done5.onboardingDone);
+            Check("onboarding: v5 unfinished restarts the System flow at the opening (not seen, 0 trash)", !mid5.onboardingDone
+                && mid5.onboardingStep == 0 && !mid5.onboardingSeen && mid5.onboardingTrashCleared == 0, $"step {mid5.onboardingStep}");
+            Check("onboarding: v5 save with exploring on counts as finished", old5.onboardingDone);
+
+            var clock = new Idle.ManualGameClock(5_000_000L);
+            var core = new Idle.IdleCore(s.Core.Config, new Idle.IdleState { lastCreditUtcMs = clock.UtcNowMs }, clock);
+            var cards = new Cards.CardSystem(core, Cards.CardCatalog.CreateMvp(), new Cards.CardCollectionState(), new Idle.SystemGameRandom(77));
+            var chest = cards.OpenTutorialChest();
+            int chestCard = cards.State.tutorialChestCard;
+            var pack = cards.OpenPack();
+            int fresh = pack.Count(c => c.isNew);
+            bool dupOk = pack.Count == 5 && !pack[4].isNew && pack[4].cardIndex == chestCard;
+            Check("onboarding: tutorial pack = 4 new cards + 1 duplicate of the chest's card, then normal packs",
+                chest.isTutorial && fresh == 4 && dupOk && !cards.State.tutorialPackPending, $"new {fresh}, dup {dupOk}");
+            Check("onboarding: P3-D3 chest + duplicate pay coin rate level 1", core.State.coins + 15 >= core.NextUpgradeCost(Idle.UpgradeKind.CoinRate),
+                $"coins {core.State.coins:F0} (+15 from 3 trash) vs {core.NextUpgradeCost(Idle.UpgradeKind.CoinRate):F0}");
         }
 
         /// <summary>Opens n chests at a luck level on a standalone core; returns coin / card / pack slot shares in %, w = 1 if every coin slot paid chestCoinReward.</summary>
@@ -791,7 +823,7 @@ namespace RayneoIdle.Game
             s.Save();
             var loaded = SaveSystem.Load(s.Slot);
             var lc = loaded?.pets?.pets?.Find(p => p.id == "cat");
-            Check("pets: pet levels saved in the slot (save v5: Cat Lv 2, owned in the profile)", loaded != null && loaded.version == 5 && lc != null
+            Check("pets: pet levels saved in the slot (save v5+: Cat Lv 2, owned in the profile)", loaded != null && loaded.version >= 5 && lc != null
                 && lc.level == 2 && loaded.profile.unlocked.Contains("Pet:cat") && loaded.pets.totalCleared == 1,
                 loaded == null ? "no save" : $"v{loaded.version}, cat {(lc == null ? "missing" : "Lv " + lc.level)}");
 
@@ -803,7 +835,7 @@ namespace RayneoIdle.Game
             var v4None = JsonUtility.FromJson<SaveData>("{\"version\":4}");
             SaveSystem.Migrate(v4None);
             Check("pets: v4 save keeps its pets at level 1 (dog + turtle owned -> Lv 1, cat not owned; no pets -> none)",
-                v4.version == 5 && v4.pets.pets.Count == 2 && v4Pets.Level("dog") == 1 && v4Pets.Level("turtle") == 1 && v4Pets.Level("cat") == 0
+                v4.version == SaveData.CurrentVersion && v4.pets.pets.Count == 2 && v4Pets.Level("dog") == 1 && v4Pets.Level("turtle") == 1 && v4Pets.Level("cat") == 0
                 && v4None.pets != null && v4None.pets.pets.Count == 0,
                 $"v{v4.version}, {string.Join(",", v4.pets.pets.Select(p => p.id + ":" + p.level))}");
         }
