@@ -14,7 +14,8 @@ namespace RayneoIdle.Idle
     ///   the old one on its plot, and its bonus replaces the old bonus; bonuses rise with the age, so a building never
     ///   lowers a bonus. Buildings of an earlier age keep standing (and paying) until they are replaced.
     /// - The landmark of the current age (landmarkCosts 8,000 / 30,000 / 45,000 / 70,000) moves the island to the
-    ///   next age. It can be bought before the three buildings (the GDD sets no order; open question W6).
+    ///   next age. It stays locked until all three buildings of the current age are built (Yaxin's review decision
+    ///   2026-12-06; GDD 6.3 update pending in the design session).
     /// - The bonuses themselves are applied by IdleCore (CoinsPerHour, ChestDiscoveryHours, RewardTodo, RewardPomodoro).
     ///
     /// State lives in IdleState (age, plots), so saves, Reset and slot switches need nothing extra.
@@ -42,7 +43,7 @@ namespace RayneoIdle.Idle
         /// <summary>What a plot's bonus does, short (lists, toasts).</summary>
         public static readonly string[] PlotBonusLabels = { "coins/h", "chests", "work coins" };
 
-        public enum BuyResult { Bought, TooFewCoins, AlreadyBuilt, LastAge, Invalid }
+        public enum BuyResult { Bought, TooFewCoins, AlreadyBuilt, LastAge, Locked, Invalid }
 
         private readonly IdleCore core;
 
@@ -87,7 +88,13 @@ namespace RayneoIdle.Idle
         public double BuildingBonus => Config.BuildingBonus(Age);
 
         public bool CanBuyBuilding(int plot) => plot >= 0 && plot < IdleCore.PlotCount && !IsBuilt(plot) && State.coins >= BuildingCost;
-        public bool CanBuyLandmark => !IsLastAge && State.coins >= NextLandmarkCost;
+        /// <summary>
+        /// Landmark lock (review decision 2026-12-06): the current age's landmark unlocks only when all
+        /// IdleCore.PlotCount (3) buildings of the current age stand. False in the last age (no landmark).
+        /// </summary>
+        public bool LandmarkUnlocked => !IsLastAge && BuiltThisAge >= IdleCore.PlotCount;
+
+        public bool CanBuyLandmark => LandmarkUnlocked && State.coins >= NextLandmarkCost;
 
         /// <summary>True if anything in the current Buildings list can be bought now (Buildings box drawn "affordable").</summary>
         public bool AnythingAffordable
@@ -134,6 +141,8 @@ namespace RayneoIdle.Idle
         public BuyResult TryBuyLandmark()
         {
             if (IsLastAge) return BuyResult.LastAge;
+            // Lock: fewer than 3 buildings of the current age built -> refused, no coins spent.
+            if (!LandmarkUnlocked) return BuyResult.Locked;
             if (!core.TrySpend(NextLandmarkCost)) return BuyResult.TooFewCoins;
             State.age = Age + 1;
             OnAgeChanged?.Invoke(State.age);

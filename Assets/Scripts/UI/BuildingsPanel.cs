@@ -17,7 +17,8 @@ namespace RayneoIdle.UI
     /// Triggers:
     /// - Tap on a building row: BuildingSystem.TryBuyBuilding (too few coins / already built = short message in the
     ///   detail line). PanelHost toasts a purchase.
-    /// - Tap on the landmark row: BuildingSystem.TryBuyLandmark; PanelHost then closes this panel and shows the
+    /// - Tap on the landmark row: BuildingSystem.TryBuyLandmark (locked until the 3 buildings of the age are built:
+    ///   the row shows "locked" and the detail line "Build all 3 buildings first (n/3)"); PanelHost then closes this panel and shows the
     ///   System line for the new age.
     /// </summary>
     public class BuildingsPanel : PanelBase
@@ -95,7 +96,9 @@ namespace RayneoIdle.UI
                 rows[p].Set($"{name}  {bonus}  {(b.IsBuilt(p) ? "built" : price)}", focus == p, RowColor(p));
             }
             if (b.IsLastAge) rows[3].Hide();
-            else rows[3].Set($"Landmark: {b.NextLandmarkName}  {UpgradeSidebar.PriceText(b.NextLandmarkCost)}", focus == 3, RowColor(3));
+            // Locked landmark (fewer than 3 buildings this age): "locked" instead of the price, the detail line says why.
+            else rows[3].Set($"Landmark: {b.NextLandmarkName}  {(b.LandmarkUnlocked ? UpgradeSidebar.PriceText(b.NextLandmarkCost) : "locked")}",
+                focus == 3, RowColor(3));
             detail.text = message ?? DetailFor(focus);
             detail.color = message != null ? (Color)Palette.Main : Palette.Secondary;
             var core = session.Core;
@@ -126,6 +129,8 @@ namespace RayneoIdle.UI
         private string DetailFor(int item)
         {
             var b = B;
+            if (item >= IdleCore.PlotCount && !b.LandmarkUnlocked)
+                return $"Build all 3 buildings first ({b.BuiltThisAge}/{IdleCore.PlotCount})";
             if (item >= IdleCore.PlotCount)
                 return $"Moves the island to the {BuildingSystem.NameOfAge(b.Age + 1)}";
             if (b.IsBuilt(item)) return "Built";
@@ -169,6 +174,7 @@ namespace RayneoIdle.UI
             if (!IsOpen) return r;
             if (r == BuildingSystem.BuyResult.TooFewCoins) ShowMessage($"Need {UpgradeSidebar.PriceText(cost)} coins");
             else if (r == BuildingSystem.BuyResult.AlreadyBuilt) ShowMessage("Already built");
+            else if (r == BuildingSystem.BuyResult.Locked) ShowMessage($"Locked: build all 3 first ({b.BuiltThisAge}/{IdleCore.PlotCount})");
             else if (r == BuildingSystem.BuyResult.Bought) { focus = FirstOpenRow(); Refresh(); }
             return r;
         }
