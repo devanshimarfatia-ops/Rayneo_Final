@@ -637,7 +637,10 @@ namespace RayneoIdle.UI
                     explorerTarget = new Vector2(Random.Range(r.xMin + 3, r.xMax - 7), Random.Range(r.yMin + 2, r.yMax - 10));
                     explorerPauseUntil = Time.unscaledTime + 0.6f / (float)session.Core.AnimationSpeed;
                 }
-                else explorerTarget = IslandCenter + new Vector2(-3, -8);
+                // Point and go (Yaxin 2026-12-06): with no search running the Player stays where its last order left it
+                // (after a trash errand, a walk to empty land, or the end of a manual trip). It no longer walks back to the
+                // island center. Only auto exploration (or a manual trip) makes it move on its own.
+                else explorerTarget = explorerPos;
             }
 
             bool walking = Vector2.Distance(explorerPos, explorerTarget) >= 0.5f && Time.unscaledTime >= explorerPauseUntil;
