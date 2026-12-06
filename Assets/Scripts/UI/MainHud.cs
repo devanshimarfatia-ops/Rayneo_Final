@@ -169,6 +169,10 @@ namespace RayneoIdle.UI
             }
             labelText = UiFactory.CreateText(toolbarRt, "Tool label", UiFactory.AuxFont, Palette.Main, TextAnchor.LowerCenter,
                 new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, m + SlotPx + 6), new Vector2(240, 24));
+            // Onboarding pointer: a blinking down arrow over the toolbar icon the System asks for (PointedTool).
+            toolPointer = UiFactory.CreatePixelImage(toolbarRt, "Tool pointer", PixelCanvas.FromSprite(PixelSprites.ArrowDown), 4f,
+                new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero);
+            toolPointer.enabled = false;
             // upper left, under the coins: current zone + its first todos (demo step 4: "shown at upper left").
             // In toolbarRt, so it hides while a panel uses the center zone.
             zoneHeader = UiFactory.CreateText(toolbarRt, "Zone", UiFactory.AuxFont, Palette.Accent, TextAnchor.UpperLeft,
@@ -231,7 +235,8 @@ namespace RayneoIdle.UI
         private void UpdateProgress(bool mapVisible)
         {
             // Map in view: the map shows its own progress row above it, so the HUD row hides (device test 4).
-            bool show = map != null && map.ShowProgress && !panelOpen && !CardOpen && !mapVisible;
+            // Onboarding tool pointer shown (PointedTool): the row hides, it would sit right on the pointer arrow.
+            bool show = map != null && map.ShowProgress && !panelOpen && !CardOpen && !mapVisible && !PointedTool.HasValue;
             progressRt.gameObject.SetActive(show);
             if (!show) return;
             progressRt.anchoredPosition = new Vector2(0, mapVisible ? ProgressMapViewY : ProgressAboveToolbarY);
@@ -372,6 +377,8 @@ namespace RayneoIdle.UI
             SetCoinsVisible(true);
             SetZoneTodosVisible(true);
             SetClockVisible(true);
+            PointedTool = null;
+            MapInfoSuppressed = false;
             foreach (var t in tools) t.visible = true;
             if (tools.Count > 0 && tools[0].frame != null) SetFocus(focus);
         }
@@ -462,10 +469,107 @@ namespace RayneoIdle.UI
 
             labelText.text = tools[focus].visible ? tools[focus].label : "";
             ApplyToolLook(); // blinking icons that just joined the toolbar (P3-W4)
+            UpdateToolPointer();
             UpdateClock();
             UpdatePomodoro();
             UpdateZoneTodos();
             UpdateProgress(mapVisible);
+            UpdateMapInfo(mapVisible);
+        }
+
+        // ---- Onboarding tool pointer (device test 1, Yaxin 2026-12-06: tools are opened from the toolbar, never auto-opened) ----
+        private RawImage toolPointer;
+        /// <summary>Seconds of one pointer blink cycle and the part of it the arrow is shown (same as the old W11 pointer).</summary>
+        private const float PointerCycleSeconds = 0.9f, PointerOnSeconds = 0.6f;
+
+        /// <summary>
+        /// Onboarding hook: the toolbar icon the System asks the player to open (null = none). While set, that icon
+        /// blinks and a down arrow blinks above it. Trigger to show: the icon is visible and the toolbar is shown (no
+        /// panel open, map not in view: both hide the toolbar).
+        /// </summary>
+        public ToolId? PointedTool { get; set; }
+
+        private void UpdateToolPointer()
+        {
+            if (toolPointer == null) return;
+            bool on = PointedTool.HasValue && IsToolVisible(PointedTool.Value)
+                      && Mathf.Repeat(Time.unscaledTime, PointerCycleSeconds) < PointerOnSeconds;
+            toolPointer.enabled = on;
+            if (PointedTool.HasValue) toolPointer.rectTransform.anchoredPosition = new Vector2(ToolSlotCenterX(PointedTool.Value), ToolPointerY);
+        }
+
+        // ---- Clock, coins and zone ON the map (device test 1, Yaxin 2026-12-06: "左上角的时间，金钱，anchor，可以在地图上也放上") ----
+        // The head-locked HUD hides while the map is in view (it would draw over the map), so the same three facts are
+        // shown on the map canvas itself: one row above the map paper, over the map's progress row (world-locked with the
+        // map, so it never covers the map or the sidebar). Left: clock + coin icon + coins. Right: the current zone name.
+        // Each part follows the same reveal flag as the HUD (onboarding P3-D2).
+        private RectTransform mapInfoRt;
+        private Text mapClockText, mapCoinsText, mapZoneText;
+        private RawImage mapCoinIcon;
+        /// <summary>Row center above the map image's top edge (map image px; the progress row is at +30).</summary>
+        private const float MapInfoAboveMapPx = 74f;
+        /// <summary>Font of the row (same as the map's progress row: 26 at the map scale = ~18 px on the glasses).</summary>
+        private const int MapInfoFont = 26;
+
+        /// <summary>
+        /// Onboarding hook: true while the System talks at the top of the view over the map (MapTop layout), where it
+        /// would overlap the row. The row hides meanwhile.
+        /// </summary>
+        public bool MapInfoSuppressed { get; set; }
+
+        /// <summary>Text the map row shows now ("" = hidden): "clock|coins|zone" for tests.</summary>
+        public string MapInfoForTest => mapInfoRt != null && mapInfoRt.gameObject.activeSelf
+            ? $"{(mapClockText.enabled ? mapClockText.text : "")}|{(mapCoinsText.enabled ? mapCoinsText.text : "")}|{mapZoneText.text}" : "";
+
+        private void BuildMapInfo()
+        {
+            var parent = map.MapRect;
+            mapInfoRt = UiFactory.CreateRect(parent, "Map info row", new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
+                new Vector2(0, MapInfoAboveMapPx), new Vector2(parent.sizeDelta.x, 36));
+            mapClockText = UiFactory.CreateText(mapInfoRt, "Map clock", MapInfoFont, Palette.Main, TextAnchor.MiddleLeft,
+                new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(80, 36));
+            mapCoinIcon = UiFactory.CreatePixelImage(mapInfoRt, "Map coin icon", PixelCanvas.FromSprite(PixelSprites.Coin), 3f,
+                new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero);
+            mapCoinsText = UiFactory.CreateText(mapInfoRt, "Map coins", MapInfoFont, Palette.Accent, TextAnchor.MiddleLeft,
+                new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(240, 36));
+            mapZoneText = UiFactory.CreateText(mapInfoRt, "Map zone", MapInfoFont, Palette.Accent, TextAnchor.MiddleRight,
+                new Vector2(1, 0.5f), new Vector2(1, 0.5f), Vector2.zero, new Vector2(220, 36));
+            Debug.Log("[HUD] map info row built (clock, coins, zone above the map)");
+        }
+
+        /// <summary>
+        /// Trigger: the map is in view (TreasureMapView.InView), fully drawn, and the System is not talking at the top
+        /// (MapInfoSuppressed) -> the row shows; otherwise it hides (the HUD's own top-left block is shown instead).
+        /// </summary>
+        private void UpdateMapInfo(bool mapVisible)
+        {
+            if (map == null || map.MapRect == null) return;
+            if (mapInfoRt == null) BuildMapInfo();
+            bool show = mapVisible && !MapInfoSuppressed && map.DrawProgress >= 1f
+                        && (coinsVisible || clockVisible || zoneTodosVisible);
+            if (mapInfoRt.gameObject.activeSelf != show) mapInfoRt.gameObject.SetActive(show);
+            if (!show) return;
+
+            // Left block: clock (when revealed), then coin icon + coins, packed from the left edge.
+            float x = 0f;
+            mapClockText.enabled = clockVisible;
+            if (clockVisible)
+            {
+                mapClockText.text = clockText.text;
+                mapClockText.rectTransform.anchoredPosition = new Vector2(x, 0);
+                x += 80f + 8f;
+            }
+            mapCoinIcon.enabled = coinsVisible;
+            mapCoinsText.enabled = coinsVisible;
+            if (coinsVisible)
+            {
+                mapCoinIcon.rectTransform.anchoredPosition = new Vector2(x, 0);
+                mapCoinsText.rectTransform.anchoredPosition = new Vector2(x + mapCoinIcon.rectTransform.sizeDelta.x + 8f, 0);
+                mapCoinsText.text = coinsText.text;
+            }
+            // Right: the zone the player stands in (General = no zone, nothing shown).
+            var zone = todoService != null ? todoService.CurrentZone : Todo.TodoZone.General;
+            mapZoneText.text = zoneTodosVisible && zone != Todo.TodoZone.General ? todoService.ZoneDisplayName(zone) : "";
         }
 
         /// <summary>Onboarding sets this while it asks the user to turn right to the map.</summary>
@@ -502,7 +606,8 @@ namespace RayneoIdle.UI
             for (int i = 0; i < tools.Count; i++)
             {
                 var t = tools[i];
-                bool blinking = t.blinkUntil > Time.unscaledTime;
+                // Blinks after joining the toolbar, and for as long as the onboarding points at it (PointedTool).
+                bool blinking = t.blinkUntil > Time.unscaledTime || PointedTool == t.id;
                 t.frame.enabled = t.visible && i == focus;
                 t.image.enabled = t.visible && !(blinking && blinkOff);
                 t.image.color = i == focus ? Color.white : DimIcon;
@@ -532,6 +637,9 @@ namespace RayneoIdle.UI
         }
 
         public void FocusTool(ToolId id) => SetFocus(tools.FindIndex(t => t.id == id));
+
+        /// <summary>Toolbar label of a tool ("Collection", "Anchors" ...): onboarding hints.</summary>
+        public string ToolLabel(ToolId id) { var t = tools.Find(x => x.id == id); return t != null ? t.label : id.ToString(); }
 
         /// <summary>Canvas x (from the bottom-center anchor) of a toolbar slot center: onboarding points at it.</summary>
         public float ToolSlotCenterX(ToolId id)

@@ -316,6 +316,9 @@ namespace RayneoIdle.UI
         /// <summary>For tests / snapshots: show a rarity page.</summary>
         public void ShowPageForTest(int rarity) => ShowPage(rarity);
 
+        /// <summary>For tests: the card focused on a rarity page (-1 = not on a page).</summary>
+        public int PageFocusForTest => view == View.Page ? pageFocusIndex : -1;
+
         /// <summary>Show a rarity page (its gray silhouettes): P3-W4 onboarding "the gray silhouettes" line, tests.</summary>
         public void ShowPage(int rarity)
         {

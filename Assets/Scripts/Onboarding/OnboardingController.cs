@@ -22,9 +22,9 @@ namespace RayneoIdle.Onboarding
         ClearTrash = 1,  // line 15 + "Clear trash": the Player clears 3 pieces (coins appear), a "?" area appears
         Explore = 2,     // "Tap to explore": tap the "?" area, the tutorial search fills the progress bar
         Chest = 3,       // the tutorial chest drops; cat face; open it
-        Pack = 4,        // open the fixed tutorial pack (4 new + 1 duplicate); Collection icon; silhouettes; double tap back
+        Pack = 4,        // open the fixed tutorial pack (4 new + 1 duplicate); Collection icon; the player opens it; silhouettes; double tap back
         Upgrade = 5,     // sidebar appears, buy coin rate level 1; Buildings box + the idea of ages
-        WorkZone = 6,    // exploring opens; back to the room; Anchors icon; name + place the first work zone
+        WorkZone = 6,    // exploring opens; back to the room; the player opens Anchors; name + place the first work zone; double tap back
         Todo = 7,        // To-do icon; voice to-do (system startTodo) or pick an existing one; clock + to-dos appear
         Toolbar = 8,     // Profile + Settings icons; swipe through the toolbar
         Pomodoro = 9,    // Pomodoro icon and its rules
@@ -208,6 +208,7 @@ namespace RayneoIdle.Onboarding
             if (fx != null) fx.ClearAll();
             if (map != null) { map.GuidedExploreArea = -1; map.TutorialSearchArea = -1; map.TutorialSearch01 = -1; }
             GuidedArea = -1;
+            if (hud != null) hud.PointedTool = null;
             if (sys != null) sys.Hide();
         }
 
@@ -371,28 +372,35 @@ namespace RayneoIdle.Onboarding
         {
             var cards = session.Cards;
             packOpened = false;
+            bool CollectionOpen() => panels.AnyOpen && panels.Current is CollectionPanel;
             if (cards.State.unopenedPacks > 0)
             {
-                bool collectionOffered = false;
                 // Trigger: the pack is opened (reward window tap, or the Collection's "Open pack" if the window was closed).
                 yield return Wait("pk01", Place.Room, () =>
                 {
-                    // Window closed before the pack (double tap, or a resume): the pack waits in the Collection, opened once
-                    // for the player (closing it again leaves the double tap free for the skip prompt).
-                    if (!panels.AnyOpen && !collectionOffered)
+                    // Window closed before the pack (double tap, or a resume): the pack waits in the Collection. Device
+                    // test 1: the Collection is never opened for the player; its icon blinks with the arrow over it until
+                    // the player opens it from the toolbar (then "Open pack" there).
+                    bool windowGone = !(panels.AnyOpen && panels.Current is RewardWindow);
+                    if (windowGone && !CollectionOpen())
                     {
-                        collectionOffered = true;
-                        panels.Open(MainHud.ToolId.Collection);
+                        hud.SetToolVisible(MainHud.ToolId.Collection, true);
+                        hud.PointedTool = MainHud.ToolId.Collection;
                     }
+                    else hud.PointedTool = null;
                     return packOpened || cards.State.unopenedPacks == 0;
-                });
+                }, () => hud.PointedTool.HasValue ? ToolHint(MainHud.ToolId.Collection) : "");
+                hud.PointedTool = null;
             }
             hud.SetToolVisible(MainHud.ToolId.Collection, true, blink: true); // the first toolbar icon
             yield return Page("pk02", Place.Room);
             yield return Page("pk03", Place.Room);
             yield return Page("pk04", Place.Room);
-            // The Collection opens on a rarity page: gray silhouettes of the cards not found yet.
-            if (!(panels.AnyOpen && panels.Current is CollectionPanel)) panels.Open(MainHud.ToolId.Collection);
+            // Device test 1 (Yaxin 2026-12-06): back on the main view the Collection is NOT opened automatically. The
+            // System asks for it; trigger: the player opens the Collection from the toolbar (the reward window closes
+            // with its own tap first). Skipped when the pack was opened in the Collection (it is open already).
+            if (!CollectionOpen()) yield return WaitForTool("pk04a", MainHud.ToolId.Collection, CollectionOpen);
+            // The Collection shows a rarity page: gray silhouettes of the cards not found yet.
             panels.Get<CollectionPanel>()?.ShowPage(0);
             yield return null; // PanelHost applies the map-in-view suspension in its next Update
             // Trigger: the map is in view, so the Collection is suspended (hidden). The face waits with a hint until the
@@ -447,15 +455,17 @@ namespace RayneoIdle.Onboarding
             yield return Wait("wz02", Place.Room, () => !map.InView, () => map.InView ? SystemLines.Text("hint.lookAhead") : "");
             yield return Page("wz03", Place.Room);
 
-            hud.SetToolVisible(MainHud.ToolId.Anchors, true, blink: true); // the Anchors icon joins the toolbar
             var anchors = panels.Get<AnchorPanel>();
+            bool AnchorsOpen() => anchors != null && panels.AnyOpen && panels.Current == (PanelBase)anchors;
             if (anchors != null)
             {
-                panels.Open(MainHud.ToolId.Anchors);
+                // Device test 1 (Yaxin 2026-12-06): the Anchors icon joins the toolbar and the System asks the player to
+                // open it (blinking icon + arrow); trigger: Anchors opened from the toolbar. Then the name list for slot 1.
+                yield return WaitForTool("wz04a", MainHud.ToolId.Anchors, AnchorsOpen);
                 anchors.ShowNameList(0);              // a row of preset names for slot 1
             }
+            else hud.SetToolVisible(MainHud.ToolId.Anchors, true, blink: true);
             yield return Page("wz04", Place.Room);
-            bool AnchorsOpen() => anchors != null && panels.AnyOpen && panels.Current == (PanelBase)anchors;
             // Trigger: a name confirmed in the list (or the panel closed).
             yield return Wait("wz05", Place.Room, () => anchors == null || anchors.NameConfirmed || !AnchorsOpen(),
                 () => SystemLines.Text("hint.swipe"));
@@ -465,7 +475,11 @@ namespace RayneoIdle.Onboarding
             yield return Wait("wz06", Place.Room, () => anchors == null || placeTapped || !AnchorsOpen());
             todos?.SetZone(TodoZone.Work);            // the zone detector confirms it after its dwell time
             yield return Page("wz07", Place.Room);
-            if (AnchorsOpen()) panels.Current.Close();
+            // Device test 1 (Yaxin 2026-12-06): after the first anchor the System teaches the double tap. Trigger: the
+            // Anchors panel is closed (double tap: slot view -> the three boxes -> closed; the hint asks for the second one).
+            if (AnchorsOpen())
+                yield return Wait("wz08", Place.Room, () => !AnchorsOpen(),
+                    () => anchors.InSlotView ? "" : SystemLines.Text("hint.backAgain"));
         }
 
         // ---- To-do (td01-td04) ----
@@ -554,6 +568,27 @@ namespace RayneoIdle.Onboarding
             }
         }
 
+        /// <summary>
+        /// Device test 1: the player opens a tool from the toolbar (it is never opened for them). The icon joins the
+        /// toolbar and blinks with a down arrow over it (MainHud.PointedTool) while the line waits; `opened` is the trigger.
+        /// </summary>
+        private IEnumerator WaitForTool(string id, MainHud.ToolId tool, Func<bool> opened)
+        {
+            hud.SetToolVisible(tool, true, blink: true);
+            hud.PointedTool = tool;
+            yield return Wait(id, Place.Room, opened, () => ToolHint(tool));
+            hud.PointedTool = null;
+        }
+
+        /// <summary>Hint under the frame while the player should open `tool`: close what is in the way, turn back, swipe, tap.</summary>
+        private string ToolHint(MainHud.ToolId tool)
+        {
+            if (panels.AnyShown)
+                return panels.Current is RewardWindow ? SystemLines.Text("hint.tap") : SystemLines.Text("hint.closePanel");
+            if (map.InView) return SystemLines.Text("hint.lookAhead"); // the toolbar hides while the map is in view
+            return hud.FocusedTool == tool ? SystemLines.Text("hint.toolTap") : SystemLines.Text("hint.toolSwipe", hud.ToolLabel(tool));
+        }
+
         private void ShowLine(string id, Place where, bool modal)
         {
             var line = SystemLines.Get(id);
@@ -605,6 +640,8 @@ namespace RayneoIdle.Onboarding
             if (sys.IsShowing && !sys.Folding) sys.SetLayout(LayoutNow());
             hud.SuppressMapArrow = true;
             hud.ToastsMuted = true; // Trigger: onboarding running -> HUD toasts dropped (the System lines say what happens)
+            // Trigger: the System talks at the top of the view over the map -> the map's clock / coins row hides under it.
+            hud.MapInfoSuppressed = sys.IsShowing && sys.CurrentLayout == SystemLineView.Layout.MapTop;
             // The System's line replaces the panel's own hint row while it sits at the bottom.
             panels.HintOverride = sys.IsShowing && sys.CurrentLayout == SystemLineView.Layout.Bottom ? "system" : null;
         }
@@ -759,7 +796,8 @@ namespace RayneoIdle.Onboarding
         /// <summary>
         /// InputAdapter overlay while the onboarding runs (gets every action first).
         /// Skip prompt: tap = skip, anything else = stay. Double tap: a panel open -> falls through (closes the panel);
-        /// none open -> the skip prompt. A page: tap turns it, swipes are swallowed. A wait: everything goes to the game.
+        /// none open -> the skip prompt. A page: tap turns it; swipes go to a shown panel (its focus moves), else they
+        /// are swallowed. A wait: everything goes to the game.
         /// </summary>
         public bool HandleAction(GameAction action)
         {
@@ -778,8 +816,10 @@ namespace RayneoIdle.Onboarding
             }
             if (IsPage)
             {
-                if (action == GameAction.Confirm) tapped = true;
-                return true;
+                if (action == GameAction.Confirm) { tapped = true; return true; }
+                // Device test 1 (Yaxin 2026-12-06): while the System talks over a shown panel (Collection, Anchors),
+                // swipes still move the panel's focus; only a tap turns the page. With no panel, swipes are swallowed.
+                return !panels.AnyShown;
             }
             return false;
         }

@@ -70,6 +70,9 @@ namespace RayneoIdle.Onboarding
             L("pk02", SystemFace.Neutral, "Records left behind by the old city. New ones go into your Discovery Archive.", "The Collection icon appears"),
             L("pk03", SystemFace.Think, "You already have this one."),
             L("pk04", SystemFace.Neutral, "Duplicates turn into coins."),
+            // Device test 1 (Yaxin 2026-12-06): the Collection is not opened for the player; the System asks for it.
+            L("pk04a", SystemFace.Happy, "Let's take a look. Open the Collection in the toolbar below.",
+                "Waits until the player opens the Collection from the toolbar (icon blinks, arrow above it)"),
             L("pk05", SystemFace.Neutral, "The gray silhouettes show what you haven't found yet.", "The Collection opens"),
             L("pk06", SystemFace.Neutral, "Double-tap to go back."),
 
@@ -86,10 +89,15 @@ namespace RayneoIdle.Onboarding
             L("wz01", SystemFace.Happy, "There are more chests buried down there. We'll dig them up eventually!"),
             L("wz02", SystemFace.Neutral, "Now look straight ahead, Host."),
             L("wz03", SystemFace.Neutral, "Let's set something up in your world, too."),
-            L("wz04", SystemFace.Think, "What do you usually do in this spot?", "The Anchors icon appears"),
+            // Device test 1 (Yaxin 2026-12-06): Anchors is opened from the toolbar too, not opened for the player.
+            L("wz04a", SystemFace.Neutral, "Open Anchors in the toolbar below.",
+                "The Anchors icon appears; waits until the player opens Anchors (icon blinks, arrow above it)"),
+            L("wz04", SystemFace.Think, "What do you usually do in this spot?", "The name list for anchor 1 is open"),
             L("wz05", SystemFace.Neutral, "Swipe to choose, tap to confirm."),
             L("wz06", SystemFace.Neutral, "Stay right there and tap to save this spot."),
             L("wz07", SystemFace.Happy, "Saved! Whenever you come back here, your to-dos for this spot will be waiting."),
+            // Device test 1 (Yaxin 2026-12-06): teach the double tap after the first anchor; waits until Anchors is closed.
+            L("wz08", SystemFace.Neutral, "Double-tap to go back.", "Waits until the Anchors panel is closed"),
 
             // ---- To-do ----
             L("td01", SystemFace.Neutral, "Tell me one thing you want to get done here today.", "The system voice to-do screen opens"),
@@ -126,6 +134,10 @@ namespace RayneoIdle.Onboarding
             L("hint.lookRight", SystemFace.Neutral, "Turn right"),
             L("hint.lookAhead", SystemFace.Neutral, "Turn back to face forward"),
             L("hint.swipe", SystemFace.Neutral, "Swipe forward or back"),
+            L("hint.toolSwipe", SystemFace.Neutral, "Swipe to {0}"),
+            L("hint.toolTap", SystemFace.Neutral, "Tap to open"),
+            L("hint.backAgain", SystemFace.Neutral, "Double-tap again"),
+            L("hint.closePanel", SystemFace.Neutral, "Double-tap to close"),
         };
 
         private static Dictionary<string, SystemLine> byId;
