@@ -32,7 +32,7 @@ namespace RayneoIdle.UI
     ///   Looking at the sidebar column counts as map view as well.
     /// - Manual exploration (P3-W5): while the Player waits for a trip (IdleCore.CanStartTrip), free chest areas show a
     ///   steady "?" and are targets: tap = send the Player there (IslandMap.TryStartTrip). A tap on empty land picks
-    ///   the nearest free area. The Auto column (AutoExploreButton) is a target too: tap = buy auto exploration once,
+    ///   the nearest free area (only away from trash and with no errand queued, device test 1). The Auto column (AutoExploreButton) is a target too: tap = buy auto exploration once,
     ///   then tap = switch it ON / OFF.
     ///   Onboarding hook: TreasureMapView.GuidedExploreArea + OnGuidedExploreTap.
     /// Replaces the old chest focus (swipe) + tap on the map: TreasureMapView.ChestInputEnabled is switched off.
@@ -59,6 +59,9 @@ namespace RayneoIdle.UI
 
         [Tooltip("Extra texels around a chest's art that still count as aiming at it.")]
         [SerializeField] private float chestAimMargin = 3f;
+        [Tooltip("Device test 1: a tap on empty land starts a manual trip only if no trash piece is closer than this (map texels); " +
+                 "nearer taps count as a missed trash tap and do nothing. A tap on a \"?\" area always works.")]
+        [SerializeField] private float emptyLandTrashClearance = 10f;
 
         private enum Kind { None, Chest, Trash, Upgrade, Explore, Auto, Buildings }
 
@@ -74,6 +77,9 @@ namespace RayneoIdle.UI
         /// off until "Which one first, Host?" (the reticle appears for the first time). Default true.
         /// </summary>
         public bool AimEnabled { get; set; } = true;
+
+        /// <summary>Tests: what the reticle aims at now ("empty", "trash x1", "explore area 2" ...).</summary>
+        public string HoverNameForTest => hover.Name;
 
         /// <summary>True while the reticle is on the map (map view). Tests.</summary>
         public bool InAim => aimMode;
@@ -432,7 +438,19 @@ namespace RayneoIdle.UI
                 default:
                     // P3-W5: a tap on empty land while the Player waits (manual exploration) sends it to the nearest
                     // free chest area, so the player does not have to hit the dashed "?" exactly.
-                    if (map.GuidedExploreArea < 0 && session.Core.CanStartTrip && TreasureMapView.IsOnLand(texel, 1f))
+                    // Device test 1 (2026-12-06): a tap that just missed a piece of trash started a trip by accident, and
+                    // the Player then wandered its area as if auto exploring. Trigger now also needs: no trash errand
+                    // queued or running, and no trash piece within emptyLandTrashClearance texels of the tap.
+                    if (map.GuidedExploreArea >= 0 || !session.Core.CanStartTrip || !TreasureMapView.IsOnLand(texel, 1f))
+                    {
+                        Debug.Log($"{LogTag} tap on empty space: nothing");
+                        break;
+                    }
+                    if (queue.Count > 0 || errand != null || TrashNear(texel, emptyLandTrashClearance))
+                    {
+                        Debug.Log($"{LogTag} tap on empty land near trash / during an errand: nothing (no trip; tap a ? to explore)");
+                        break;
+                    }
                     {
                         var p = TreasureMapView.TexelToAreaSpace(texel);
                         int area = session.Island.NearestFreeArea(p.x, p.y);
@@ -441,6 +459,15 @@ namespace RayneoIdle.UI
                     Debug.Log($"{LogTag} tap on empty space: nothing");
                     break;
             }
+        }
+
+        /// <summary>True if a piece of trash still on the map lies within `radius` texels of `texel` (its art center).</summary>
+        private bool TrashNear(Vector2 texel, float radius)
+        {
+            if (trash == null) return false;
+            foreach (var it in trash.Items)
+                if (it.image != null && Vector2.Distance(it.center, texel) < radius) return true;
+            return false;
         }
 
         /// <summary>
