@@ -41,6 +41,7 @@ namespace RayneoIdle.Save
         /// v1 -> v2 (P3-W2 map sidebar upgrades): the Coin Rate level is kept as it is (it now pays +10/h per level
         /// and has no cap); exploration and luck start at level 0 (JsonUtility leaves missing fields at 0).
         /// v2 -> v3 (P3-W5 manual + auto exploration): auto exploration is owned if the chest search was already on.
+        /// v3 -> v4 (P3-W6 buildings and ages): Wilderness Age, three empty plots.
         /// </summary>
         public static void Migrate(SaveData data)
         {
@@ -64,6 +65,20 @@ namespace RayneoIdle.Save
                 data.idle.tripActive = false;
                 Debug.Log($"{LogTag} migrate -> v3: auto exploration {(data.idle.autoExplore ? "owned (search was on)" : "not owned")}");
             }
+            if (data.version < 4)
+            {
+                // P3-W6: buildings and ages are new. JsonUtility leaves idle.age at 0 (Wilderness Age); plots are
+                // normalized below (all empty).
+                Debug.Log($"{LogTag} migrate -> v4: Wilderness Age, no buildings");
+            }
+            // Every version: 3 building plots (old saves have no array; a short one keeps what it has).
+            if (data.idle.plots == null || data.idle.plots.Length < Idle.IdleCore.PlotCount)
+            {
+                var plots = new int[Idle.IdleCore.PlotCount];
+                if (data.idle.plots != null) Array.Copy(data.idle.plots, plots, data.idle.plots.Length);
+                data.idle.plots = plots;
+            }
+            data.idle.age = Math.Max(0, data.idle.age);
             data.version = SaveData.CurrentVersion;
             data.cards ??= new Cards.CardCollectionState();
             data.island ??= new Island.IslandState();

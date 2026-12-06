@@ -50,12 +50,16 @@ namespace RayneoIdle.Idle
         public double DemoMultiplier => Config.demoIncomeMultipliers[DemoTier];
         public double AnimationSpeed => Config.demoAnimationSpeeds[DemoTier];
 
-        public double CoinsPerHour => Config.CoinsPerHourAt(State.coinRateLevel);
+        /// <summary>Coins per game hour: (base + coin rate levels) x (1 + plot 1 building bonus, P3-W6). Live, offline and pause settles.</summary>
+        public double CoinsPerHour => Config.CoinsPerHourAt(State.coinRateLevel) * (1 + PassiveBonus);
         public double NextCoinRateCost => NextUpgradeCost(UpgradeKind.CoinRate);
         public bool CanBuyCoinRate => CanBuyUpgrade(UpgradeKind.CoinRate);
 
-        /// <summary>Game hours of searching per chest at the current exploration level (P3-W2: 5 h x 0.92^level).</summary>
-        public double ChestDiscoveryHours => Config.ChestDiscoveryHoursAt(State.explorationLevel);
+        /// <summary>
+        /// Game hours of searching per chest at the current exploration level (P3-W2: 5 h x 0.92^level).
+        /// P3-W6: the plot 2 building finds (1 + bonus) times as many chests, so the time is divided by (1 + bonus).
+        /// </summary>
+        public double ChestDiscoveryHours => Config.ChestDiscoveryHoursAt(State.explorationLevel) / (1 + ExplorationBonus);
 
         /// <summary>
         /// Chest reward slot weights at the current luck level (P3-W2 hook): coins x 0.95^level, freed weight to
@@ -64,6 +68,28 @@ namespace RayneoIdle.Idle
         public ChestSlotWeights ChestSlotWeights => Config.ChestSlotWeightsAt(State.luckLevel);
 
         public bool ChestSlotsFull => State.chestsWaiting >= Config.chestSlots;
+
+        // ---------- Buildings (P3-W6, GDD 6.3): one bonus per plot; bought through BuildingSystem ----------
+        /// <summary>Number of building plots (plot 1 passive coins, plot 2 exploration, plot 3 real-work coins).</summary>
+        public const int PlotCount = 3;
+        public const int PlotPassive = 0, PlotExploration = 1, PlotWork = 2;
+
+        /// <summary>Age of the building on a plot (0 = Wilderness ...), -1 = empty plot.</summary>
+        public int PlotAge(int plot)
+        {
+            var p = State.plots;
+            return p == null || plot < 0 || plot >= p.Length ? -1 : p[plot] - 1;
+        }
+
+        /// <summary>Bonus of the building on a plot (0.05 = +5%), 0 when empty.</summary>
+        public double PlotBonus(int plot) => Config.BuildingBonus(PlotAge(plot));
+
+        /// <summary>Plot 1 bonus: passive coins x (1 + this).</summary>
+        public double PassiveBonus => PlotBonus(PlotPassive);
+        /// <summary>Plot 2 bonus: chests found x (1 + this) (discovery time / (1 + this)).</summary>
+        public double ExplorationBonus => PlotBonus(PlotExploration);
+        /// <summary>Plot 3 bonus: to-do and Pomodoro coins x (1 + this).</summary>
+        public double WorkBonus => PlotBonus(PlotWork);
 
         // ---------- Exploration (P3-W5, GDD 5.1) ----------
         /// <summary>Auto exploration owned (one-time purchase). False = manual: each chest needs a trip the player starts.</summary>
@@ -338,12 +364,13 @@ namespace RayneoIdle.Idle
             return true;
         }
 
-        /// <summary>Trigger: a To-do was marked finished in game (W7). Pays Config.todoReward.</summary>
+        /// <summary>Trigger: a To-do was marked finished in game (W7). Pays Config.todoReward x (1 + plot 3 building bonus, P3-W6).</summary>
         public double RewardTodo()
         {
             State.totalTodosRewarded++;
-            AddCoins(Config.todoReward, CoinSource.Todo);
-            return Config.todoReward;
+            double coins = Config.todoReward * (1 + WorkBonus);
+            AddCoins(coins, CoinSource.Todo);
+            return coins;
         }
 
         /// <summary>Trigger: the explorer finished clearing trash. Pays Config.trashCoinsPerUnit per trash unit.</summary>
@@ -356,11 +383,13 @@ namespace RayneoIdle.Idle
 
         /// <summary>
         /// Trigger: a Pomodoro focus session ended (finished, stopped early or ended by a real exit).
-        /// PomodoroSystem computes the amount (per focus minute, 30% rule, daily cap).
+        /// PomodoroSystem computes the amount (per focus minute, 30% rule, daily cap); P3-W6 adds the plot 3 building
+        /// bonus on top here (x (1 + WorkBonus)). Returns the coins actually paid.
         /// </summary>
         public double RewardPomodoro(double coins)
         {
             if (coins <= 0) return 0;
+            coins *= 1 + WorkBonus;
             AddCoins(coins, CoinSource.Pomodoro);
             return coins;
         }

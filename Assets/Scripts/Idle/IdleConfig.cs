@@ -150,6 +150,37 @@ namespace RayneoIdle.Idle
         /// </summary>
         public double autoExploreCost = 1000;
 
+        // ---------- Buildings and ages (P3-W6, GDD 6.3; Economy.xlsx Params rows 110-121, Long Run AO:BB) ----------
+        // Five ages: Wilderness, Stone, Iron, Gunpowder, Cyber-Interstellar (index 0..4). Each age has three buildings on
+        // fixed plots, one bonus kind per plot in every age: plot 1 passive coins, plot 2 exploration (chests found),
+        // plot 3 real-work coins (to-dos and Pomodoro). A new age's building replaces the old one on its plot; its bonus
+        // replaces the old bonus (always higher, so a new building never lowers a bonus, P3-D6).
+
+        /// <summary>Price of one building per age (index = age): 500 / 2,500 / 3,500 / 5,000 / 8,000.</summary>
+        public double[] buildingCosts = { 500, 2500, 3500, 5000, 8000 };
+
+        /// <summary>Bonus of one building per age (index = age): +5% / 8% / 10% / 12% / 15% on its plot's kind.</summary>
+        public double[] buildingBonuses = { 0.05, 0.08, 0.10, 0.12, 0.15 };
+
+        /// <summary>
+        /// Landmark prices (index = current age): buying landmark i moves the island from age i to age i+1 and unlocks
+        /// that age's buildings. Stone 8,000 / Iron 30,000 / Gunpowder 45,000 / Cyber-Interstellar 70,000. The last age
+        /// (index = landmarkCosts.Length) has no landmark.
+        /// </summary>
+        public double[] landmarkCosts = { 8000, 30000, 45000, 70000 };
+
+        /// <summary>Number of ages (= landmarks + 1).</summary>
+        public int AgeCount => landmarkCosts.Length + 1;
+
+        /// <summary>Price of a building of an age (clamped to the table).</summary>
+        public double BuildingCost(int age) => buildingCosts[Math.Max(0, Math.Min(age, buildingCosts.Length - 1))];
+
+        /// <summary>Bonus (0.05 = +5%) of a building of an age; age &lt; 0 (empty plot) = 0.</summary>
+        public double BuildingBonus(int age) => age < 0 ? 0 : buildingBonuses[Math.Min(age, buildingBonuses.Length - 1)];
+
+        /// <summary>Price of the landmark that leaves an age; +infinity in the last age (nothing to buy).</summary>
+        public double LandmarkCost(int age) => age >= 0 && age < landmarkCosts.Length ? landmarkCosts[age] : double.PositiveInfinity;
+
         // ---------- Tutorial chest (onboarding only, fixed contents) ----------
         public double tutorialChestCoins = 500;
 

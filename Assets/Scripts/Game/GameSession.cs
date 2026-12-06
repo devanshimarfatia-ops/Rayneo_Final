@@ -51,6 +51,8 @@ namespace RayneoIdle.Game
         public RayneoIdle.Profile.ProfileSystem Profile { get; private set; }
         /// <summary>Pomodoro focus timer (toolbar tool). Ticked here, saved in Data.pomodoro.</summary>
         public RayneoIdle.Pomodoro.PomodoroSystem Pomodoro { get; private set; }
+        /// <summary>Buildings and ages (P3-W6). State lives in Data.idle (age, plots); bonuses are applied by Core.</summary>
+        public BuildingSystem Buildings { get; private set; }
         public SaveData Data { get; private set; }
         public int Slot { get; private set; } = SaveSystem.MainSlot;
         public bool IsDemoSlot => Slot == SaveSystem.DemoSlot;
@@ -95,6 +97,10 @@ namespace RayneoIdle.Game
             Profile = new RayneoIdle.Profile.ProfileSystem(Core, Data.profile);
             Data.pomodoro ??= new RayneoIdle.Pomodoro.PomodoroState();
             Pomodoro = new RayneoIdle.Pomodoro.PomodoroSystem(Core, Data.pomodoro);
+            Buildings = new BuildingSystem(Core);
+            // Trigger: building or landmark bought -> save at once (a kill right after a big purchase keeps it).
+            Buildings.OnBuildingBought += (plot, age) => { Debug.Log($"{LogTag} building plot {plot + 1} age {age}"); Save(); };
+            Buildings.OnAgeChanged += age => { Debug.Log($"{LogTag} age -> {age} {BuildingSystem.NameOfAge(age)}"); Save(); };
         }
 
         private void Start()

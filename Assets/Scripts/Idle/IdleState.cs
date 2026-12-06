@@ -20,6 +20,17 @@ namespace RayneoIdle.Idle
         /// <summary>Luck upgrade level (P3-W2): chest coin weight x 0.95 per level. Missing in old saves = 0.</summary>
         public int luckLevel;
 
+        // ---------- Buildings and ages (P3-W6, GDD 6.3) ----------
+        /// <summary>Age of the island: 0 Wilderness, 1 Stone, 2 Iron, 3 Gunpowder, 4 Cyber-Interstellar. Missing in old saves = 0.</summary>
+        public int age;
+
+        /// <summary>
+        /// What stands on each of the 3 building plots, as (age of the building + 1); 0 = empty plot. Index 0 = plot 1
+        /// (passive coins), 1 = plot 2 (exploration), 2 = plot 3 (real-work coins). Stored +1 so a missing field / a new
+        /// state reads as "empty". Read through BuildingSystem / IdleCore.PlotAge, which also handle null or short arrays.
+        /// </summary>
+        public int[] plots = new int[3];
+
         // ---------- Island search ----------
         /// <summary>
         /// False until onboarding ends; then exploring is open (manual trips, or the automatic search once

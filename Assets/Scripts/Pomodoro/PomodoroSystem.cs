@@ -292,7 +292,7 @@ namespace RayneoIdle.Pomodoro
                 State.cycleCount++;
                 double coins = CoinsFor(1.0, true, endedUtcMs, out double minutes);
                 Book(endedUtcMs, minutes);
-                core.RewardPomodoro(coins);
+                coins = core.RewardPomodoro(coins); // includes the plot 3 building bonus (P3-W6)
                 bool longBreak = State.cycleCount >= SessionsPerLongBreak;
                 if (longBreak) State.cycleCount = 0;
                 OnFocusCompleted?.Invoke(State.totalFocusSessions, coins);
