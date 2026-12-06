@@ -236,13 +236,19 @@ namespace RayneoIdle.Idle
         /// </summary>
         public double packPrice = 3000;
 
-        /// <summary>Rarity weights: Common / Treasured / Special.</summary>
-        public double rarityWeightCommon = 60;
-        public double rarityWeightTreasured = 30;
-        public double rarityWeightSpecial = 10;
+        /// <summary>
+        /// Rarity weights per card draw: Common / Treasured / Special (percent). Economy v2 (Economy Design tab 4,
+        /// review decision 2026-12-06): 72 / 21 / 7 for the 54-card pool (18 per set); MVP was 60 / 30 / 10.
+        /// </summary>
+        public double rarityWeightCommon = 72;
+        public double rarityWeightTreasured = 21;
+        public double rarityWeightSpecial = 7;
 
-        /// <summary>After this many draws without a new Special, the next draw is a Special the player lacks.</summary>
-        public int specialPityDraws = 25;
+        /// <summary>
+        /// Special pity trigger: after this many draws in a row without a NEW Special, the next draw is a Special the
+        /// player lacks (v2: 70; MVP was 25). No pity once every Special is owned.
+        /// </summary>
+        public int specialPityDraws = 70;
 
         /// <summary>Coins for a duplicate card: Common / Treasured / Special.</summary>
         public double duplicateCoinsCommon = 50;

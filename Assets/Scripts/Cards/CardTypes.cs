@@ -38,7 +38,7 @@ namespace RayneoIdle.Cards
         /// <summary>
         /// The card pool: 18 Common / 18 Treasured / 18 Special. The first 9 entries are the original D6 cards
         /// (save indices 0..8 must not move); cards 4..18 of each rarity are appended after them.
-        /// The economy (rarity weights, pity, collection pace) was tuned for 9 cards and still needs a redo.
+        /// Rarity weights and pity follow economy v2 for 54 cards (72 / 21 / 7, pity 70; IdleConfig).
         /// </summary>
         public static CardCatalog CreateMvp()
         {
