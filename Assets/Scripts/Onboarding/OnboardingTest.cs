@@ -153,6 +153,7 @@ namespace RayneoIdle.Onboarding
             Check("tap closes the end card", !ob.CardShown);
 
             yield return SidebarChecks(session, host, head);
+            yield return ExploreChecks(session, host, head);
 
             // Skip path: reset, skip at once, tutorial chest must stay on the map (not granted).
             session.ResetSlot();
@@ -225,6 +226,74 @@ namespace RayneoIdle.Onboarding
             Check("Profile keeps Look and Pets (no upgrades)", host.Current is ProfilePanel && profile.OverviewNamesForTest == "Look,Pets",
                 profile.OverviewNamesForTest);
             host.Current.Close();
+            yield return Frames(2);
+        }
+
+        /// <summary>
+        /// P3-W5 manual + auto exploration in the live scene (fresh demo slot after the onboarding = manual): free areas
+        /// show "?", head aim + tap sends the Player, the onboarding hook only reports its tap, the Auto box shows its
+        /// price, refuses with too few coins and buys auto exploration once (then it is gone).
+        /// </summary>
+        private IEnumerator ExploreChecks(GameSession session, PanelHost host, Transform head)
+        {
+            var core = session.Core;
+            var map = FindObjectOfType<TreasureMapView>();
+            var autoBox = map != null ? map.GetComponent<AutoExploreButton>() : null;
+            if (autoBox == null || !autoBox.Built) { Fail("explore: auto box built", "no AutoExploreButton on the map"); yield break; }
+            var aim = FindObjectOfType<MapAimController>();
+            bool addedAim = aim == null;
+            if (addedAim) aim = map.gameObject.AddComponent<MapAimController>();
+            session.Trash.SetPieces(0);
+            yield return Frames(3);
+
+            int area = -1;
+            for (int i = 0; i < session.Island.State.spots.Count; i++) if (map.IsExploreTarget(i)) { area = i; break; }
+            Check("explore: after the onboarding the Player waits (manual, free areas offered, 'Tap a ? to explore')",
+                !core.AutoExplore && core.CanStartTrip && area >= 0 && map.StatusText == "Tap a ? to explore",
+                $"auto {core.AutoExplore}, area {area}, status '{map.StatusText}'");
+            Check("explore: Auto box shows its price", autoBox.Offered && autoBox.TextForTest == "Auto|1,000", autoBox.TextForTest);
+            if (area < 0) yield break;
+
+            yield return HudSnapshot.AimAt(map, head, map.AreaRectTexels(area).center);
+            Shot("ob_13_explore_aim");
+            yield return Send(GameAction.Confirm);
+            Check("explore: aim at a ? + tap sends the Player there", core.State.tripActive && core.SearchRunning
+                && session.Island.State.searchArea == area && !host.AnyOpen, $"trip {core.State.tripActive}, area {session.Island.State.searchArea}");
+            yield return Frames(2);
+            Shot("ob_14_explore_trip");
+
+            // Onboarding hook (P3-W4): the guided area is offered even now; its tap is only reported.
+            int guided = -1;
+            for (int i = 0; i < session.Island.State.spots.Count; i++) if (i != area && !session.Island.State.spots[i].hasChest) { guided = i; break; }
+            int reported = -1;
+            System.Action<int> onGuided = a => reported = a;
+            aim.OnGuidedExploreTap += onGuided;
+            map.GuidedExploreArea = guided;
+            yield return new WaitForSecondsRealtime(1.6f); // result hint fades
+            yield return HudSnapshot.AimAt(map, head, map.AreaRectTexels(guided).center);
+            yield return Send(GameAction.Confirm);
+            aim.OnGuidedExploreTap -= onGuided;
+            map.GuidedExploreArea = -1;
+            Check("explore: onboarding hook (guided area tap reported, no new trip)", guided >= 0 && reported == guided
+                && session.Island.State.searchArea == area, $"guided {guided}, reported {reported}");
+
+            core.State.coins = 0;
+            yield return HudSnapshot.AimAt(map, head, AutoExploreButton.BoxTexels.center);
+            yield return Send(GameAction.Confirm);
+            Check("auto: too few coins, tap buys nothing", !core.AutoExplore && core.State.coins < 1 && !host.AnyOpen);
+            core.State.coins = 1000;
+            yield return new WaitForSecondsRealtime(1.6f);
+            yield return HudSnapshot.AimAt(map, head, AutoExploreButton.BoxTexels.center + new Vector2(0, 1));
+            Shot("ob_15_auto_aim");
+            yield return Send(GameAction.Confirm);
+            yield return Frames(2);
+            Check("auto: aim + tap buys auto exploration once, the box is gone", core.AutoExplore && core.State.coins < 1
+                && !autoBox.Offered && autoBox.TextForTest == "" && core.SearchRunning, $"auto {core.AutoExplore}, coins {core.State.coins:F1}");
+            Shot("ob_16_auto_bought");
+
+            head.rotation = Quaternion.identity;
+            yield return new WaitForSecondsRealtime(1.6f);
+            if (addedAim) { Destroy(aim); map.ChestInputEnabled = true; }
             yield return Frames(2);
         }
 

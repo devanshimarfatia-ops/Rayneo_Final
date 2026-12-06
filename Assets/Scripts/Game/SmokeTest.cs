@@ -13,7 +13,8 @@ namespace RayneoIdle.Game
     /// Started by the Editor menu Tools > RayneoIdle > Run Smoke Test (SmokeTestLauncher), which builds a
     /// temporary scene with GameSession + DemoMode + ZoneTodoService + this component.
     ///
-    /// Phase 1: Reset slot 0, tutorial chest, pack, voice todo in the Work zone, finish it, Coin Rate,
+    /// Phase 1: Reset slot 0, tutorial chest, pack, voice todo in the Work zone, finish it, Coin Rate, manual trip
+    ///          (P3-W5), auto exploration,
     ///          chest search at 1800x (first chest ~10 s, 3 areas full), open a chest, save, exit Play.
     /// Phase 2: (launcher waits a few seconds, re-enters Play) launch settle = real exit,
     ///          state kept, demo slot on / off, then exit Play.
@@ -44,6 +45,7 @@ namespace RayneoIdle.Game
             public string spots;
             public long savedUtcMs;
             public long trashMask;
+            public bool autoExplore;
         }
 
         private static string SnapshotPath => Path.Combine(Application.temporaryCachePath, "smoketest_snapshot.json");
@@ -117,28 +119,70 @@ namespace RayneoIdle.Game
                 && Math.Abs(core.CoinsPerHour - 110) < 0.01 && Math.Abs(beforeUpgrade - core.State.coins - 500) < 0.01,
                 $"{core.CoinsPerHour}/h, paid {beforeUpgrade - core.State.coins:F2}");
 
-            // Chest search at 1800x
+            // P3-W5 manual exploration: the end of the onboarding opens exploring, but the Player waits for a tap.
             core.StartChestSearch();
             island.OnSearchStarted();
-            int searchArea = island.State.searchArea;
-            Check("search: area chosen", searchArea >= 0, $"area {searchArea}");
+            Check("explore: a new player starts manual (no auto, no search area, Tap to explore)",
+                core.State.chestSearchActive && !core.AutoExplore && !core.SearchRunning && core.CanStartTrip
+                && island.State.searchArea == -1 && core.ChestProgress01 == 0, $"area {island.State.searchArea}");
 
             core.SetDemoTier(2);
+            yield return new WaitForSecondsRealtime(1f); // 1800x for 1 s = 0.5 game h: nothing is searched without a trip
+            Check("explore: no trip = no search progress (1800x for 1 s)", core.State.chestSearchHours < 1e-9 && core.State.chestsWaiting == 0,
+                $"search {core.State.chestSearchHours:F4} h");
+
+            int tripArea = 2;
+            var trip = island.TryStartTrip(tripArea);
+            Check("explore: tap on a free area starts a trip there", trip == Idle.IdleCore.TripStart.Started && core.State.tripActive
+                && core.SearchRunning && island.State.searchArea == tripArea && !core.CanStartTrip, $"{trip}, area {island.State.searchArea}");
+            var again = island.TryStartTrip(0);
+            Check("explore: a second tap during the trip is refused (Already exploring)",
+                again == Idle.IdleCore.TripStart.AlreadyExploring && island.State.searchArea == tripArea, again.ToString());
+
             float t0 = Time.realtimeSinceStartup;
             while (core.State.chestsWaiting < 1 && Time.realtimeSinceStartup - t0 < firstChestTimeout) yield return null;
             float firstChest = Time.realtimeSinceStartup - t0;
             Check("search: first chest in ~10 s at 1800x", core.State.chestsWaiting >= 1 && firstChest > 8.5f && firstChest < 12f, $"{firstChest:F1} s");
-            Check("search: chest lands in the searched area", searchArea >= 0 && island.State.spots[searchArea].hasChest);
+            Check("search: chest lands in the searched area", island.State.spots[tripArea].hasChest);
+            Check("explore: manual trip ends with its chest (Player waits, area free for a tap)", !core.State.tripActive
+                && !core.SearchRunning && island.State.searchArea == -1 && core.CanStartTrip && !island.IsExplorable(tripArea)
+                && island.IsExplorable(0), $"trip {core.State.tripActive}, area {island.State.searchArea}");
+            yield return new WaitForSecondsRealtime(1f);
+            Check("explore: no second chest without a new tap", core.State.chestsWaiting == 1 && core.State.chestSearchHours < 1e-9,
+                $"waiting {core.State.chestsWaiting}, search {core.State.chestSearchHours:F4} h");
+            core.SetDemoTier(0);
+
+            // P3-W5 auto exploration: one-time 1,000 coins, then the Player explores without taps.
+            double keep = core.State.coins;
+            core.State.coins = 999;
+            Check("auto: too few coins (999 < 1,000) buys nothing", !core.TryBuyAutoExplore() && !core.AutoExplore
+                && Math.Abs(core.State.coins - 999) < 1e-9);
+            core.State.coins = 1000;
+            bool autoOk = core.TryBuyAutoExplore();
+            int searchArea = island.State.searchArea;
+            Check("auto: costs 1,000 once, search starts at once in a free area", autoOk && core.AutoExplore && core.State.coins < 1e-9
+                && core.SearchRunning && searchArea >= 0 && !island.State.spots[searchArea].hasChest && !core.TryBuyAutoExplore(),
+                $"coins {core.State.coins}, area {searchArea}");
+            core.State.coins = keep;
+            Check("auto: no manual trips any more", island.TryStartTrip(0) == Idle.IdleCore.TripStart.AutoOwned && !core.CanStartTrip);
+
+            s.Trash.SetPieces(0); // count live growth from here
+            core.SetDemoTier(2);
+            t0 = Time.realtimeSinceStartup;
+            while (core.State.chestsWaiting < 2 && Time.realtimeSinceStartup - t0 < firstChestTimeout) yield return null;
+            float autoChest = Time.realtimeSinceStartup - t0;
+            Check("auto: next chest in ~10 s at 1800x without a tap", core.State.chestsWaiting == 2 && autoChest > 8.5f && autoChest < 12f
+                && island.State.spots[searchArea].hasChest, $"{autoChest:F1} s");
             Check("search: moved to another area", island.State.searchArea >= 0 && island.State.searchArea != searchArea,
                 $"now {island.State.searchArea}");
 
             t0 = Time.realtimeSinceStartup;
-            while (core.State.chestsWaiting < 3 && Time.realtimeSinceStartup - t0 < 2 * firstChestTimeout + 5) yield return null;
+            while (core.State.chestsWaiting < 3 && Time.realtimeSinceStartup - t0 < firstChestTimeout + 5) yield return null;
             Check("search: 3 areas full, search stops", core.State.chestsWaiting == 3 && island.State.spots.All(p => p.hasChest)
                 && island.State.searchArea == -1 && core.ChestProgress01 == 0, $"waiting {core.State.chestsWaiting}");
             core.SetDemoTier(0);
-            // 3 chests = 15 game hours at 1800x live -> about 30 pieces of trash (one per 30 min, x demo multiplier).
-            Check("trash: grows live at 1800x", s.Trash.Count >= 28 && s.Trash.Count <= 32 && !s.Trash.IsFull, $"trash {s.Trash.Count}");
+            // 2 auto chests = 10 game hours at 1800x live -> about 20 pieces of trash (one per 30 min, x demo multiplier).
+            Check("trash: grows live at 1800x", s.Trash.Count >= 18 && s.Trash.Count <= 22 && !s.Trash.IsFull, $"trash {s.Trash.Count}");
 
             // Open a chest
             int ownedBefore = cards.State.OwnedDistinct();
@@ -150,6 +194,7 @@ namespace RayneoIdle.Game
             TrashChecks(s);
             ClockChecks(s);
             UpgradeChecks(s);
+            ExplorationChecks(s);
 
             // Snapshot for phase 2, then a real exit
             s.Save();
@@ -158,7 +203,7 @@ namespace RayneoIdle.Game
                 coins = core.State.coins, coinRateLevel = core.State.coinRateLevel, cardsOwned = cards.State.OwnedDistinct(),
                 explorationLevel = core.State.explorationLevel, luckLevel = core.State.luckLevel,
                 chestsWaiting = core.State.chestsWaiting, spots = SpotsText(s), savedUtcMs = core.State.lastCreditUtcMs,
-                trashMask = s.Trash.State.occupiedMask,
+                trashMask = s.Trash.State.occupiedMask, autoExplore = core.AutoExplore,
             };
             File.WriteAllText(SnapshotPath, JsonUtility.ToJson(snap));
             Log($"phase 1 snapshot: coins {snap.coins:F4}, level {snap.coinRateLevel}, cards {snap.cardsOwned}, chests {snap.chestsWaiting} {snap.spots}");
@@ -318,9 +363,125 @@ namespace RayneoIdle.Game
             var old = JsonUtility.FromJson<SaveData>("{\"version\":1,\"idle\":{\"coins\":1234.5,\"coinRateLevel\":7}}");
             SaveSystem.Migrate(old);
             Check("upgrade: v1 save migrates (Coin Rate 7 kept, exploration / luck 0, coins kept)",
-                old.version == 2 && old.idle.coinRateLevel == 7 && old.idle.explorationLevel == 0 && old.idle.luckLevel == 0
+                old.version == SaveData.CurrentVersion && old.idle.coinRateLevel == 7 && old.idle.explorationLevel == 0 && old.idle.luckLevel == 0
                 && Math.Abs(old.idle.coins - 1234.5) < 1e-9 && old.profile != null && old.cards != null,
                 $"v{old.version} {old.idle.coinRateLevel}/{old.idle.explorationLevel}/{old.idle.luckLevel}");
+        }
+
+        /// <summary>
+        /// P3-W5 manual + auto exploration rules on standalone cores (Demo "Skip" settles = the offline code path),
+        /// the chest contents shift with luck (v2 weights 70 / 25 / 5, 150 coins a coin slot), the save fields and the
+        /// v2 -> v3 migration. Expects: auto exploration bought on the session core (Phase 1 above).
+        /// </summary>
+        private void ExplorationChecks(GameSession s)
+        {
+            const Idle.IdleCore.TripStart Started = Idle.IdleCore.TripStart.Started;
+            var cfg = new Idle.IdleConfig();
+            var clock = s.Core.Clock;
+
+            var locked = new Idle.IdleCore(cfg, new Idle.IdleState(), clock);
+            Check("explore: locked until the onboarding opens exploring", locked.TryStartTrip() == Idle.IdleCore.TripStart.Locked && !locked.CanStartTrip);
+
+            var st = new Idle.IdleState { chestSearchActive = true };
+            var core = new Idle.IdleCore(cfg, st, clock);
+            core.DemoSkipHours(10);
+            Check("explore: offline without a trip finds nothing (10 h away)", st.chestsWaiting == 0 && st.chestSearchHours < 1e-9,
+                $"waiting {st.chestsWaiting}");
+
+            int tripEvents = 0;
+            core.OnTripStarted += () => tripEvents++;
+            bool started = core.TryStartTrip() == Started;
+            core.DemoSkipHours(12);
+            Check("explore: a trip keeps searching offline and ends with its one chest (12 h away -> 1 chest)",
+                started && tripEvents == 1 && st.chestsWaiting == 1 && !st.tripActive && st.chestSearchHours < 1e-9,
+                $"waiting {st.chestsWaiting}, trip {st.tripActive}");
+
+            st.explorationLevel = 3; // 5 h x 0.92^3 = 3.89 h
+            core.TryStartTrip();
+            core.DemoSkipHours(3.8);
+            bool notYet = st.chestsWaiting == 1 && st.tripActive;
+            core.DemoSkipHours(0.1);
+            Check("explore: the exploration level shortens a trip (Lv 3: found after 3.89 h, not at 3.8 h)",
+                notYet && st.chestsWaiting == 2 && !st.tripActive, $"waiting {st.chestsWaiting}");
+            st.explorationLevel = 0;
+
+            st.chestsWaiting = cfg.chestSlots;
+            Check("explore: all 3 areas hold a chest -> trip refused", core.TryStartTrip() == Idle.IdleCore.TripStart.ChestsFull);
+            st.chestsWaiting = 0;
+
+            var trash = new Idle.TrashSystem(core, new Idle.TrashState(), new Idle.SystemGameRandom(7));
+            core.Trash = trash;
+            trash.SetPieces(cfg.trashCapacity);
+            var refusedTrash = core.TryStartTrip();
+            trash.SetPieces(cfg.trashCapacity - 1);
+            bool okAfterClear = core.TryStartTrip() == Started;
+            core.Trash = null;
+            Check("explore: island full of trash -> trip refused; one piece fewer -> trip starts",
+                refusedTrash == Idle.IdleCore.TripStart.TrashFull && okAfterClear, $"{refusedTrash}, then {okAfterClear}");
+
+            core.DemoSkipHours(2); // trip at 2 of 5 h
+            st.coins = cfg.autoExploreCost;
+            bool bought = core.TryBuyAutoExplore();
+            core.DemoSkipHours(3);
+            Check("auto: a running trip keeps its progress (2 h + buy + 3 h = 1 chest)", bought && st.autoExplore && !st.tripActive
+                && st.chestsWaiting == 1, $"waiting {st.chestsWaiting}, search {st.chestSearchHours:F3}");
+            core.DemoSkipHours(10);
+            Check("auto: searches offline without taps (10 h -> 2 more chests, then full)", st.chestsWaiting == 3 && !core.SearchRunning,
+                $"waiting {st.chestsWaiting}");
+
+            // ---- Chest contents shift from coins to cards with luck (GDD 5.1, Economy Design tab 4) ----
+            var w0 = cfg.ChestSlotWeightsAt(0);
+            Check("chest: v2 numbers (slot weights 70 / 25 / 5 at luck 0, 150 coins a coin slot, worst chest 450)",
+                Math.Abs(w0.coins - 70) < 1e-9 && Math.Abs(w0.card - 25) < 1e-9 && Math.Abs(w0.pack - 5) < 1e-9
+                && Math.Abs(cfg.chestCoinReward - 150) < 1e-9 && Math.Abs(cfg.autoExploreCost - 1000) < 1e-9, $"{w0}, {cfg.chestCoinReward}");
+            var r0 = RollChests(cfg, clock, 0, 1500);
+            var r12 = RollChests(cfg, clock, 12, 1500);
+            Check("chest: luck 0 rolls about 70% coins / 25% cards / 5% packs (4,500 slots)",
+                Math.Abs(r0.x - 70) < 3 && Math.Abs(r0.y - 25) < 3 && Math.Abs(r0.z - 5) < 1.5 && r0.w > 0.5, $"{r0.x:F1} / {r0.y:F1} / {r0.z:F1}");
+            Check("chest: luck 12 shifts to cards (about 37.8% coins / 50.7% cards / 11.4% packs)",
+                Math.Abs(r12.x - 37.8) < 3 && Math.Abs(r12.y - 50.7) < 3 && Math.Abs(r12.z - 11.4) < 2 && r12.y > r0.y + 20,
+                $"{r12.x:F1} / {r12.y:F1} / {r12.z:F1}");
+            var w60 = cfg.ChestSlotWeightsAt(60);
+            Check("chest: the coin weight never reaches 0 (luck 60), so the worst chest is still 3 coin slots",
+                w60.coins > 0 && Math.Abs(w60.Total - 100) < 1e-9, w60.ToString());
+
+            // ---- Save fields + migration ----
+            s.Save();
+            var loaded = SaveSystem.Load(s.Slot);
+            Check("explore: auto exploration saved in the slot (save v3)", loaded != null && loaded.version == 3 && loaded.idle.autoExplore
+                && loaded.idle.autoExplore == s.Core.AutoExplore, loaded == null ? "no save" : $"v{loaded.version} auto {loaded.idle.autoExplore}");
+            var v2On = JsonUtility.FromJson<SaveData>("{\"version\":2,\"idle\":{\"chestSearchActive\":true,\"chestsWaiting\":1}}");
+            var v2Off = JsonUtility.FromJson<SaveData>("{\"version\":2,\"idle\":{\"chestSearchActive\":false}}");
+            var v3Trip = JsonUtility.FromJson<SaveData>("{\"version\":3,\"idle\":{\"chestSearchActive\":true,\"autoExplore\":false,\"tripActive\":true}}");
+            SaveSystem.Migrate(v2On);
+            SaveSystem.Migrate(v2Off);
+            SaveSystem.Migrate(v3Trip);
+            Check("explore: old saves past the onboarding keep exploring on their own (v2 search on -> auto owned)",
+                v2On.version == 3 && v2On.idle.autoExplore && !v2On.idle.tripActive && v2On.idle.chestsWaiting == 1);
+            Check("explore: old saves still in the onboarding start manual (v2 search off -> no auto)", v2Off.version == 3 && !v2Off.idle.autoExplore);
+            Check("explore: v3 saves keep manual + a running trip", !v3Trip.idle.autoExplore && v3Trip.idle.tripActive);
+        }
+
+        /// <summary>Opens n chests at a luck level on a standalone core; returns coin / card / pack slot shares in %, w = 1 if every coin slot paid chestCoinReward.</summary>
+        private static Vector4 RollChests(Idle.IdleConfig cfg, Idle.IGameClock clock, int luck, int n)
+        {
+            var core = new Idle.IdleCore(cfg, new Idle.IdleState { luckLevel = luck }, clock);
+            var cards = new Cards.CardSystem(core, Cards.CardCatalog.CreateMvp(), new Cards.CardCollectionState(), new Idle.SystemGameRandom(1234 + luck));
+            int coins = 0, card = 0, pack = 0;
+            bool coinValueOk = true;
+            for (int i = 0; i < n; i++)
+            {
+                core.State.chestsWaiting = 1;
+                var r = cards.OpenChest();
+                foreach (var slot in r.slots)
+                {
+                    if (slot.kind == Cards.ChestSlotKind.Coins) { coins++; coinValueOk &= Math.Abs(slot.coins - cfg.chestCoinReward) < 1e-9; }
+                    else if (slot.kind == Cards.ChestSlotKind.Card) card++;
+                    else pack++;
+                }
+            }
+            float total = coins + card + pack;
+            return new Vector4(100f * coins / total, 100f * card / total, 100f * pack / total, coinValueOk ? 1 : 0);
         }
 
         private IEnumerator Phase2(GameSession s)
@@ -344,6 +505,8 @@ namespace RayneoIdle.Game
                 $"coins {core.State.coins:F4} vs {snap.coins:F4}, spots {SpotsText(s)} vs {snap.spots}");
             Check("relaunch: trash kept (same slots, a few seconds away grow nothing)",
                 s.Trash.State.occupiedMask == snap.trashMask && info.trashGrown == 0, $"trash {s.Trash.Count}, grown {info.trashGrown}");
+            Check("relaunch: auto exploration kept (P3-W5)", snap.autoExplore && core.AutoExplore && core.SearchRunning == !core.ChestSlotsFull,
+                $"auto {core.AutoExplore}, snapshot {snap.autoExplore}");
 
             // Demo slot on / off
             var demo = FindObjectOfType<DemoMode>();

@@ -56,6 +56,8 @@ namespace RayneoIdle.UI
             session.Island.PlaceTutorialChest();
             session.Core.StartChestSearch();
             session.Island.OnSearchStarted();
+            // P3-W5: a fresh save explores manually: send the Player on one trip (what a tap on a "?" does).
+            session.Island.TryStartTrip(session.Island.NearestFreeArea(0.5f, 0.5f));
             demo.SetTier(2); // 1800x: first chest in ~10 s
             float t0 = Time.realtimeSinceStartup;
             while (session.Core.State.chestsWaiting < 1 && Time.realtimeSinceStartup - t0 < 20f) yield return null;
@@ -142,6 +144,7 @@ namespace RayneoIdle.UI
 
             yield return SidebarSequence(session, demo, map, head, cam);
             yield return TrashSequence(session, demo, map, head, cam);
+            yield return ExploreSequence(session, demo, map, head, cam);
 
             demo.SetActive(false);
             Debug.Log($"{LogTag} DONE");
@@ -215,6 +218,49 @@ namespace RayneoIdle.UI
             yield return new WaitForSecondsRealtime(3f); // "Exploring resumed" toast
             Capture(cam, "trash_cleared_one");
             head.rotation = Quaternion.identity;
+        }
+
+        /// <summary>
+        /// P3-W5 manual + auto exploration: a fresh demo slot after the onboarding (Player waits: "?" on the free areas,
+        /// "Tap a ? to explore", the Auto box with its price), aim at a "?", tap = trip (the area blinks, the Player
+        /// walks there), aim at the Auto box, tap = bought (box gone, the search keeps running).
+        /// </summary>
+        private IEnumerator ExploreSequence(GameSession session, DemoMode demo, TreasureMapView map, Transform head, Camera cam)
+        {
+            demo.SetTier(0);
+            var input = GameInput.InputAdapter.Instance;
+            session.ResetSlot();
+            session.Core.StartChestSearch();
+            session.Island.OnSearchStarted();
+            session.Core.State.coins = 1200;
+            var aim = FindObjectOfType<MapAimController>();
+            bool addedAim = aim == null;
+            if (addedAim) aim = map.gameObject.AddComponent<MapAimController>();
+            head.rotation = Quaternion.Euler(6f, 55f, 0);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Capture(cam, "explore_manual_idle");
+
+            int area = session.Island.NearestFreeArea(0.5f, 0.2f); // bottom-center area
+            yield return AimAt(map, head, map.AreaRectTexels(area).center);
+            Capture(cam, "explore_aim_area");
+            input.Send(GameInput.GameAction.Confirm);
+            yield return null; yield return null;
+            yield return new WaitForSecondsRealtime(1.2f); // the Player walks over, the area blinks
+            yield return WaitForBlink(0.8f);
+            Capture(cam, "explore_trip_running");
+
+            yield return new WaitForSecondsRealtime(1.6f);
+            yield return AimAt(map, head, AutoExploreButton.BoxTexels.center + new Vector2(0, 1));
+            Capture(cam, "explore_aim_auto");
+            input.Send(GameInput.GameAction.Confirm);
+            yield return null; yield return null; yield return null;
+            head.rotation = Quaternion.Euler(6f, 55f, 0);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Capture(cam, "explore_auto_bought");
+            head.rotation = Quaternion.identity;
+            yield return new WaitForSecondsRealtime(0.3f);
+            if (addedAim) { Destroy(aim); map.ChestInputEnabled = true; }
+            yield return null;
         }
 
         // Waits until Repeat(t, 2*half) is in the first half (the blink "on" phase), plus a small offset.
