@@ -628,6 +628,17 @@ namespace RayneoIdle.Onboarding
                 && session.Island.State.searchArea == area && !host.AnyOpen, $"trip {core.State.tripActive}, area {session.Island.State.searchArea}");
             yield return Frames(2);
             Shot("ob_414_explore_trip");
+            // Yaxin 2026-12-06 ("原地站着"): on a manual trip the Player walks to the area once and then stands still with a
+            // blinking "?" above it until the chest is found.
+            float standUntil = Time.realtimeSinceStartup + 10f;
+            while (!map.SearchSignActiveForTest && Time.realtimeSinceStartup < standUntil) yield return null;
+            var standPos = map.ExplorerTexel;
+            yield return new WaitForSecondsRealtime(2f);
+            float drift = Vector2.Distance(map.ExplorerTexel, standPos);
+            Check("explore: manual trip - the Player stands still in the area with the blinking ? (searching sign)",
+                map.SearchSignActiveForTest && drift < 0.01f && map.AreaRectTexels(area).Contains(standPos) && core.SearchRunning,
+                $"sign {map.SearchSignActiveForTest}, moved {drift:F2} in 2 s, at {standPos}");
+            Shot("ob_414b_explore_trip_standing");
 
             // Onboarding hook (P3-W4): the guided area is offered even now; its tap is only reported.
             int guided = -1;

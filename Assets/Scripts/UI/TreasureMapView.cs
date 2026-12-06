@@ -177,7 +177,10 @@ namespace RayneoIdle.UI
         private readonly List<RawImage> chestImages = new List<RawImage>();
         private readonly List<RawImage> areaOutlines = new List<RawImage>();
         private readonly List<float> dropStart = new List<float>();
-        private RawImage explorer, focusBrackets, mapBarFill;
+        private RawImage explorer, focusBrackets, mapBarFill, searchSign;
+
+        /// <summary>Tests: the manual-trip "searching" sign is shown this frame (blink on or off).</summary>
+        public bool SearchSignActiveForTest { get; private set; }
         private Text mapStatus;
         private GameObject[] mapProgressRow;
         private Texture2D chestTex, tutorialTex, explorerA, explorerB;
@@ -296,6 +299,10 @@ namespace RayneoIdle.UI
 
             explorer = UiFactory.CreatePixelImage(mapRt, "Explorer", explorerA, PxPerTexel,
                 Vector2.zero, new Vector2(0.5f, 0f), IslandCenter * PxPerTexel);
+            // Manual-trip "searching" sign: a green "?" blinking above the standing Player (see UpdateExplorer).
+            searchSign = UiFactory.CreatePixelImage(mapRt, "Search sign", PixelCanvas.FromSprite(PixelSprites.Question), PxPerTexel,
+                Vector2.zero, new Vector2(0.5f, 0f), IslandCenter * PxPerTexel);
+            searchSign.enabled = false;
         }
 
         private float HeadYaw()
@@ -634,8 +641,19 @@ namespace RayneoIdle.UI
                 if (searching)
                 {
                     var r = AreaTexelRect(session.Island.Areas[area]);
-                    explorerTarget = new Vector2(Random.Range(r.xMin + 3, r.xMax - 7), Random.Range(r.yMin + 2, r.yMax - 10));
-                    explorerPauseUntil = Time.unscaledTime + 0.6f / (float)session.Core.AnimationSpeed;
+                    if (StandsWhileSearching)
+                    {
+                        // Yaxin 2026-12-06 ("原地站着"): on a manual trip (auto exploration OFF or not bought, also the tutorial
+                        // trip) the Player walks to the area once and stands at its middle until the chest is found. After a
+                        // trash errand it walks back to the same spot.
+                        explorerTarget = new Vector2(Mathf.Round(r.center.x - 2), Mathf.Round(r.center.y - 4));
+                    }
+                    else
+                    {
+                        // Auto exploration ON: the Player wanders the search area (unchanged).
+                        explorerTarget = new Vector2(Random.Range(r.xMin + 3, r.xMax - 7), Random.Range(r.yMin + 2, r.yMax - 10));
+                        explorerPauseUntil = Time.unscaledTime + 0.6f / (float)session.Core.AnimationSpeed;
+                    }
                 }
                 // Point and go (Yaxin 2026-12-06): with no search running the Player stays where its last order left it
                 // (after a trash errand, a walk to empty land, or the end of a manual trip). It no longer walks back to the
@@ -667,7 +685,20 @@ namespace RayneoIdle.UI
             explorer.rectTransform.sizeDelta = new Vector2(tex.width, tex.height) * PxPerTexel;
             explorer.enabled = ExplorerVisible;
             explorer.rectTransform.anchoredPosition = new Vector2(Mathf.Round(explorerPos.x), Mathf.Round(explorerPos.y)) * PxPerTexel;
+
+            // "Searching" sign. Trigger: a manual trip's search is running (StandsWhileSearching, not paused by trash), the
+            // Player stands in the area (no errand, not walking) -> a green "?" blinks 1 texel above its head
+            // (0.5 s on / 0.5 s off). Hidden while walking, on errands, with auto exploration ON and between trips.
+            bool sign = searching && StandsWhileSearching && !errandTarget.HasValue && !walking && ExplorerVisible && !SittingUp;
+            SearchSignActiveForTest = sign;
+            searchSign.enabled = sign && Mathf.Repeat(Time.unscaledTime, 1f) < 0.5f;
+            if (sign)
+                searchSign.rectTransform.anchoredPosition =
+                    new Vector2(Mathf.Round(explorerPos.x), Mathf.Round(explorerPos.y) + tex.height + 1) * PxPerTexel;
         }
+
+        /// <summary>Manual trip (auto exploration OFF / not bought, or the tutorial trip): the Player stands while searching.</summary>
+        private bool StandsWhileSearching => !session.Core.AutoExplore;
 
         private void UpdateStatus()
         {
