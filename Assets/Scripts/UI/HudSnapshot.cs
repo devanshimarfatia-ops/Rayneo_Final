@@ -247,8 +247,9 @@ namespace RayneoIdle.UI
         }
 
         /// <summary>
-        /// P3-W7 pets: Profile > Pets with Cat Lv 3 and Dog owned (and Bird not), then the map with a little trash at 1800x:
-        /// both pets beside the Player, one walking to a piece, the "+5" after a pickup. Files: pets_*.
+        /// Pets (2026-12-06 review): Profile > Pets with Dog owned and Cat with the Player (Bird not owned), the map sidebar
+        /// with the Pet upgrade box (Lv 2), then the map with a little trash at 1800x:
+        /// only the Cat beside the Player, walking to a piece, the "+5" after a pickup. Files: pets_*.
         /// </summary>
         private IEnumerator PetsSequence(GameSession session, DemoMode demo, TreasureMapView map, Transform head, Camera cam)
         {
@@ -264,8 +265,8 @@ namespace RayneoIdle.UI
             session.Core.State.coins = 1500 + 1500 + 500 + 750;
             session.Profile.BuyAndEquip(Pet("dog"));
             session.Profile.BuyAndEquip(Pet("cat"));
-            session.Pets.TryLevelUp("cat");
-            session.Pets.TryLevelUp("cat");
+            session.Core.TryBuyUpgrade(Idle.UpgradeKind.Pet);
+            session.Core.TryBuyUpgrade(Idle.UpgradeKind.Pet);
             session.Core.State.coins = 1200;
             host.Open(MainHud.ToolId.Profile);
             yield return null; yield return null;
@@ -274,11 +275,16 @@ namespace RayneoIdle.UI
             profile.ShowSectionForTest(1);
             profile.FocusPetForTest("cat");
             yield return null;
-            Capture(cam, "pets_profile_cat_lv3");
+            Capture(cam, "pets_profile_cat_with_you");
+            profile.FocusPetForTest("none");
+            yield return null;
+            Capture(cam, "pets_profile_no_pet_row");
             profile.FocusPetForTest("bird");
             yield return null;
             Capture(cam, "pets_profile_bird_locked");
             host.Current.Close();
+            yield return AimAt(map, head, UpgradeSidebar.BoxRectTexels(Idle.UpgradeKind.Pet).center);
+            Capture(cam, "pets_sidebar_pet_box");
 
             head.rotation = Quaternion.Euler(6f, 55f, 0);
             yield return new WaitForSecondsRealtime(1.5f); // pets reach their spots beside the Player
@@ -373,6 +379,14 @@ namespace RayneoIdle.UI
             head.rotation = Quaternion.Euler(6f, 55f, 0);
             yield return new WaitForSecondsRealtime(0.3f);
             Capture(cam, "explore_auto_bought");
+            // Auto column switched OFF (review decision 2026-12-06), then back ON.
+            var autoCol = map.GetComponent<AutoExploreButton>();
+            if (autoCol != null && autoCol.TryTap(out _))
+            {
+                yield return new WaitForSecondsRealtime(0.3f);
+                Capture(cam, "explore_auto_off");
+                autoCol.TryTap(out _);
+            }
             head.rotation = Quaternion.identity;
             yield return new WaitForSecondsRealtime(0.3f);
             if (addedAim) { Destroy(aim); map.ChestInputEnabled = true; }

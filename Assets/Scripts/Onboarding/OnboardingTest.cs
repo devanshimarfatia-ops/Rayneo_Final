@@ -481,7 +481,7 @@ namespace RayneoIdle.Onboarding
         /// <summary>
         /// P3-W5 manual + auto exploration in the live scene (fresh demo slot after the onboarding = manual): free areas
         /// show "?", head aim + tap sends the Player, the onboarding hook only reports its tap, the Auto box shows its
-        /// price, refuses with too few coins and buys auto exploration once (then it is gone).
+        /// price, refuses with too few coins and buys auto exploration once (the column stays: ON), then tap = OFF / ON.
         /// </summary>
         private IEnumerator ExploreChecks(GameSession session, PanelHost host, Transform head)
         {
@@ -536,9 +536,26 @@ namespace RayneoIdle.Onboarding
             Shot("ob_415_auto_aim");
             yield return Send(GameAction.Confirm);
             yield return Frames(2);
-            Check("auto: aim + tap buys auto exploration once, the box is gone", core.AutoExplore && core.State.coins < 1
-                && !autoBox.Offered && autoBox.TextForTest == "" && core.SearchRunning, $"auto {core.AutoExplore}, coins {core.State.coins:F1}");
+            Check("auto: aim + tap buys auto exploration once, the column stays and reads ON", core.AutoExplore && core.State.coins < 1
+                && autoBox.Offered && autoBox.TextForTest == "Auto|ON" && core.SearchRunning, $"auto {core.AutoExplore}, coins {core.State.coins:F1}, {autoBox.TextForTest}");
             Shot("ob_416_auto_bought");
+
+            // Auto column ON / OFF (review decision 2026-12-06): tap = OFF (manual again, free), tap = ON.
+            core.State.coins = 0;
+            yield return new WaitForSecondsRealtime(1.6f);
+            yield return HudSnapshot.AimAt(map, head, AutoExploreButton.BoxTexels.center);
+            yield return Send(GameAction.Confirm);
+            yield return Frames(2);
+            Check("auto: tap on the column switches it OFF (manual trips again, no cost, saved)", !core.AutoExplore && core.AutoExploreOwned
+                && autoBox.TextForTest == "Auto|OFF" && core.State.coins < 1 && session.Data.idle.autoExploreOff && !host.AnyOpen,
+                $"auto {core.AutoExplore}, {autoBox.TextForTest}");
+            Shot("ob_416b_auto_off");
+            yield return new WaitForSecondsRealtime(1.6f);
+            yield return HudSnapshot.AimAt(map, head, AutoExploreButton.BoxTexels.center + new Vector2(0, -1));
+            yield return Send(GameAction.Confirm);
+            yield return Frames(2);
+            Check("auto: another tap switches it back ON", core.AutoExplore && autoBox.TextForTest == "Auto|ON" && core.SearchRunning,
+                $"auto {core.AutoExplore}, {autoBox.TextForTest}");
 
             head.rotation = Quaternion.identity;
             yield return new WaitForSecondsRealtime(1.6f);
@@ -576,12 +593,22 @@ namespace RayneoIdle.Onboarding
             var panel = host.Buildings;
             Check("buildings: aim + tap opens the Wilderness Age list (shown while the map is in view)",
                 host.Current == panel && panel.IsOpen && host.AnyShown && panel.TitleForTest == "Wilderness Age  -  Buildings"
-                && panel.RowsForTest.Split('|').Length == 4 && panel.RowsForTest.StartsWith("Campfire"),
+                && panel.RowsForTest.Split('|').Length == 4 && panel.RowsForTest.StartsWith("Campfire")
+                && panel.RowsForTest.EndsWith("Landmark: Stone Circle  locked"),
                 $"{panel.TitleForTest} / {panel.RowsForTest}");
             Shot("ob_418_buildings_list");
 
             yield return Send(GameAction.Confirm);
             Check("buildings: too few coins, tap builds nothing", core.PlotAge(0) == -1 && panel.IsOpen, $"plot 1 {core.PlotAge(0)}");
+            // Landmark lock: 0/3 built -> tap on the landmark row is refused with the reason, nothing spent.
+            core.State.coins = 8000;
+            panel.Focus = 3;
+            var lockedTap = panel.BuyFocused();
+            Check("buildings: landmark row locked before the 3 buildings (tap refused, nothing spent)",
+                lockedTap == Idle.BuildingSystem.BuyResult.Locked && b.Age == 0 && System.Math.Abs(core.State.coins - 8000) < 1e-9,
+                $"{lockedTap}, age {b.Age}, coins {core.State.coins}");
+            Shot("ob_418b_landmark_locked");
+            panel.Focus = 0;
             core.State.coins = 1500;
             for (int i = 0; i < 3; i++) yield return Send(GameAction.Confirm);
             yield return Frames(2);
@@ -627,8 +654,10 @@ namespace RayneoIdle.Onboarding
         }
 
         /// <summary>
-        /// P3-W7 pets in the live scene: Profile > Pets lists the four pets with prices, too few coins adopts nothing, a tap
-        /// adopts the Cat (Lv 1) and a second tap buys a level (Lv 2, 54 min), the Cat appears beside the Player on the map,
+        /// Pets in the live scene (P3-W7 + 2026-12-06 review): Profile > Pets lists "No pet" + four pets at 1,500, too few coins
+        /// adopts nothing, a tap adopts the Cat and takes it along, adopting the Dog swaps, a tap takes the Cat back; the Pet
+        /// box appears on the sidebar and aim + tap buys Pet Lv 1 (2 pieces per interval); only the Cat is on the map,
+        /// beside the Player,
         /// walks to a piece on its own (1800x), the piece it walks to cannot be aimed at, and it clears it (+5).
         /// </summary>
         private IEnumerator PetChecks(GameSession session, PanelHost host, Transform head, DemoMode demo)
@@ -651,34 +680,54 @@ namespace RayneoIdle.Onboarding
             profile.ShowSectionForTest(1);
             profile.FocusPetForTest("cat");
             yield return Frames(1);
-            Check("pets: Profile > Pets lists the four pets with their prices",
-                profile.PetRowsForTest == "Cat   1,500|Dog   1,500|Bird   3,000|Turtle   5,000" && profile.PetPreviewForTest.StartsWith("1,500 coins"),
+            var sidebar = map.GetComponent<UpgradeSidebar>();
+            Check("pets: Profile > Pets lists \"No pet\" (with you) and four pets at 1,500 each; no Pet box on the sidebar yet",
+                profile.PetRowsForTest == "No pet   with you|Cat   1,500|Dog   1,500|Bird   1,500|Turtle   1,500"
+                && profile.PetPreviewForTest.StartsWith("1,500 coins") && sidebar != null && !sidebar.IsShown(Idle.UpgradeKind.Pet)
+                && sidebar.BoxTextForTest(Idle.UpgradeKind.Pet) == "",
                 $"{profile.PetRowsForTest} / {profile.PetPreviewForTest}");
             yield return Send(GameAction.Confirm);
             Check("pets: too few coins, tap adopts nothing", !pets.Owns("cat") && core.State.coins < 1 && host.Current is ProfilePanel);
             core.State.coins = 1500;
             yield return Send(GameAction.Confirm);
-            Check("pets: tap adopts the Cat (Lv 1, 1 trash / 60 min, next level 500)", pets.Owns("cat") && pets.Level("cat") == 1
-                && core.State.coins < 1 && profile.PetRowsForTest.StartsWith("Cat   Lv 1") && profile.PetPreviewForTest.Contains("60 min")
-                && profile.PetPreviewForTest.Contains("500"), $"{profile.PetRowsForTest} / {profile.PetPreviewForTest}");
-            core.State.coins = 500;
+            Check("pets: tap adopts the Cat and takes it along (1 trash / 60 min)", pets.Owns("cat") && pets.ActiveId == "cat"
+                && core.State.coins < 1 && profile.PetRowsForTest.StartsWith("No pet|Cat   with you") && profile.PetPreviewForTest.Contains("1 trash / 60 min"),
+                $"{profile.PetRowsForTest} / {profile.PetPreviewForTest}");
+            core.State.coins = 1500;
+            profile.FocusPetForTest("dog");
             yield return Send(GameAction.Confirm);
-            Check("pets: tap on an owned pet buys one level (500 -> Lv 2, 54 min)", pets.Level("cat") == 2 && core.State.coins < 1
-                && profile.PetPreviewForTest.Contains("54 min"), profile.PetPreviewForTest);
+            bool dogWith = pets.ActiveId == "dog" && profile.PetRowsForTest.StartsWith("No pet|Cat   owned|Dog   with you");
+            profile.FocusPetForTest("cat");
+            yield return Send(GameAction.Confirm);
+            Check("pets: only one pet with you (Dog adopted = with you, Cat owned; tap on the Cat takes it back along, free)",
+                dogWith && pets.ActiveId == "cat" && pets.OwnedCount == 2 && core.State.coins < 1
+                && profile.PetRowsForTest.StartsWith("No pet|Cat   with you|Dog   owned"), profile.PetRowsForTest);
             Shot("ob_421_profile_pets");
             host.Current.Close();
             yield return Frames(2);
 
+            // Pet upgrade on the map sidebar (4th box once a pet is owned): more pieces per interval.
+            core.State.coins = 500;
+            yield return new WaitForSecondsRealtime(1.6f);
+            yield return HudSnapshot.AimAt(map, head, UpgradeSidebar.BoxRectTexels(Idle.UpgradeKind.Pet).center);
+            bool boxShown = sidebar.IsShown(Idle.UpgradeKind.Pet) && sidebar.BoxTextForTest(Idle.UpgradeKind.Pet) == "Lv 0|500";
+            Shot("ob_421b_sidebar_pet_box");
+            yield return Send(GameAction.Confirm);
+            yield return Frames(2);
+            Check("pets: the sidebar shows the Pet box (Lv 0, 500); aim + tap buys Pet Lv 1 = 2 trash / 60 min",
+                boxShown && core.State.petLevel == 1 && pets.PiecesPerInterval == 2 && core.State.coins < 1
+                && sidebar.BoxTextForTest(Idle.UpgradeKind.Pet) == "Lv 1|750", $"shown {boxShown}, {sidebar.BoxTextForTest(Idle.UpgradeKind.Pet)}");
+
             session.Trash.SetPieces(6);
             head.rotation = Quaternion.Euler(6f, 55f, 0);
             yield return new WaitForSecondsRealtime(0.4f);
-            Check("pets: the Cat appears on the map beside the Player", view.SpriteCount == 1
+            Check("pets: only the pet with you (Cat) is on the map, beside the Player", view.SpriteCount == 1 && !float.IsInfinity(view.PetTexel("cat").x)
                 && Vector2.Distance(view.PetTexel("cat"), map.ExplorerTexel) < 20f, $"sprites {view.SpriteCount}");
 
             int walked0 = view.WalkedPickups, cleared0 = pets.State.totalCleared, prevTier = demo.Tier;
             bool sawWalk = false, aimBlocked = false;
             var trashView = map.GetComponent<TrashView>();
-            demo.SetTier(2); // 1800x: Lv 2 = 54 game min = 1.8 s
+            demo.SetTier(2); // 1800x: one 60-min interval = 2 s
             float t0 = Time.realtimeSinceStartup;
             while (view.WalkedPickups == walked0 && Time.realtimeSinceStartup - t0 < 15f)
             {
