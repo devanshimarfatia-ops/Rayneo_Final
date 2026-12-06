@@ -28,7 +28,6 @@ namespace RayneoIdle.UI
         private bool showingSettle;
         private RectTransform settleRt, startRt;
         private Text settleTitle, settleCoins, settleInfo;
-        private Box startBox;
         private TreasureMapView map;
 
         protected override void Build()
@@ -48,25 +47,27 @@ namespace RayneoIdle.UI
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1), new Vector2(0, -44), new Vector2(PanelSize.x - 2 * Pad, 84)); // 3 lines: away, chests, trash
 
             // ---- start ----
+            // Device test (Yaxin 2026-12-06): the old Start box (three-box layout, 216 px tall from y -64) overlapped the
+            // title. Now the title sits in the upper part and Start is a wide, short button well below it.
             startRt = UiFactory.CreateRect(root, "Start", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, PanelSize);
-            var boxes = CreateBoxes(startRt);
-            // One button = the middle box of the three-box layout, focused; the side boxes are not used.
-            boxes[0].rt.gameObject.SetActive(false);
-            boxes[2].rt.gameObject.SetActive(false);
-            startBox = boxes[1];
-            startBox.SetFocused(true, BoxTex, BoxFocusTex);
-            startBox.big.text = "";
-            startBox.name.text = "Start";
-            startBox.name.fontSize = 30;
-            startBox.name.color = Palette.Accent;
-            startBox.name.rectTransform.anchoredPosition = new Vector2(0, 20);
-            startBox.status.text = "";
-
-            // Game title above the Start button (renamed to Meanwhile 2026-12-01).
-            var title = UiFactory.CreateText(startRt, "GameTitle", 40, Palette.Main, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -40), new Vector2(PanelSize.x - 2 * Pad, 52));
-            title.text = GameTitle;
+            titleText = UiFactory.CreateText(startRt, "GameTitle", 40, Palette.Main, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -TitleTopPx), new Vector2(PanelSize.x - 2 * Pad, TitleHeightPx));
+            titleText.text = GameTitle;
+            startButton = CreateButton(startRt, "StartButton");
+            startButton.Place(0, -StartCenterPx, StartWidthPx); // center, from the panel top
+            startButton.Set("Start", focused: true);
+            startButton.text.fontSize = 28;
         }
+
+        // Start screen layout (panel px from the top of the 576x336 panel): title 40 px font in a 52 px row from 70 px,
+        // Start button 240 x 40 centered at 230 px -> 108 px of clear space between them.
+        private const float TitleTopPx = 70f, TitleHeightPx = 52f, StartCenterPx = 230f, StartWidthPx = 240f;
+        private Text titleText;
+        private Button startButton;
+
+        /// <summary>Tests: the title row ends above the Start button (no overlap), in panel px.</summary>
+        public bool TitleClearsStartForTest => TitleTopPx + TitleHeightPx < StartCenterPx - ButtonH / 2
+            && startButton != null && startButton.text.text == "Start";
 
         /// <summary>Game name on the start screen.</summary>
         public const string GameTitle = "Meanwhile";

@@ -17,6 +17,9 @@ namespace RayneoIdle.UI
         public static readonly Color32 Secondary = new Color32(0x7F, 0xA8, 0xB8, 0xFF);
         /// <summary>Highlights: focus, chests, coin count: RayNeo green (green channel is the cheapest to light).</summary>
         public static readonly Color32 Accent = new Color32(0x44, 0xFF, 0x66, 0xFF);
+        /// <summary>RayNeo spec purple #8566FF: story-only overlays that must stand out from the cyan / green map
+        /// (the onboarding old-city flash).</summary>
+        public static readonly Color32 Purple = new Color32(0x85, 0x66, 0xFF, 0xFF);
         /// <summary>Transparent (= black on the glasses).</summary>
         public static readonly Color32 Clear = new Color32(0, 0, 0, 0);
 

@@ -8,7 +8,7 @@ namespace RayneoIdle.Onboarding
     /// <summary>
     /// Line-art effects the onboarding draws on the treasure map (P3-W4, P3.8 notes). Only blinking and short timed
     /// shows (no particles, no fills, RayNeo opening rules):
-    /// - Old city: dashed outlines of a few old buildings around the Player, shown for <see cref="outlineSeconds"/>,
+    /// - Old city: purple outlines of a few old buildings around the Player, shown for <see cref="outlineSeconds"/>,
     ///   blinking twice before they go (P3.8 line 8 "a dashed outline of old buildings, then it fades").
     /// - Skyline: a thin dashed skyline above the island, same timing (line 14 "a dashed skyline flashes").
     /// - Highlights: blinking cyan frames around map texel boxes (the three trash pieces, the "?" area, the coin-rate box,
@@ -30,6 +30,23 @@ namespace RayneoIdle.Onboarding
         private float highlightUntil = float.PositiveInfinity;
 
         public bool OldCityShown => oldCity != null && oldCity.enabled;
+
+        /// <summary>Tests: every drawn pixel of the old-city outline is RayNeo purple.</summary>
+        public bool OldCityIsPurpleForTest
+        {
+            get
+            {
+                if (oldCity == null || !(oldCity.texture is Texture2D t)) return false;
+                int drawn = 0;
+                foreach (var c in t.GetPixels32())
+                {
+                    if (c.a == 0) continue;
+                    drawn++;
+                    if (c.r != Palette.Purple.r || c.g != Palette.Purple.g || c.b != Palette.Purple.b) return false;
+                }
+                return drawn > 0;
+            }
+        }
         public bool SkylineShown => skyline != null && skyline.enabled;
         public int HighlightCount => highlightRects.Count;
 
@@ -45,19 +62,21 @@ namespace RayneoIdle.Onboarding
             return true;
         }
 
-        // Old buildings: dashed boxes of different heights, a broken tower and a dome, 52 x 30 texels.
+        // Old buildings: boxes of different heights, a broken tower and a dome, 52 x 30 texels.
+        // Device test (Yaxin 2026-12-06): the dashed cyan / gray-cyan outline could not be told apart from the map, so the
+        // old city is drawn in solid RayNeo purple (Palette.Purple). 1 texel = 4 canvas px, so every line is >= 2 px.
         private static Texture2D DrawOldCity()
         {
             var pc = new PixelCanvas(52, 30);
             pc.Clear();
-            pc.DashedRect(0, 0, 8, 16, 2, 2, Palette.Secondary);
-            pc.DashedRect(9, 0, 10, 26, 2, 2, Palette.Main);
-            pc.DashedRect(20, 0, 7, 12, 2, 2, Palette.Secondary);
-            pc.DashedRect(28, 0, 9, 21, 2, 2, Palette.Main);
-            pc.DashedRect(38, 0, 6, 9, 2, 2, Palette.Secondary);
-            pc.DashedRect(45, 0, 7, 17, 2, 2, Palette.Main);
-            for (int x = 11; x <= 17; x += 3) pc.Set(x, 27, Palette.Main); // antenna dots on the tower
-            pc.Set(14, 29, Palette.Main);
+            pc.RectOutline(0, 0, 8, 16, Palette.Purple);
+            pc.RectOutline(9, 0, 10, 26, Palette.Purple);
+            pc.RectOutline(20, 0, 7, 12, Palette.Purple);
+            pc.RectOutline(28, 0, 9, 21, Palette.Purple);
+            pc.RectOutline(38, 0, 6, 9, Palette.Purple);
+            pc.RectOutline(45, 0, 7, 17, Palette.Purple);
+            for (int x = 11; x <= 17; x += 3) pc.Set(x, 27, Palette.Purple); // antenna dots on the tower
+            pc.Set(14, 29, Palette.Purple);
             return pc.ToTexture();
         }
 

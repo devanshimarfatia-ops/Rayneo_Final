@@ -56,7 +56,11 @@ namespace RayneoIdle.Onboarding
 
             // Launch flow: offline earnings window (if a save existed) + Start screen; the onboarding waits for Start.
             Check("launch shows the Start screen, onboarding waits", host.StartScreen != null && host.StartScreen.IsOpen && ob.CurrentLineId == "");
-            for (int i = 0; i < 3 && host.StartScreen.IsOpen; i++) yield return Send(GameAction.Confirm);
+            Check("Start screen: the Meanwhile title ends above the wide Start button (no overlap, device test)", host.StartScreen.TitleClearsStartForTest);
+            if (host.StartScreen.IsOpen) yield return Send(GameAction.Confirm); // earnings window -> Start screen
+            yield return Frames(2);
+            Shot("ob_00_start_screen");
+            for (int i = 0; i < 2 && host.StartScreen.IsOpen; i++) yield return Send(GameAction.Confirm);
             Check("Start pressed: game begins", !host.StartScreen.IsOpen && host.StartScreen.Started);
 
             // P3-W3 HUD clock hook (the live clock text).
@@ -132,7 +136,7 @@ namespace RayneoIdle.Onboarding
             yield return Page("op06");
             yield return Page("op07");
             yield return Page("op08");
-            Check("line 8: dashed outline of the old city", ob.Fx.OldCityShown);
+            Check("line 8: outline of the old city, drawn in RayNeo purple (device test)", ob.Fx.OldCityShown && ob.Fx.OldCityIsPurpleForTest);
             Shot("ob_06_old_city");
             yield return Page("op09");
             yield return Page("op10");
@@ -697,7 +701,7 @@ namespace RayneoIdle.Onboarding
             session.Trash.SetPieces(0);
             core.State.coins = 0;
             yield return Frames(3);
-            Check("buildings: box shows Build + next price (500), plots empty", box.Visible && box.TextForTest == "Build|500"
+            Check("buildings: box shows Build + next price (500), plots empty and not drawn (bare land, device test)", box.Visible && box.TextForTest == "Build|500" && view.PlotsShownForTest == 0
                 && b.Age == 0 && view.TextureForTest(0) == BuildingArt.EmptyPlot, box.TextForTest);
 
             yield return HudSnapshot.AimAt(map, head, BuildingsBox.BoxTexels.center);
@@ -724,7 +728,12 @@ namespace RayneoIdle.Onboarding
             Shot("ob_418b_landmark_locked");
             panel.Focus = 0;
             core.State.coins = 1500;
-            for (int i = 0; i < 3; i++) yield return Send(GameAction.Confirm);
+            yield return Send(GameAction.Confirm);
+            yield return Frames(2);
+            Check("buildings: after the first building the empty plots show their dashed frames", core.PlotAge(0) == 0
+                && view.PlotsShownForTest == 3 && view.TextureForTest(1) == BuildingArt.EmptyPlot, $"shown {view.PlotsShownForTest}");
+            Shot("ob_418c_first_building_frames");
+            for (int i = 0; i < 2; i++) yield return Send(GameAction.Confirm);
             yield return Frames(2);
             Check("buildings: three taps build the three Wilderness buildings (1,500 -> 0), drawn on the map",
                 core.PlotAge(0) == 0 && core.PlotAge(1) == 0 && core.PlotAge(2) == 0 && core.State.coins < 1

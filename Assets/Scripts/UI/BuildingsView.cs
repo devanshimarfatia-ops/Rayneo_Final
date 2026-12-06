@@ -63,6 +63,9 @@ namespace RayneoIdle.UI
             Debug.Log($"{LogTag} ready: plots {BuildingArt.PlotRects[0]} {BuildingArt.PlotRects[1]} {BuildingArt.PlotRects[2]}, landmark {BuildingArt.LandmarkRect}");
         }
 
+        /// <summary>Tests: plot images shown (0 before the first building, then all 3).</summary>
+        public int PlotsShownForTest { get; private set; }
+
         private void Update()
         {
             if (built) Refresh(initial: false);
@@ -86,6 +89,14 @@ namespace RayneoIdle.UI
                 }
                 plots[p].color = now < flashUntil[p] && blinkOn ? (Color)Palette.Accent : Color.white;
             }
+            // Device test (Yaxin 2026-12-06): until the first building is placed the plots are bare land: no outline, no
+            // dashed frame, no landmark marker. Trigger: any plot has a building (PlotAge >= 0) -> empty plots show
+            // their dashed frame again (where the next buildings go).
+            bool anyBuilt = false;
+            for (int p = 0; p < IdleCore.PlotCount; p++) if (core.PlotAge(p) >= 0) anyBuilt = true;
+            for (int p = 0; p < IdleCore.PlotCount; p++) plots[p].enabled = anyBuilt;
+            landmark.enabled = anyBuilt || session.Buildings.Age > 0;
+            PlotsShownForTest = anyBuilt ? IdleCore.PlotCount : 0;
             int a = session.Buildings.Age;
             if (a != shownAge)
             {
