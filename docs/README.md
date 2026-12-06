@@ -2,14 +2,16 @@
 
 The design master is the **GDD** Google Doc (English):
 https://docs.google.com/document/d/1neT60ecY91JCXXXcK3oA2VLGAo85USD44nZEfYv5wss
-Tabs: GDD (whole game), MVP Scope (complete), Phase 2 Scope, Economy Design. The files in `design/` mirror those
+Tabs: GDD (whole game), MVP Scope (complete), Prototype 2 Scope (complete), Prototype 3 Scope, Economy Design, Usability Test. The files in `design/` mirror those
 tabs and are kept in sync with it.
 
 | Path | What |
 | --- | --- |
 | `design/GDD.md` | Whole-game design (GDD tab), with the open items table (Q#) |
 | `design/MVP_Scope.md` | MVP scope (complete 2026-11-22): demo path, decisions D#, work W#, risks R# |
-| `design/Phase2_Scope.md` | Phase 2 scope: trash and gradual automation, decisions P#, work P-W#, acceptance |
+| `design/Prototype2_Scope.md` | Prototype 2 scope (complete): trash and gradual automation, decisions P#, work P-W#, acceptance |
+| `design/Prototype3_Scope.md` | Prototype 3 scope: the build catches up with GDD 2.0, decisions P3-D#, work P3-W#, risks P3-R#, dialogue |
+| `design/Usability_Test.md` | Usability test of the Notion to-do integration |
 | `design/Economy_Design.md` | Economy design, updated continuously; derivation notes in the appendix |
 | `design/Economy.xlsx` | Economy workbook: the source for every number (Params sheet drives the rest) |
 | `DEVLOG.md` | Session log, newest first (Done / Decisions / Device findings / Open issues / Next) |

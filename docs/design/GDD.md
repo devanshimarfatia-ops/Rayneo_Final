@@ -1,8 +1,8 @@
 # MEANWHILE — GAME DESIGN DOCUMENT
 
-> Markdown copy of the GDD tab of the master Google Doc (v2.0, December 2, 2026):
+> Markdown copy of the GDD tab of the master Google Doc (v2.1, December 6, 2026):
 > https://docs.google.com/document/d/1M0-JiutaV7crka1j7X2FPgBEb-IcvrzbYqLmHxaefw4
-> The other tabs are mirrored in MVP_Scope.md, Phase2_Scope.md, Economy_Design.md and Usability_Test.md. Figures are only in the Google Doc.
+> The other tabs are mirrored in MVP_Scope.md, Prototype2_Scope.md, Prototype3_Scope.md, Economy_Design.md and Usability_Test.md. Figures are only in the Google Doc.
 
 **Team:** Devanshi Marfatia, Yaxin Mu
 
@@ -16,8 +16,8 @@ Meanwhile is a lightweight AR idle game for the RayNeo X3 Pro glasses. You wear 
 | Platform | RayNeo X3 Pro AR glasses (Android, Unity) |
 | Input | Temple touchpad and head direction; voice through the glasses' system To-do app |
 | Players | Single player |
-| Audience | People who are easily distracted, heavy smartphone users, and people with time-management difficulties, including ADHD users |
-| Session | The app stays on through a 1 to 3 hour work block: 10 to 30 s glances during work, 1 to 3 min of play at breaks |
+| Audience | People who are easily distracted, heavy smartphone users and people with time-management difficulties, including ADHD users |
+| Session | The app stays on through a 1- to 3-hour work block: 10- to 30-second glances during work, 1 to 3 min of play at breaks |
 | Interface language | English |
 
 Productivity and stress management are product goals, not established health outcomes. Phones pull our audience away from work; AR glasses can keep a task list and a timer in view without a phone. A small, calm game around those tools gives a reason to keep using them.
@@ -30,7 +30,7 @@ Three rules decide every feature. When a feature breaks one of them, the feature
 - **Never in the way.** The island sits outside the straight-ahead view, nothing blinks for attention, and the System speaks only at key story moments.
 - **Never punish.** There are no fail states, no streaks to lose and no penalty for being away. Coming back after a long day always feels good.
 
-## 1.2 [Reference games](#references)
+## 1.2 Reference games
 
 | Reference | What we take | What we do differently |
 |---|---|---|
@@ -60,7 +60,7 @@ The pillars say what the game must not do. This chapter says what the player sho
 
 | # | The player should feel | Example moment | Supported by |
 |---|---|---|---|
-| E1 | Rewarded for real work | Finishing a todo or a 25-min focus session and seeing coins land | To-do and Pomodoro rewards (5.4) |
+| E1 | Rewarded for real work | Finishing a to-do or a 25-min focus session and seeing coins land | To-do and Pomodoro rewards (5.4) |
 | E2 | Calm, never guilty | Coming back after a long day: nothing was lost, the island just waited | No fail states; a full trash map only pauses exploring; login counts days, not streaks |
 | E3 | Pleasant surprise on return | The offline window: time away, coins earned, chests found | Offline progress (5.5); hidden chest areas (5.1) |
 | E4 | Anticipation | A silhouette in the archive; a pack waiting to be opened | Silhouettes, rarities, blind packs (5.3) |
@@ -74,10 +74,10 @@ The pillars say what the game must not do. This chapter says what the player sho
 
 | Mechanics (rules) | Dynamics (what happens in play) | Aesthetics and emotion |
 |---|---|---|
-| Passive income and offline settle, 24 h cap | The player leaves to work and returns to more | Submission; E2, E3 |
-| Island 55 degrees right of the body, no alerts | The work view stays clear; the island is checked at breaks | Submission; anti-goal "distraction" |
-| To-do coins once per todo; Pomodoro 24 coins per active minute, 30% early-end rule, 100 min daily cap | Players work in focused blocks; idling the timer does not pay; the cap removes the pull to over-work | E1; anti-goal "grind" |
-| Trash: one per 30 min, aim + tap to clear, a full map pauses exploring | Short, satisfying check-ins; a reason to look at the island early on | E5, E6 |
+| Passive income and offline settlement, 24 h cap | The player leaves to work and returns to more | Submission; E2, E3 |
+| Island 55 degrees to the right of the body, no alerts | The work view stays clear; the island is checked at breaks | Submission; anti-goal "distraction" |
+| To-do coins once per to-do; Pomodoro 24 coins per active minute, 30% early-end rule, 100 min daily cap | Players work in focused blocks; idling the timer does not pay; the cap removes the pull to over-work | E1; anti-goal "grind" |
+| Trash: one per 30 min, aim and tap to clear, a full map pauses exploring | Short, satisfying check-ins; a reason to look at the island early on | E5, E6 |
 | Manual exploration first, auto exploration upgrade, pets clear trash | The player hands chores to automation they earned | E5 |
 | Chests in dashed "?" areas; blind packs of 5; silhouettes; three rarities | Checking back to see what was found; "one more pack" | Discovery; E3, E4 |
 | Three archive types: Life Traces tell the old residents' daily life, Odd Records tell funny and absurd human deeds, System Memory reveals the System | Every card has a reason to be wanted | Narrative, Expression; E4, E7 |
@@ -90,11 +90,11 @@ The pillars say what the game must not do. This chapter says what the player sho
 Each playtest follows the same steps. One session, as an example:
 
 - **Before:** the player brings real work for the day and writes a few to-dos in the system To-do app. The observer asks how they usually manage their tasks.
-- **Work block:** the player works with the glasses on. The observer takes notes and never prompts or helps. What to watch: does the player turn to the island during focus, and when and why? After each finished to-do, ask: "Did that feel like your work was rewarded?"
-- **Break:** watch what the player does on the island and ask: "What did you most want to do just now?"
-- **Away and back:** the player takes off the glasses and comes back the next day. Watch their first reaction to the offline window and ask: "How did coming back feel? Did you feel you had missed or owed anything?" and "Did anything surprise you?"
+- **Work block:** the player works with the glasses on. The observer takes notes and never prompts or helps. What to watch: does the player turn to the island during focus, and when and why? After each finished to-do, ask: “Did that feel like your work was rewarded?”
+- **Break:** watch what the player does on the island and ask: “What did you most want to do just now?”
+- **Away and back:** the player takes off the glasses and comes back the next day. Watch their first reaction to the offline window and ask: “How did coming back feel? Did you feel you had missed or owed anything?” and “Did anything surprise you?”
 - **Closing interview:** was your work rewarded? Did coming back feel calm or stressful? Any surprises? Did the island pull your attention away from work, and when? Are you curious about the System and about what is on the island?
-- **What we record:** the player's own words, the moments they looked at the island during focus and their reaction on return. Remarks or behavior like "I have to go clean it up" or "I kept looking at the island" mean the design needs to change.
+- **What we record:** the player's own words, the moments they looked at the island during focus and their reaction on return. Remarks or behavior like “I have to go clean it up” or “I kept looking at the island” mean the design needs to change.
 
 # 3. World and Story
 
@@ -112,8 +112,8 @@ A cyber city once stood on the island. An apocalyptic disaster wiped it out; the
 
 The System is an AI from the old city that has forgotten who it is and believes it is a serious system. It is in fact the last thing that survived in the city's terminals: a collection of cat meme stickers, the stickers the residents sent each other for every feeling. Together they are **Meme, the god of emotions**, the city's source of joy and comfort, still trying to bring the world back.
 
-- **It guides the whole onboarding; after that it rarely speaks:** only at key story moments (System Memory cards, age changes, completed sets, the final reveal) and the rest reminder (9.6). Everyday events use plain HUD toasts.
-- **Look and voice:** a kaomoji face in a square frame that changes with its mood, its lines shown as subtitles under the frame. It talks little, in short lines; its feelings leak (it cries, it gets excited) and it covers them with a cough ("Ahem."). It calls the player "Host".
+- It guides the whole onboarding; after that it rarely speaks: only at key story moments (System Memory cards, age changes, completed sets, the final reveal) and the rest reminder (9.6). Everyday events use plain HUD toasts.
+- Look and voice: a kaomoji face in a square frame that changes with its mood, its lines shown as subtitles under the frame. It talks little, in short lines; its feelings leak (it cries, it gets excited) and it covers them with a cough ("Ahem."). It calls the player "Host".
 - **It never punishes and never orders:** no forced quests, no penalties. The contrast with the genre is part of the joke.
 - **Tools stay tools:** To-do and Pomodoro are productivity tools, separate from the game world; the System does not rename or comment on them.
 
@@ -140,19 +140,19 @@ The parallel with the player's real work stays light. It appears in three places
 
 **A work day.** The app stays on through one or two work blocks. Each break is a short visit: clear trash, open a found chest, buy something. Within the first week the player buys auto exploration, a first pet and the three Wilderness Age buildings, and the island reaches the Stone Age.
 
-**Coming back after a day away.** On the next launch the offline window shows the time away, coins earned and chests found. Trash has piled up and exploring has paused, but nothing is lost. Clearing one piece starts exploring again, and the pets wake up and help; while the app is open, a levelled pet keeps the island clean.
+**Coming back after a day away.** On the next launch the offline window shows the time away, coins earned and chests found. Trash has piled up and exploring has paused, but nothing is lost. Clearing one piece starts exploring again, and the pets wake up and help; while the app is open, a leveled pet keeps the island clean.
 
 ## 4.2 Winning, losing and the soft ending
 
-There is no way to lose. Trash is the only pressure: a full island (48 pieces, one day) only pauses exploring. The game has a soft ending: completing the three archive sets raises three monuments, the last one reveals Meme, and the island reaches the Cyber-Interstellar Age, after about 8 weeks of daily use. By then the Player has become the creator god of this world, side by side with Meme, the god of emotions. The game keeps running afterwards: the island keeps working and the player can keep upgrading (no level cap) and decorating.
+There is no way to lose. Trash is the only pressure: a full island (48 pieces, one day) only pauses exploring. The game has a soft ending: completing the three archive sets raises three monuments, the last one reveals Meme, and the island reaches the Cyber-Interstellar Age, after about 8 weeks of daily use. By then the Player has become the creator god of this world, side by side with Meme, the god of emotions. The game keeps running afterward: the island keeps working and the player can keep upgrading (no level cap) and decorating.
 
 # 5. Systems
 
-Each system below is described the same way: the rule, its numbers, the edge cases, and how it connects to the other systems. Numbers are the v2 economy values (Economy Design tab), not yet playtested.
+Each system below is described the same way: the rule, its numbers, the edge cases and how it connects to the other systems. Numbers are the v2 economy values (Economy Design tab), not yet playtested.
 
 ## 5.1 Exploration and chests
 
-**Rule.** The island has three chest areas. The Player searches one area at a time. While it searches, only the area is shown, outlined with a dashed line and a "?"; when the search time ends, the chest drops into place. The player opens a found chest by aiming at it and tapping. Each chest holds three rewards, each coins, one card or one blind pack. Exploration starts manual: the player sends the Player out with a tap. An early upgrade makes it automatic. A manual trip finds the same chest as an automatic one and pays no extra coins, so auto exploration only saves taps.
+**Rule.** The island has three chest areas. The Player searches one area at a time. While it searches, only the area is shown, outlined with a dashed line and a "?"; when the search time ends, the chest drops into place. The player opens a found chest by aiming at it and tapping. Each chest holds three rewards; each is coins, one card or one blind pack. Exploration starts manual: the player sends the Player out with a tap. An early upgrade makes it automatic. A manual trip finds the same chest as an automatic one and pays no extra coins, so auto exploration only saves taps.
 
 **Numbers.**
 
@@ -167,7 +167,7 @@ Each system below is described the same way: the rule, its numbers, the edge cas
 
 ## 5.2 Trash and pets
 
-**Rule.** Trash (scrap from the ruins) turns up one piece every 30 minutes, also while the app is closed. The player aims at a piece and taps; the Player stops exploring, walks there and clears it, and the coins float over its head. Several taps queue up, and trash beats exploring. Pets are the automatic trash clearing: a pet is bought in Profile, follows the Player and clears trash on its own while the app is open; while the app is closed, pets sleep. Levelling a pet makes it faster.
+**Rule.** Trash (scrap from the ruins) turns up one piece every 30 minutes, also while the app is closed. The player aims at a piece and taps; the Player stops exploring, walks there and clears it, and the coins float over its head. Several taps queue up, and trash takes priority over exploring. Pets are the automatic trash clearing: a pet is bought in Profile, follows the Player and clears trash on its own while the app is open; while the app is closed, pets sleep. Leveling a pet makes it faster.
 
 **Numbers.**
 
@@ -176,7 +176,7 @@ Each system below is described the same way: the rule, its numbers, the edge cas
 - First pet 1,500 coins.
 - A level-1 pet clears one piece every 60 min, each level multiplies the interval by 0.9.
 - Level 8 (29 min) outpaces regrowth.
-- Level L+1 costs 500 x 1.5^(L-1).
+- Level L+1 costs 500 × 1.5^(L-1).
 - No level cap.
 
 **Edge cases.** A full island pauses exploring until one piece is cleared; nothing is lost. Several pets add up. Pets do not clear offline, so a day away still fills the island and the 24 h offline cap holds; after the return, the pets wake up and help clear. Trash style is 48 single pieces (recommended) or 12 piles of 4, a display setting.
@@ -209,7 +209,7 @@ Each system below is described the same way: the rule, its numbers, the edge cas
 
 The tools work without the game and stay separate from the game world. They are the utility half of Meanwhile.
 
-**To-do.** It uses the glasses' system To-do app: create a todo by voice through the system flow (needs network) and finish it in the game; both stay in sync. A todo created inside a work zone is renamed "(Zone)-text", so the zone is stored in the system todo itself and survives a game reset; todos without a tag are General and show everywhere. Each finished todo pays 250 coins once (at most 10 rewarded a day).
+**To-do.** It uses the glasses' system To-do app: create a to-do by voice through the system flow (needs network) and finish it in the game; both stay in sync. A to-do created inside a work zone is renamed "(Zone)-text", so the zone is stored in the system to-do itself and survives a game reset; to-dos without a tag are General and show everywhere. Each finished to-do pays 250 coins once (at most 10 rewarded a day).
 
 **Pomodoro.**
 
@@ -227,7 +227,7 @@ The player can pause, skip a break and stop. The timer keeps running while the a
 - **Overlap:** when two zones overlap, the nearest anchor wins. If the two distances differ by less than 0.5 m, the current zone stays, so the to-dos do not jump back and forth.
 - **Saving:** zone names and their to-dos are always saved. Positions are placed again after each start, because the glasses have no persistent anchors; the player can also pick the current zone by hand in the Anchors panel.
 
-**Offline and errors.** Without network, voice to-dos cannot be created: one toast says so and offers the existing list. An empty list shows one line, "No to-dos here. Add one by voice.", and the island keeps earning. A failed sync or save shows one short toast and retries later; it never blocks play or takes coins away.
+**Offline and errors.** Without network, voice to-dos cannot be created: one toast says so and offers the existing list. An empty list shows one line, “No to-dos here. Add one by voice.”, and the island keeps earning. A failed sync or save shows one short toast and retries later; it never blocks play or takes coins away.
 
 ## 5.5 Offline progress and saves
 
@@ -235,7 +235,7 @@ The player can pause, skip a break and stop. The timer keeps running while the a
 
 **Numbers.**
 
-- Offline coins = coin rate x min(time away, 24 h).
+- Offline coins = coin rate × min(time away, 24 h).
 - Trash one piece per 30 min up to 48.
 - Saves on pause and every 30 s.
 - Coins are stored as fractions.
@@ -243,11 +243,11 @@ The player can pause, skip a break and stop. The timer keeps running while the a
 
 **Edge cases.** All time comes from the glasses' system clock in UTC; a clock set backwards counts as zero time. If the app is killed while paused, the next start settles from the pause save. Saves stay on the glasses (no cloud sync); Settings offers Reset with a second confirmation, which clears the game save and zones but not the system to-dos.
 
-**Connects to.** Income, exploration, trash and pets all run through this one settle, and every game system reads time through one injectable clock.
+**Connects to.** Income, exploration, trash and pets all run through this one settlement, and every game system reads time through one injectable clock.
 
 # 6. Progression and Economy
 
-Coins are the only currency, priced in "hours of idling": 100 coins = 1 hour of base passive income. Real work pays visibly: To-do and Pomodoro are about 35% of the coins on day 1 and about 20% in week 8.
+**Coins are the only currency; prices are given in "hours of idling":** 100 coins = 1 hour of base passive income. Real work pays visibly: To-do and Pomodoro are about 35% of the coins on day 1 and about 20% in week 8.
 
 [Figure: fig2_economy.png]
 *Figure 2. Coin sources and sinks.*
@@ -271,11 +271,11 @@ Coins are the only currency, priced in "hours of idling": 100 coins = 1 hour of 
 
 ## 6.2 Upgrades without a cap
 
-Three upgrades have no level cap: coin rate (+10 coins/h per level), exploration (discovery time x 0.92 per level) and luck (coin weight x 0.95 per level, the freed weight going to cards and packs). Costs grow exponentially (500 x 1.45^(L-1), 800 x 1.5^(L-1), 1,000 x 1.6^(L-1)), so every level pays back more slowly. Exploration and luck never change the passive rate. The three upgrades belong to the Player and have nothing to do with buildings or ages. They sit in the map's right sidebar, one square box each with its price on it (coin rate and luck with an up arrow, exploration with a running figure); one tap buys a level. The concept is in Figure 11.
+Three upgrades have no level cap: coin rate (+10 coins/h per level), exploration (discovery time × 0.92 per level) and luck (coin weight × 0.95 per level, the freed weight going to cards and packs). Costs grow exponentially (500 × 1.45^(L-1), 800 × 1.5^(L-1), 1,000 × 1.6^(L-1)), so every level pays back more slowly. Exploration and luck never change the passive rate. The three upgrades belong to the Player and have nothing to do with buildings or ages. They sit in the map's right sidebar, one square box each with its price on it (coin rate and luck with an up arrow, exploration with a running figure); one tap buys a level. The concept is in Figure 11.
 
 ## 6.3 Ages, looks and decorations
 
-Each age has three buildings on fixed plots and one landmark in the center of the island. Each plot keeps one kind of bonus that grows from age to age: plot 1 passive coins, plot 2 exploration (more chests), plot 3 real-work coins (to-dos and Pomodoro), +5% / 8% / 10% / 12% / 15% from the Wilderness Age to the Cyber-Interstellar Age, at 500 / 2,500 / 3,500 / 5,000 / 8,000 coins each. A new age's building replaces the old one on its plot, and its bonus replaces the old bonus. The landmark (Stone Age 8,000, Iron Age 30,000, Gunpowder Age 45,000, Cyber-Interstellar Age 70,000 coins) moves the island to the next age and unlocks that age's buildings, which cannot be bought earlier. Buildings are bought from the Buildings box at the bottom of the map's sidebar; for the landmark the player picks one of three designs. Looks (outfits, colors) and decorations are cosmetic coin sinks. Island skins are sold later.
+Each age has three buildings on fixed plots and one landmark in the center of the island. Each plot keeps one kind of bonus that grows from age to age: plot 1 passive coins, plot 2 exploration (more chests), plot 3 real-work coins (to-dos and Pomodoro), +5% / 8% / 10% / 12% / 15% from the Wilderness Age to the Cyber-Interstellar Age, at 500 / 2,500 / 3,500 / 5,000 / 8,000 coins each. A new age's building replaces the old one on its plot, and its bonus replaces the old bonus. The landmark (Stone Age 8,000, Iron Age 30,000, Gunpowder Age 45,000, Cyber-Interstellar Age 70,000 coins) moves the island to the next age and unlocks that age's buildings, which cannot be bought earlier. Buildings are bought from the Buildings box at the bottom of the map's sidebar; for the landmark the player picks one of three designs. Looks (outfits, colors) and decorations are cosmetic coin sinks.
 
 Full numbers, the 8-week Long Run model and its checks are in the **Economy Design** tab and Economy.xlsx.
 
@@ -288,37 +288,37 @@ Meanwhile uses two spaces: the player's real room, and an island map anchored to
 
 ## 7.1 Around the player
 
-The HUD uses a 640 x 480 reference canvas inside a 30 degree field of view. The map is a flat panel about 1.2 m wide at 2.4 m (size M; S 2.9 m, L 2.0 m), 55 degrees right of the body and about 8 degrees below eye level. Looking at it never moves it; after the player faces a new direction for 1.5 s it moves to stay 55 degrees right. A blinking arrow at the right edge says "look right" while a chest waits. Settings offers Recenter map.
+The HUD uses a 640 × 480 reference canvas inside a 30-degree field of view. The map is a flat panel about 1.2 m wide at 2.4 m (size M; S 2.9 m, L 2.0 m), 55 degrees to the right of the body and about 8 degrees below eye level. Looking at it never moves it; after the player faces a new direction for 1.5 s it moves to stay 55 degrees to the right. A blinking arrow at the right edge says "look right" while a chest waits. Settings offers Recenter map.
 
 ## 7.2 The island map
 
 [Figure: fig4_map.png]
 *Figure 4. The island map: chest areas, trash, the Player and a pet, monument plots and the progress bar.*
 
-- **Three chest areas,** each with a dashed "?" outline while searched.
+- **Three chest areas,** each with a dashed "?" outline while being searched.
 - **Trash** anywhere on the land.
-- **Three building plots** and the central landmark plot, rebuilt in each age, and **three monument plots** for the completed archive sets.
+- Three building plots and the central landmark plot, rebuilt in each age, and **three monument plots** for the completed archive sets.
 - **A progress bar** below the island: "Treasure hunt 42%", or "Tap to open" when a found chest is aimed at.
 
 ## 7.3 The island across ages
 
-The island starts in the Wilderness Age with only the tutorial chest. Landmarks bought with coins move it to the Stone Age, the Iron Age, the Gunpowder Age and finally the Cyber-Interstellar Age; each age changes the buildings on the map, and the System announces it. Monuments rise on their plots as the archive sets are completed. Each monument shows when it was earned: the date and the day number (for example “Mar 3, 2027 · Day 18”).
+The island starts in the Wilderness Age with only the tutorial chest. Landmarks bought with coins move it to the Stone Age, the Iron Age, the Gunpowder Age and finally the Cyber-Interstellar Age; each age changes the buildings on the map, and the System announces it. Monuments rise on their plots as the archive sets are completed. Each monument shows when it was earned: the date and the day number (for example "Mar 3, 2027 · Day 18").
 
 # 8. Characters and Entities
 
-There are **no enemies and no NPCs** to talk to. The System is the only NPC: a narrator with a voice, not someone to talk to.
+There are no enemies. The only NPC is the System: a narrator with a voice, not someone to talk to.
 
-| Entity | What it is | Look | Behaviour |
+| Entity | What it is | Look | Behavior |
 |---|---|---|---|
 | Player | You, on the island | Small line-art walker; outfits and colors from Profile | Idle, walking, searching, clearing trash, opening chests |
 | System | Old-city AI that forgot it is Meme, the god of emotions (a collection of cat meme stickers) | Kaomoji face in a square frame with subtitles under it; outside dialogue, one [SYSTEM] line in the toast zone | Narrator NPC; guides the whole onboarding, then speaks only at key story moments; identity revealed by System Memory cards |
 | Pets | Companions bought with coins in Profile; no backstory | Small line-art animals following the Player | Follow the Player and clear trash while the app is open (they sleep offline), faster with each level |
 | Trash | Scrap in the ruins of the lost city | Small scrap pieces, or piles of 4 | One per 30 min; 48 = full = exploring paused |
-| Chests | Sealed caches the old residents buried | Chest icon; a dashed "?" area while searched | Hidden, found, opened; three areas |
+| Chests | Sealed caches the old residents buried | Chest icon; a dashed "?" area while being searched | Hidden, found, opened; three areas |
 | Buildings and decorations | Three buildings per age on fixed plots, one bonus each, plus the central landmark; decorations are cosmetic | Line art on the map | Bought with coins; a new age's building replaces the old one |
 | Monuments | Three landmarks, one per completed archive set | Large line-art landmarks | Residents' monument, Odd Records monument, statue of Meme; each shows the date and day it was earned |
 
-**Customizing the Player.** Outfits (including male and female clothes) and clothing colors are chosen in Profile; some are free, the rest are bought with coins, and a locked option previews on the Player before buying. Looks have no stat effect. A pet counts as a look and also clears trash.
+**Customizing the Player.** Outfits (including male and female clothes) and clothing colors are chosen in Profile; some are free, the rest are bought with coins, and a locked option previews on the Player before it is bought. Looks have no stat effect. A pet counts as a look and also clears trash.
 
 # 9. Controls and Interface
 
@@ -350,7 +350,7 @@ Six icons at the bottom: Anchors, To-do, Collection, Profile, Pomodoro and Setti
 
 ## 9.4 Map pointer
 
-Looking at the map shows a reticle (the SDK gaze dot is hidden). Aiming at a chest or trash draws a cyan frame and a hint; a temple tap runs it. The target is taken when the finger touches the temple, because the tap event arrives about 0.4 s later. While the player aims, the map does not follow the body. An open panel is hidden while the map is in view and comes back when the player looks away.
+Looking at the map shows a reticle (the SDK gaze dot is hidden). Aiming at a chest or trash draws a cyan frame and a hint; a temple tap acts on it. The target is taken when the finger touches the temple, because the tap event arrives about 0.4 s later. While the player aims, the map does not follow the body. An open panel is hidden while the map is in view and comes back when the player looks away.
 
 [Figure: hud_map_open.png]
 *Figure 6. The island map with a found chest under the reticle (prototype).*
@@ -377,11 +377,11 @@ Skip is available at any time, and the current step is saved. The opening lines 
 
 ## 9.6 Notifications and reminders
 
-**Rewards.** A reward shows as a toast at the top center for 2 to 3 s: "+250" for a finished to-do, "+600" at the end of a focus, "Chest found" with a blinking arrow at the right edge. Several rewards in a row merge into one toast.
+**Rewards.** A reward shows as a toast at the top center for 2 to 3 s: “+250” for a finished to-do, “+600” at the end of a focus, “Chest found” with a blinking arrow at the right edge. Several rewards in a row merge into one toast.
 
 **Session summary.** The offline window on return is the summary: time away, coins earned and chests found. While the app is closed the game sends no notifications, so the island never calls the player back. The one exception is optional and off by default: the end of a Pomodoro while the glasses show another app (S-W5).
 
-**Rest reminder.** After 90 minutes of work without a break (no Pomodoro break, glasses on the whole time), the System appears in its dialogue frame with one short line, for example "[・_・] 90 minutes, Host. A short break?" A tap closes it. It shows once per stretch, never repeats or blocks work, and can be turned off in Settings.
+**Rest reminder.** After 90 minutes of work without a break (no Pomodoro break, glasses on the whole time), the System appears in its dialogue frame with one short line, for example “[・_・] 90 minutes, Host. A short break?” A tap closes it. It shows once per stretch, never repeats or blocks work, and can be turned off in Settings.
 
 ## 9.7 Recovery and accessibility
 
@@ -443,7 +443,7 @@ RayNeo X3 Pro, Android, Unity 2022.3.36f1 with the RayNeo OpenXR ARDK 1.1.2. The
 ## 11.2 Architecture
 
 - **IdleCore:** coins, upgrades, sources and sinks, in plain C# with no SDK dependencies so it can be tested in the Editor.
-- **Offline settle:** a timestamp-based catch-up on every start.
+- Offline settlement: a timestamp-based catch-up on every start.
 - **SaveSystem:** JSON per slot, written to a temp file with a backup.
 - **One injectable game clock:** all game code reads time through it; Demo Mode speeds up income (60x / 1800x) for tests and demos.
 - **InputAdapter:** one input route from the temple touchpad (keyboard in the Editor), with a handler stack for the HUD, panels and modal windows.
@@ -459,7 +459,7 @@ RayNeo X3 Pro, Android, Unity 2022.3.36f1 with the RayNeo OpenXR ARDK 1.1.2. The
 
 ## 11.4 Verified on the device
 
-- System To-do: creating a todo by voice (startTodo), finishing it and renaming it (todoEdit) work from the game, also while SLAM runs.
+- System To-do: creating a to-do by voice (startTodo), finishing it and renaming it (todoEdit) work from the game, also while SLAM runs.
 - One temple swipe fires two step events, and taps closer than 0.4 s merge into a double or triple tap; the game ignores a second step within 0.18 s and does not use fast repeated tapping.
 - Android SpeechRecognizer is not available; voice goes through the system To-do flow.
 
@@ -470,12 +470,11 @@ RayNeo X3 Pro, Android, Unity 2022.3.36f1 with the RayNeo OpenXR ARDK 1.1.2. The
 | No persistent anchor or relocalization API | Zones are placed again each session; manual zone pick as fallback (TO VERIFY, Q13) |
 | SLAM status always reports 0 | Ignore the status flag and use poses directly |
 | Screenshots and screen recording interrupt SLAM | Capture HUD snapshots in the Editor; film demos with an external camera |
-| Continuous 6DoF costs power and heat | Power pass in Phase 4; consider 3DoF when zones are not needed (TO VERIFY, Q14) |
 | Tracking loss | TO CONFIRM (Q15) |
 
 ## 11.6 Privacy
 
-Everything stays on the glasses: saves and settings. The game has no accounts and no analytics and sends nothing to the team. The only network traffic is the system voice To-do flow. The camera is not used.
+**Everything stays on the glasses: saves and settings. The game has no accounts and no analytics and sends nothing to the team. The only network traffic is the system voice To-do flow. The camera is not used.**
 
 ## 11.7 Tracking loss and permissions
 
@@ -487,30 +486,29 @@ Everything stays on the glasses: saves and settings. The game has no accounts an
 
 | Challenge | Why it is hard here | How we address it in Semester 2 |
 |---|---|---|
-| Designing for a see-through display | Black is transparent, 30 degree FOV, 640 x 480 canvas; dark gray and gradients disappear | Line art on black in the RayNeo palette; every screen checked on the device |
-| Play must not distract from real work | The player wears the game while working | Island 55 degrees right of the body, no alerts, the System speaks only at story moments; playtests measure distraction |
+| Designing for a see-through display | Black is transparent, 30-degree FOV, 640 × 480 canvas; dark gray and gradients disappear | Line art on black in the RayNeo palette; every screen checked on the device |
+| Play must not distract from real work | The player wears the game while working | Island 55 degrees to the right of the body, no alerts, the System speaks only at story moments; playtests measure distraction |
 | A passive opening | Playtests: the MVP felt automated from the first second | Trash clearing and manual exploration first, automation bought later |
 | Touchpad-only input | Taps merge under 0.4 s, one swipe fires two events, double tap is reserved | Head aim plus one tap at finger-down; debounce; no fast tapping in the design |
 | No persistent anchors or plane detection | Zones cannot be restored after a restart | Zones at the player's position; manual zone pick; zones never gate rewards |
-| The app can be paused or killed at any time | Glasses come off, system dialogs, process kills | Timestamp-based offline settle, one injectable clock, saves every 30 s |
+| The app can be paused or killed at any time | Glasses come off, system dialogs, process kills | Timestamp-based offline settlement, one injectable clock, saves every 30 s |
 | Rewarding real work without farming | The timer cannot check real focus | Pay per active minute, 30% early-end rule, daily cap; a to-do pays once |
-| Power and heat | SLAM is high power; APL limits | Power pass after feature freeze; 2D only; no particles or physics |
-| Testing on the glasses | The Editor must stay unfocused; only device logs | Trigger-file test harness (smoke test 22 checks, onboarding test 25 checks), scripted APK build, logcat capture |
+| Testing on the glasses | The Editor cannot be focused during tests; the device only gives logs | Trigger-file test harness (smoke test 22 checks, onboarding test 25 checks), scripted APK build, logcat capture |
 
 # 13. Semester 2 Demo
 
-The demo shows the whole arc in 10 minutes: a hands-on opening, the work-for-reward loop, automation and long-term growth, and a re-entry.
+The demo shows the whole arc in 10 minutes: a hands-on opening, the work-for-reward loop, automation, long-term growth and a re-entry.
 
 ## 13.1 Setup
 
-One pair of glasses with two save slots: slot 1 is empty (fresh start); slot 2 is a prepared mid-game save (about day 5, with some cards, enough coins for auto exploration and a pet, and close to the first age change). Demo Mode runs at 60x. With network the player uses voice; without network they pick an existing todo.
+One pair of glasses with two save slots: slot 1 is empty (fresh start); slot 2 is a prepared mid-game save (about day 5, with some cards, enough coins for auto exploration and a pet, and close to the first age change). Demo Mode runs at 60x. With network the player uses voice; without network they pick an existing to-do.
 
 ## 13.2 The ten minutes
 
 | Time | Segment | The viewer does and sees |
 |---|---|---|
 | 0:00 to 0:30 | Pitch | One sentence; put on the glasses; Start screen |
-| 0:30 to 3:30 | Fresh start (slot 1) | Opening dialogue with the System; controls; name and place a zone; voice to-do; turn right to the map; clear 3 trash; send the Player out; open the tutorial chest and a blind pack; view the archive |
+| 0:30 to 3:30 | Fresh start (slot 1) | Opening dialogue with the System; controls; name and place a zone; voice to-do; turn right to the map; clear 3 pieces of trash; send the Player out; open the tutorial chest and a blind pack; view the archive |
 | 3:30 to 5:00 | Work loop | Finish the to-do (+coins); a Pomodoro completes in about 25 s at 60x; trash grows back meanwhile |
 | 5:00 to 8:00 | Growth (slot 2) | Buy auto exploration; buy a pet that clears trash; open a chest with mostly cards; buy the building that changes the age (Wilderness Age to Stone Age); the System announces it |
 | 8:00 to 9:30 | Re-entry | Quit; Demo "Skip 24 h"; reopen: offline window, a full trash map with exploring paused; clear one piece and exploring resumes |
@@ -545,36 +543,35 @@ One pair of glasses with two save slots: slot 1 is empty (fresh start); slot 2 i
 - Cloud sync.
 - Store page and business model.
 
-**Fallbacks:** without network, pick an existing todo; on SLAM drift, place the zone again; if the growth segment breaks, stay in slot 2 and show progress with Demo Mode 1800x.
+**Fallbacks:** without network, pick an existing to-do; on SLAM drift, place the zone again; if the growth segment breaks, stay in slot 2 and show progress with Demo Mode 1800x.
 
 # 14. Roadmap
 
-Final delivery is **the end of April 2027**, after four phases. Dates are planned; owners and daily progress are tracked in the team's Trello board. P-W items come from the Phase 2 work breakdown; S-W items are new for Semester 2.
+Final delivery is **the end of April 2027**, after four phases. Dates are planned; owners and daily progress are tracked in the team's Trello board. P-W items come from the Prototype 2 work breakdown, P3-W items from Prototype 3; S-W items are new for Semester 2.
 
 ## 14.1 Phases and milestones
 
 | Phase | Dates | Goal | Main work | Milestone |
 |---|---|---|---|---|
-| 1. Systems complete | Jan 5 to Jan 31 | The whole loop is playable | P-W5 trash system; P-W6 onboarding trash step; P-W7 manual + auto exploration and chest unlock; P-W8 pets and pet levels; P-W9 HUD clock; opening dialogue; Pomodoro device test; merge to main; art style guide (line widths, palette, pixel sizes, icon style) and a list of every placeholder asset | M5: Phase 2 device acceptance passes |
-| 2. Numbers and feel | Feb 1 to Feb 28 | Numbers and feel are right | P-W10 economy tuning on device; feel pass (tap timing, aim frame, swipe feedback, animation and toast timing); S-W1 card art and archive text, final System lines; S-W2 first age change; SFX list and first sound pass; System AI voice test (pick a voice, generate the first opening lines); P-W11 playtest 1 | M6: playtest results recorded; economy v3 |
+| 1. Systems complete | Jan 5 to Jan 31 | The whole loop is playable | Prototype 3: P3-W1 trash system, P3-W2 map sidebar upgrades and P3-W3 HUD clock (December); P3-W4 System-led onboarding; P3-W5 manual and auto exploration; P3-W6 buildings and ages; P3-W7 pets and pet levels; Pomodoro device test; merge to main; art style guide (line widths, palette, pixel sizes, icon style) and a list of every placeholder asset | M5: Prototype 3 device acceptance passes |
+| 2. Numbers and feel | Feb 1 to Feb 28 | Numbers and feel are right | P-W10 economy tuning on device; feel pass (tap timing, aim frame, swipe feedback, animation and toast timing); S-W1 card art and archive text, final System lines; SFX list and first sound pass; System AI voice test (pick a voice, generate the first opening lines); P-W11 playtest 1 | M6: playtest results recorded; economy v3 |
 | 3. Art, audio and voice | Mar 1 to Mar 31 | Unified art, sound in place | S-W3 art update and unification: the Player, pets, buildings and landmarks of every age, monuments, 54 cards, kaomoji faces and UI icons, all in final art; S-W4 music and all sound effects; System AI voice for the opening, onboarding and key story lines; playtest 2; if time allows: S-W5 notifications, S-W6 rest reminder, S-W7 zone fallback | M7: content complete, feature freeze March 31 |
-| 4. Ship | Apr 1 to end of April | A stable, low-power final build | Last numbers-and-feel pass from playtest 2; audio mix; S-W8 power and comfort pass; bug fixing; demo save slot and rehearsal; final documents | M8: final build April 23; delivery at the end of April |
+| 4. Ship | Apr 1 to end of April | A stable final build | Last numbers-and-feel pass from playtest 2; audio mix; bug fixing; demo save slot and rehearsal; final documents | M8: final build April 23; delivery at the end of April |
 
 ## 14.2 Dependencies
 
 | Work | Needs first | Why |
 |---|---|---|
-| Onboarding trash step (P-W6) | Trash system (P-W5) | The step uses real regrowth |
-| Pets (P-W8) | Trash system (P-W5) | Pets act on real trash |
-| Economy tuning (P-W10) | P-W5, P-W7, P-W8 | Tune only when all sources and sinks exist in the build |
-| First age change (S-W2) | P-W7, P-W10 | Ages are bought at tuned prices |
+| System-led onboarding (P3-W4) | P3-W1, P3-W2 | The onboarding uses real regrowth and the first upgrade on the sidebar |
+| Pets (P3-W7) | Trash system (P3-W1) | Pets act on real trash |
+| Economy tuning (P-W10) | P3-W1, P3-W5, P3-W6, P3-W7 | Tune only when all sources and sinks exist in the build |
+| Buildings and ages (P3-W6) | P3-W2 | Buildings are bought from the sidebar's Buildings box |
 | Playtest 1 (P-W11) | M5, P-W10 | Test the complete, tuned loop |
 | Phase 3 work | M6 results | Playtest findings set priorities |
 | Art update and unification (S-W3) | Art style guide (Phase 1) | Every asset follows one set of rules |
 | System AI voice | Final System lines (S-W1) | Generate only lines that will not change |
 | Audio mix | Sound effects and voice done (S-W4) | Mix the final set together |
 | Last feel pass | Playtest 2 results | The last changes come from real players |
-| Power and comfort pass (S-W8) | Feature freeze (M7) | Measure the final feature set |
 | Demo save slot | M7 | It must hold the final content |
 
 ## 14.3 Schedule risks
@@ -604,7 +601,7 @@ Final delivery is **the end of April 2027**, after four phases. Dates are planne
 | Q3 | Distribution and business model | Open |
 | Q10 | Card artwork for the 54 cards | Direction set (three archive types; System Memory = cat stickers); art open |
 | Q13 | Zone accuracy and restoration; shop, Look, Pets on device | To verify |
-| Q14 | Map viewing comfort, island performance | To verify |
+| Q14 | Map viewing comfort | To verify |
 | New | Odd Records card texts; monument designs; final System lines for each age | Open |
 
 ## 15.3 Later ideas
@@ -619,7 +616,7 @@ Final delivery is **the end of April 2027**, after four phases. Dates are planne
 
 | Object | Rules |
 |---|---|
-| Chest | Three areas, three rewards each (coins, card or blind pack); worst case three coin rewards |
+| Chest | Three areas, three rewards each (coins, card or blind pack); worst case: three coin rewards |
 | Blind pack | Five cards; from chests, login or the shop |
 | Trash | One per 30 min, also offline; 48 = full; clearing pays a little |
 | Building or decoration | Three buildings per age on fixed plots, one bonus each, replaced in the next age; the landmark moves the island to the next age |
@@ -643,11 +640,12 @@ Prototype screenshots from the glasses' HUD (November 2026). Trash, the map reti
 [Figure: start_settle.png]
 *Figure 10. Offline earnings window on return.*
 
+[Figure: map_sidebar_concept]
 *Figure 11. Concept for the map's right sidebar: three Player upgrades with their prices, the Buildings box, buildings on fixed plots and the landmark in the center (December 2026).*
 
 # Appendix C. Story Lines
 
-## Opening dialogue (draft)
+## Opening dialogue (full script: Prototype 3 Scope tab, P3.8)
 
 - Host?! Host! You're finally awake!!
 - (╥﹏╥) Sniff... The last sign of life I detected was a seagull perched on a terminal.
@@ -657,7 +655,6 @@ Prototype screenshots from the glasses' HUD (November 2026). Trash, the map reti
 - (╥﹏╥) This is so wonderful... sniff...
 - [￣^￣] Ahem. Right. Back to business. I'm glad you're here, Host.
 - [・_・] There was once a city right here.
-
 - [・_・] Then came the catastrophe.
 - [・_・] These ruins are all that's left.
 - [・_・;] No one's taken care of this place in a long, long time...
@@ -665,6 +662,7 @@ Prototype screenshots from the glasses' HUD (November 2026). Trash, the map reti
 - (˙▿˙) Now that you're here, maybe we can rebuild.
 - [・_・] What it becomes is up to you.
 - [・.・]… But first, we need to clear some space. Let's start with the three pieces next to you. Which one first, Host?
+
 ## System moments (draft lines)
 
 | Trigger | Line |
@@ -677,40 +675,44 @@ Prototype screenshots from the glasses' HUD (November 2026). Trash, the map reti
 
 # Appendix D. Economy Summary
 
-v2 values (December 2, 2026), not yet playtested. Full tables, the 8-week Long Run model and its checks: Economy Design tab; source Economy.xlsx.
+**v2 values (December 2, 2026), not yet playtested.** Full tables, the 8-week Long Run model and its checks: Economy Design tab; source: Economy.xlsx, shared as [Meanwhile — Economy](https://docs.google.com/spreadsheets/d/1IWybENQD0gBJSSXv2o0U7Mz8b2bJ3fV5kBMYvb8y_JM/edit?usp=sharing).
 
 | Parameter | Value |
 |---|---|
 | Base passive rate | 100 coins/h; offline cap 24 h continuous |
-| To-do reward | 250 coins, once per todo; at most 10 a day |
-| Pomodoro | 24 coins per active focus minute (25 min = 600); 30% rule; 100 rewarded min a day |
+| To-do reward | 250 coins, once per to-do; at most 10 a day |
+| Pomodoro | 24 coins per active focus minute (25 min = 600); 30% rule; at most 100 rewarded minutes a day |
 | Trash | One per 30 min; 48 = full; 5 coins each |
 | Chest | 3 rewards; weights coins 70% / card 25% / pack 5% at luck 0 |
 | Cards | 3 sets of 18; rarity 72% / 21% / 7%; pity 70 |
 | Blind pack | 5 cards, 3,000 coins |
 | Daily login | 300 coins, 3 cards every 5th day |
 | Upgrades | Coin rate, exploration, luck; no level cap; on the map's right sidebar |
-| Pets | First pet 1,500; level-1 clears one trash per 60 min, x0.9 per level |
+| Pets | First pet 1,500; level 1 clears one piece of trash per 60 min, ×0.9 per level |
 | Landmarks | 8,000 / 30,000 / 45,000 / 70,000 |
 | Buildings | 3 per age; 500 / 2,500 / 3,500 / 5,000 / 8,000 each; bonus +5% / 8% / 10% / 12% / 15% |
 
 # References
 
-Hit-Point. (2017). *Tabikaeru* [Travel frog] [Mobile game]. App Store. https://apps.apple.com/app/id1255032913
+Hit-Point. (2017). *Tabikaeru* [Travel frog] [Mobile game]. App Store. [https://apps.apple.com/app/id1255032913](https://apps.apple.com/app/id1255032913)
 
-Moczan, Pereda, B., & Little Chmura. (2025). *Ropuka's idle island* [Video game]. Moczan. https://store.steampowered.com/app/3416070/
+Moczan, Pereda, B., & Little Chmura. (2025). *Ropuka's idle island* [Video game]. Moczan. [https://store.steampowered.com/app/3416070/](https://store.steampowered.com/app/3416070/)
 
-Mooncube Games. (2024). *Spirit City: Lofi sessions* [Video game]. https://store.steampowered.com/app/2113850/
+Mooncube Games. (2024). *Spirit City: Lofi sessions* [Video game]. [https://store.steampowered.com/app/2113850/](https://store.steampowered.com/app/2113850/)
 
-Noio & Coatsink. (2018). *Kingdom two crowns* [Video game]. Raw Fury. https://store.steampowered.com/app/701160/
+Noio & Coatsink. (2018). *Kingdom two crowns* [Video game]. Raw Fury. [https://store.steampowered.com/app/701160/](https://store.steampowered.com/app/701160/)
 
-Reber, B. (2023). *Chillquarium* [Video game]. https://store.steampowered.com/app/2276930/
+Reber, B. (2023). *Chillquarium* [Video game]. [https://store.steampowered.com/app/2276930/](https://store.steampowered.com/app/2276930/)
 
-SeekrTech. (2014). *Forest: Focus for productivity* [Mobile app]. https://www.forestapp.cc/
+SeekrTech. (2014). *Forest: Focus for productivity* [Mobile app]. [https://www.forestapp.cc/](https://www.forestapp.cc/)
 
-Shenzhen Tomato Software Technology. (n.d.). *Focus To-Do: Focus timer & tasks* [Mobile app]. https://www.focustodo.cn/
+Shenzhen Tomato Software Technology. (n.d.). *Focus To-Do: Focus timer & tasks* [Mobile app]. [https://www.focustodo.cn/](https://www.focustodo.cn/)
 
 # Design History
+
+## Version 2.1 (December 6, 2026): Milestone E
+
+- New Prototype 3 Scope tab.
 
 ## Version 2.0 (December 2, 2026): Milestone D submission
 

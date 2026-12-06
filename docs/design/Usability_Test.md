@@ -1,9 +1,9 @@
 # Usability Test: Notion To-Do Integration
 
-> Markdown copy of the Usability Test tab of the master Google Doc (GDD v2.0, December 2, 2026):
+> Markdown copy of the Usability Test tab of the master Google Doc (GDD v2.1, December 6, 2026):
 > https://docs.google.com/document/d/1M0-JiutaV7crka1j7X2FPgBEb-IcvrzbYqLmHxaefw4
 
-Status: implemented in code; not yet verified on the glasses. The features below are on branch `Devanshi_prototype` (two commits on December 1, 2026: "nameUI + priority" and "Notion_intergation"). Every item in Devanshi's report has a matching implementation in the code. The branch has no device log or test record, so a run on the RayNeo X3 Pro still has to be confirmed with Devanshi.
+Status: implemented in code; not yet verified on the glasses. The features below are on branch Devanshi_prototype (two commits on December 1, 2026: “nameUI + priority” and “Notion_intergation”). Every item in Devanshi's report has a matching implementation in the code. The branch has no device log or test record, so a run on the RayNeo X3 Pro still has to be confirmed with Devanshi.
 
 ## Question
 
@@ -15,7 +15,7 @@ Feasible in code. The game reads, writes and caches Notion tasks without blockin
 
 ## 1. Reading and syncing
 
-- The game reads the player's Notion to-do database over Wi-Fi. The integration token sits on the glasses in `notion.json` (copied with adb); in the editor it is `notion.local.json`, which git ignores.
+- The game reads the player's Notion to-do database over Wi-Fi. The integration token sits on the glasses in notion.json (copied with adb); in the editor it is notion.local.json, which git ignores.
 - Tasks added in Notion appear in the game marked [N]. The game checks about every 60 seconds and whenever the To-do panel opens.
 - Finishing a task in the game ticks Done in Notion.
 - A task's Notion Zone puts it under the matching anchor.
@@ -38,12 +38,12 @@ Feasible in code. The game reads, writes and caches Notion tasks without blockin
 - Swipe down on the main HUD: the toolbar slides away and up to 5 to-dos move to the upper left.
 - Swipe sideways to select, tap to finish, swipe up (or double tap) to go back.
 - It turns on when a Pomodoro focus starts and off when the break begins.
-- A small "Focus" chevron at the bottom left is the cue; it turns green during a Pomodoro focus.
+- A small “Focus” chevron at the bottom left is the cue; it turns green during a Pomodoro focus.
 - In the Pomodoro panel, swipe down for a timer-only view with just the large countdown at the top. Tap to start, pause or resume; swipe up to return to the panel.
 
 ## 5. Start screen
 
-- The start screen shows "Isle Do" with the tagline "Finish real to-dos, grow your island".
+- The start screen shows “Isle Do” with the tagline “Finish real to-dos, grow your island”.
 
 ## To check on the glasses
 
@@ -54,7 +54,7 @@ Feasible in code. The game reads, writes and caches Notion tasks without blockin
 
 ## Open questions
 
-- Name: the start screen says "Isle Do"; the GDD name is Meanwhile.
+- Name: the start screen says “Isle Do”; the GDD name is Meanwhile.
 - Amber is not in the RayNeo palette (cyan, green, purple; red only for warnings).
 - Priority coins are not in Economy.xlsx yet; they change the utility share that two Long Run checks watch.
 - Voice to-dos are removed from the system To-do app, while GDD 5.4 says the two stay in sync.
