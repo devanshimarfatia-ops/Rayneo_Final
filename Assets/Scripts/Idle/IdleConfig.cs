@@ -184,14 +184,24 @@ namespace RayneoIdle.Idle
         public double slotWeightCard = 25;
         public double slotWeightPack = 5;
 
-        /// <summary>Coins for a "coins" reward slot (P3-W5: v2 150, worst chest = 3 x 150 = 450; MVP was 100).</summary>
+        /// <summary>
+        /// Hours of current passive income paid by a "coins" reward slot (Yaxin 2026-12-06, "按方案改"): coins =
+        /// chestCoinRewardHours x IdleCore.CoinsPerHour at the moment the chest is OPENED (coin rate level and the plot 1
+        /// building bonus included, like passive income; the Demo Mode multiplier is not). Base 100/h -> 150, the old fixed
+        /// value. 0 = use the fixed chestCoinReward instead.
+        /// </summary>
+        public double chestCoinRewardHours = 1.5;
+
+        /// <summary>Fallback coins for a "coins" slot when chestCoinRewardHours is 0 (v2 fixed value 150; MVP was 100).</summary>
         public double chestCoinReward = 150;
 
         // ---------- Exploration (P3-W5, GDD 5.1) ----------
         /// <summary>
         /// One-time price of auto exploration (GDD 5.1 / Economy Design tab 4: 1,000 coins, bought on day 1). Before it,
         /// every chest needs a manual trip (aim at a chest area, tap); after it the Player searches on its own.
-        /// A manual trip finds the same chest and pays no extra coins (auto exploration only saves taps).
+        /// A manual trip is the same search as auto exploration: same time per chest (5 h x 0.92^exploration level, plot 2
+        /// bonus), the same chest (slot weights at the luck level, coin slots = chestCoinRewardHours of passive income).
+        /// The only difference: a manual trip stops after one chest (IdleCore.AdvanceChestSearch). Auto only saves taps.
         /// </summary>
         public double autoExploreCost = 1000;
 

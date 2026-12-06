@@ -52,6 +52,11 @@ namespace RayneoIdle.Idle
 
         /// <summary>Coins per game hour: (base + coin rate levels) x (1 + plot 1 building bonus, P3-W6). Live, offline and pause settles.</summary>
         public double CoinsPerHour => Config.CoinsPerHourAt(State.coinRateLevel) * (1 + PassiveBonus);
+
+        /// <summary>Coins for one "coins" chest slot right now: chestCoinRewardHours x CoinsPerHour, whole coins (fallback: the
+        /// fixed chestCoinReward when the hours are 0). Same for manual trips and auto exploration.</summary>
+        public double ChestCoinReward => Config.chestCoinRewardHours > 0
+            ? Math.Round(Config.chestCoinRewardHours * CoinsPerHour) : Config.chestCoinReward;
         public double NextCoinRateCost => NextUpgradeCost(UpgradeKind.CoinRate);
         public bool CanBuyCoinRate => CanBuyUpgrade(UpgradeKind.CoinRate);
 

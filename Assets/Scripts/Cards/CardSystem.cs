@@ -102,7 +102,7 @@ namespace RayneoIdle.Cards
             switch (kind)
             {
                 case ChestSlotKind.Coins:
-                    slot.coins = Config.chestCoinReward;
+                    slot.coins = core.ChestCoinReward; // Trigger: chest opened -> 1.5 h of the passive income at this moment
                     core.AddCoins(slot.coins, CoinSource.Chest);
                     break;
                 case ChestSlotKind.Card:

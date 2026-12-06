@@ -475,9 +475,28 @@ namespace RayneoIdle.Game
 
             // ---- Chest contents shift from coins to cards with luck (GDD 5.1, Economy Design tab 4) ----
             var w0 = cfg.ChestSlotWeightsAt(0);
-            Check("chest: v2 numbers (slot weights 70 / 25 / 5 at luck 0, 150 coins a coin slot, worst chest 450)",
+            Check("chest: v2 numbers (slot weights 70 / 25 / 5 at luck 0, coin slot = 1.5 h of income = 150 at 100/h, worst chest 450)",
                 Math.Abs(w0.coins - 70) < 1e-9 && Math.Abs(w0.card - 25) < 1e-9 && Math.Abs(w0.pack - 5) < 1e-9
-                && Math.Abs(cfg.chestCoinReward - 150) < 1e-9 && Math.Abs(cfg.autoExploreCost - 1000) < 1e-9, $"{w0}, {cfg.chestCoinReward}");
+                && Math.Abs(cfg.chestCoinRewardHours - 1.5) < 1e-9 && Math.Abs(new Idle.IdleCore(cfg, new Idle.IdleState(), clock).ChestCoinReward - 150) < 1e-9
+                && Math.Abs(cfg.autoExploreCost - 1000) < 1e-9, $"{w0}, {cfg.chestCoinRewardHours} h");
+            // Chest coins scale with passive income (2026-12-06): coin rate Lv 3 = 130/h -> 195 a coin slot, the same for a
+            // manual trip (auto OFF) and auto exploration; the rate is read when the chest is opened.
+            {
+                var manual = new Idle.IdleCore(cfg, new Idle.IdleState { coinRateLevel = 3 }, clock);
+                var auto = new Idle.IdleCore(cfg, new Idle.IdleState { coinRateLevel = 3, autoExplore = true }, clock);
+                var manualCards = new Cards.CardSystem(manual, Cards.CardCatalog.CreateMvp(), new Cards.CardCollectionState(), new Idle.SystemGameRandom(77));
+                double paid = -1;
+                for (int i = 0; i < 40 && paid < 0; i++)
+                {
+                    manual.State.chestsWaiting = 1;
+                    foreach (var slot in manualCards.OpenChest().slots) if (slot.kind == Cards.ChestSlotKind.Coins) paid = slot.coins;
+                }
+                manual.State.coinRateLevel = 0; // opened later at a lower rate -> pays the lower rate
+                Check("chest: a coin slot pays 1.5 h of current income (Lv 3 = 195, manual = auto; Lv 0 when opened = 150)",
+                    Math.Abs(paid - 195) < 1e-9 && Math.Abs(auto.ChestCoinReward - 195) < 1e-9 && Math.Abs(manual.ChestCoinReward - 150) < 1e-9
+                    && Math.Abs(manual.ChestDiscoveryHours - auto.ChestDiscoveryHours) < 1e-9,
+                    $"paid {paid}, auto {auto.ChestCoinReward}, Lv 0 {manual.ChestCoinReward}");
+            }
             var r0 = RollChests(cfg, clock, 0, 1500);
             var r12 = RollChests(cfg, clock, 12, 1500);
             Check("chest: luck 0 rolls about 70% coins / 25% cards / 5% packs (4,500 slots)",
@@ -575,7 +594,7 @@ namespace RayneoIdle.Game
                 $"coins {core.State.coins:F0} (+15 from 3 trash) vs {core.NextUpgradeCost(Idle.UpgradeKind.CoinRate):F0}");
         }
 
-        /// <summary>Opens n chests at a luck level on a standalone core; returns coin / card / pack slot shares in %, w = 1 if every coin slot paid chestCoinReward.</summary>
+        /// <summary>Opens n chests at a luck level on a standalone core; returns coin / card / pack slot shares in %, w = 1 if every coin slot paid 150 (1.5 h of 100/h at coin rate 0).</summary>
         private static Vector4 RollChests(Idle.IdleConfig cfg, Idle.IGameClock clock, int luck, int n)
         {
             var core = new Idle.IdleCore(cfg, new Idle.IdleState { luckLevel = luck }, clock);
@@ -588,7 +607,7 @@ namespace RayneoIdle.Game
                 var r = cards.OpenChest();
                 foreach (var slot in r.slots)
                 {
-                    if (slot.kind == Cards.ChestSlotKind.Coins) { coins++; coinValueOk &= Math.Abs(slot.coins - cfg.chestCoinReward) < 1e-9; }
+                    if (slot.kind == Cards.ChestSlotKind.Coins) { coins++; coinValueOk &= Math.Abs(slot.coins - core.ChestCoinReward) < 1e-9 && Math.Abs(slot.coins - 150) < 1e-9; }
                     else if (slot.kind == Cards.ChestSlotKind.Card) card++;
                     else pack++;
                 }
