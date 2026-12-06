@@ -29,6 +29,10 @@ namespace RayneoIdle.UI
     /// - A target picks the reticle if its aim box/radius contains it; the nearest one wins.
     /// - Upgrade boxes of the map's right sidebar (P3-W2, UpgradeSidebar) are targets too: tap = buy one level.
     ///   Looking at the sidebar column counts as map view as well.
+    /// - Manual exploration (P3-W5): while the Player waits for a trip (IdleCore.CanStartTrip), free chest areas show a
+    ///   steady "?" and are targets: tap = send the Player there (IslandMap.TryStartTrip). A tap on empty land picks
+    ///   the nearest free area. The one-time "Auto" box (AutoExploreButton) is a target too: tap = buy auto exploration.
+    ///   Onboarding hook: TreasureMapView.GuidedExploreArea + OnGuidedExploreTap.
     /// Replaces the old chest focus (swipe) + tap on the map: TreasureMapView.ChestInputEnabled is switched off.
     /// Log tag [MapAim].
     /// </summary>
@@ -54,7 +58,14 @@ namespace RayneoIdle.UI
         [Tooltip("Extra texels around a chest's art that still count as aiming at it.")]
         [SerializeField] private float chestAimMargin = 3f;
 
-        private enum Kind { None, Chest, Trash, Upgrade }
+        private enum Kind { None, Chest, Trash, Upgrade, Explore, Auto }
+
+        /// <summary>
+        /// Onboarding hook (P3-W4 "Tap to explore"): fired with the area when the player taps the map's
+        /// GuidedExploreArea. Nothing else happens on that tap (no trip starts), so the onboarding can run its own
+        /// tutorial search.
+        /// </summary>
+        public event Action<int> OnGuidedExploreTap;
 
         private struct Target
         {
@@ -65,12 +76,15 @@ namespace RayneoIdle.UI
             public Rect box;                     // highlight box, texels
             public bool Same(Target o) => kind == o.kind && area == o.area && trash == o.trash && upgrade == o.upgrade;
             public string Name => kind == Kind.Chest ? $"chest {area}" : kind == Kind.Trash ? $"trash x{trash.trash}"
-                : kind == Kind.Upgrade ? $"upgrade {upgrade}" : "empty";
+                : kind == Kind.Upgrade ? $"upgrade {upgrade}" : kind == Kind.Explore ? $"explore area {area}"
+                : kind == Kind.Auto ? "auto explore" : "empty";
         }
 
         private TreasureMapView map;
         private TrashView trash;
         private UpgradeSidebar sidebar; // P3-W2: upgrade boxes right of the map (aim + tap buys one level)
+        private AutoExploreButton autoBox; // P3-W5: one-time auto exploration box (aim + tap buys it)
+        private Vector2 aimTexel, touchTexel; // reticle position (map texels): now / at finger-down
         private MainHud hud;
         private Color resultColor = Palette.Accent;
         private PanelHost panels;
@@ -223,6 +237,7 @@ namespace RayneoIdle.UI
             Vector2 texel = ((Vector2)mapRt.InverseTransformPoint(ray.GetPoint(dist)) - mapRt.rect.min) / TreasureMapView.TexelPx;
             reticle.enabled = true;
             reticle.rectTransform.anchoredPosition = texel * TreasureMapView.TexelPx;
+            aimTexel = texel;
 
             Target best = default;
             float bestD = float.MaxValue;
@@ -251,6 +266,21 @@ namespace RayneoIdle.UI
             var up = sidebar != null ? sidebar.Pick(texel) : null;
             if (up.HasValue)
                 best = new Target { kind = Kind.Upgrade, upgrade = up.Value, box = UpgradeSidebar.BoxRectTexels(up.Value) };
+            // P3-W5 manual exploration: a free chest area offered for a trip (steady "?") is a target when nothing
+            // else is under the reticle (trash keeps clear of the areas; areas offered here hold no chest).
+            if (best.kind == Kind.None)
+            {
+                for (int i = 0; i < spots.Count; i++)
+                {
+                    if (!map.IsExploreTarget(i)) continue;
+                    var r = map.AreaRectTexels(i);
+                    if (r.Contains(texel)) { best = new Target { kind = Kind.Explore, area = i, box = r }; break; }
+                }
+            }
+            // P3-W5: the one-time Auto box in the top-left sea corner (never overlaps land targets).
+            if (autoBox == null) autoBox = map.GetComponent<AutoExploreButton>();
+            if (autoBox != null && autoBox.Pick(texel))
+                best = new Target { kind = Kind.Auto, box = AutoExploreButton.BoxTexels };
             SetHover(best);
         }
 
@@ -282,6 +312,7 @@ namespace RayneoIdle.UI
             touchValid = true;
             touchInAim = aimMode;
             touchTarget = aimMode ? hover : default;
+            touchTexel = aimTexel;
             touchTime = Time.unscaledTime;
         }
 
@@ -310,12 +341,14 @@ namespace RayneoIdle.UI
         private void HandleTap()
         {
             Target t;
+            Vector2 texel;
             if (touchValid && Time.unscaledTime - touchTime <= touchSnapshotMaxAge)
             {
                 if (!touchInAim) { touchValid = false; return; }
                 t = touchTarget;
+                texel = touchTexel;
             }
-            else t = hover;
+            else { t = hover; texel = aimTexel; }
             touchValid = false;
 
             switch (t.kind)
@@ -348,10 +381,67 @@ namespace RayneoIdle.UI
                     resultUntil = Time.unscaledTime + resultSeconds;
                     Debug.Log($"{LogTag} tap upgrade {t.upgrade}: {(bought ? "bought" : "not enough coins")}");
                     break;
+                case Kind.Explore:
+                    // Onboarding hook first: the guided area only reports the tap (P3-W4 runs its tutorial search).
+                    if (map.GuidedExploreArea >= 0)
+                    {
+                        Debug.Log($"{LogTag} tap guided explore area {t.area}");
+                        OnGuidedExploreTap?.Invoke(t.area);
+                        SetHover(default);
+                        break;
+                    }
+                    StartTrip(t.area, "area");
+                    break;
+                case Kind.Auto:
+                    // P3-W5 trigger: tap on the Auto box buys auto exploration (one time) if coins >= its price.
+                    if (autoBox == null || !autoBox.Offered) return;
+                    bool boughtAuto = autoBox.TryBuy(out string autoResult);
+                    if (hud == null) hud = FindObjectOfType<MainHud>();
+                    if (hud != null && autoResult.Length > 0) hud.Toast(autoResult);
+                    ShowResult(autoResult, boughtAuto);
+                    SetHover(default);
+                    Debug.Log($"{LogTag} tap auto explore: {(boughtAuto ? "bought" : "not enough coins")}");
+                    break;
                 default:
+                    // P3-W5: a tap on empty land while the Player waits (manual exploration) sends it to the nearest
+                    // free chest area, so the player does not have to hit the dashed "?" exactly.
+                    if (map.GuidedExploreArea < 0 && session.Core.CanStartTrip && TreasureMapView.IsOnLand(texel, 1f))
+                    {
+                        var p = TreasureMapView.TexelToAreaSpace(texel);
+                        int area = session.Island.NearestFreeArea(p.x, p.y);
+                        if (area >= 0) { StartTrip(area, "empty land, nearest area"); break; }
+                    }
                     Debug.Log($"{LogTag} tap on empty space: nothing");
                     break;
             }
+        }
+
+        /// <summary>
+        /// Manual exploration (P3-W5): send the Player to a free chest area. Success = the search runs there until its
+        /// chest is found; a refusal shows why (all areas full, island full of trash, already exploring).
+        /// </summary>
+        private void StartTrip(int area, string how)
+        {
+            var result = session.Island.TryStartTrip(area);
+            string text;
+            switch (result)
+            {
+                case Idle.IdleCore.TripStart.Started: text = "Explorer heads out"; break;
+                case Idle.IdleCore.TripStart.ChestsFull: text = "Chests full - open one"; break;
+                case Idle.IdleCore.TripStart.TrashFull: text = "Trash full - clear one first"; break;
+                case Idle.IdleCore.TripStart.AlreadyExploring: text = "Already exploring"; break;
+                default: text = ""; break;
+            }
+            if (text.Length > 0) ShowResult(text, result == Idle.IdleCore.TripStart.Started);
+            SetHover(default);
+            Debug.Log($"{LogTag} tap explore ({how}) area {area}: {result}");
+        }
+
+        private void ShowResult(string text, bool good)
+        {
+            resultText = text;
+            resultColor = good ? (Color)Palette.Accent : Palette.Main;
+            resultUntil = Time.unscaledTime + resultSeconds;
         }
 
         /// <summary>
@@ -406,6 +496,13 @@ namespace RayneoIdle.UI
             if (resultText != null) { hint = resultText; color = resultColor; }
             else if (aimMode && hover.kind == Kind.Chest) hint = "Chest  -  tap to open";
             else if (aimMode && hover.kind == Kind.Trash) hint = hover.trash.trash > 1 ? "Trash pile  -  tap to clear" : "Trash  -  tap to clear";
+            else if (aimMode && hover.kind == Kind.Explore) hint = "Explore here  -  tap";
+            else if (aimMode && hover.kind == Kind.Auto)
+            {
+                var core = session.Core;
+                hint = core.CanBuyAutoExplore ? "Auto explore  -  tap to buy"
+                    : $"Auto explore  -  need {UpgradeSidebar.PriceText(core.AutoExploreCost)} coins";
+            }
             else if (aimMode && hover.kind == Kind.Upgrade)
             {
                 var core = session.Core;

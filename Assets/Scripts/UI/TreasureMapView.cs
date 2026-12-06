@@ -145,6 +145,32 @@ namespace RayneoIdle.UI
 
         private int ShownSearchArea => session.Island.State.searchArea >= 0 ? session.Island.State.searchArea : TutorialSearchArea;
 
+        /// <summary>
+        /// Onboarding hook (P3-W4 "Tap to explore"): a chest area shown as a steady "?" invite and offered to the aim
+        /// pointer even before exploring is open. A tap on it fires MapAimController.OnGuidedExploreTap and nothing
+        /// else (the onboarding runs its own tutorial search). -1 = off.
+        /// </summary>
+        public int GuidedExploreArea { get; set; } = -1;
+
+        /// <summary>
+        /// P3-W5: true if an area is offered for a manual trip now (steady "?" outline, aim target): a free area while
+        /// IdleCore.CanStartTrip, or the onboarding's GuidedExploreArea.
+        /// </summary>
+        public bool IsExploreTarget(int area)
+        {
+            if (session == null) return false;
+            if (GuidedExploreArea >= 0) return area == GuidedExploreArea;
+            return session.Island.IsExplorable(area);
+        }
+
+        /// <summary>Chest area rectangle in map texels (aim pointer targets for manual exploration).</summary>
+        public Rect AreaRectTexels(int area) =>
+            session == null || area < 0 || area >= session.Island.Areas.Count ? Rect.zero : AreaTexelRect(session.Island.Areas[area]);
+
+        /// <summary>Map texel -> normalized island coordinates (0..1 inside the chest-area box), for IslandMap.NearestFreeArea.</summary>
+        public static Vector2 TexelToAreaSpace(Vector2 texel) =>
+            new Vector2((texel.x - AreaBox.x) / AreaBox.width, (texel.y - AreaBox.y) / AreaBox.height);
+
         private Transform head;
         private GameSession session;
         private RectTransform canvasRt, mapRt;
@@ -191,6 +217,8 @@ namespace RayneoIdle.UI
             Build();
             // P3-W2: upgrade boxes on the map's right sidebar (built by the component itself, under MapRect).
             if (GetComponent<UpgradeSidebar>() == null) gameObject.AddComponent<UpgradeSidebar>();
+            // P3-W5: one-time "Auto" exploration box in the map's top-left sea corner.
+            if (GetComponent<AutoExploreButton>() == null) gameObject.AddComponent<AutoExploreButton>();
             SetSizePreset(PlayerPrefs.GetInt(SizePrefKey, RecommendedSizePreset));
             Recenter();
 
@@ -388,7 +416,8 @@ namespace RayneoIdle.UI
 
             // Sea waves in the corners.
             var wave = new[] { ".I.I.", "I.I.." };
-            foreach (var w in new[] { new Vector2Int(13, 13), new Vector2Int(116, 12), new Vector2Int(14, 84), new Vector2Int(98, 86) })
+            // Top-left wave sits lower (13, 70): the corner above it holds the "Auto" exploration box (P3-W5).
+            foreach (var w in new[] { new Vector2Int(13, 13), new Vector2Int(116, 12), new Vector2Int(13, 70), new Vector2Int(98, 86) })
                 pc.Sprite(wave, w.x, w.y);
 
             // Compass (top-right): cross + N.
@@ -476,7 +505,10 @@ namespace RayneoIdle.UI
 
             bool blinkOn = Mathf.Repeat(Time.unscaledTime, blinkSeconds * 2) < blinkSeconds;
             int shownArea = ShownSearchArea;
-            for (int i = 0; i < areaOutlines.Count; i++) areaOutlines[i].enabled = i == shownArea && blinkOn;
+            // Searched area: blinking "?". P3-W5 manual exploration: free areas the player can send the Player to
+            // show a steady "?" (trigger: IdleCore.CanStartTrip, or the onboarding's GuidedExploreArea).
+            for (int i = 0; i < areaOutlines.Count; i++)
+                areaOutlines[i].enabled = i == shownArea ? blinkOn : IsExploreTarget(i);
 
             bool showFocus = InView && focusArea >= 0 && focusArea < st.spots.Count && st.spots[focusArea].hasChest;
             focusBrackets.enabled = showFocus;
@@ -575,9 +607,10 @@ namespace RayneoIdle.UI
             float progress = tutorial ? TutorialSearch01 : (float)core.ChestProgress01;
             string text;
             if (tutorial) text = $"Treasure hunt  {Mathf.FloorToInt(progress * 100)}%";
-            else if (!core.State.chestSearchActive) text = "Map ready";
+            else if (!core.State.chestSearchActive) text = GuidedExploreArea >= 0 ? "Tap the ? to explore" : "Map ready";
             else if (core.ChestSlotsFull) text = "Chests full - open one";
             else if (core.TrashBlocksSearch) text = "Trash full - clear one"; // P3-W1: 48 pieces pause exploring
+            else if (!core.SearchRunning) text = "Tap a ? to explore";        // P3-W5: manual, Player waits for a tap
             else text = $"Treasure hunt  {Mathf.FloorToInt(progress * 100)}%";
             if (InView && focusArea >= 0) text = "Tap to open";
 
