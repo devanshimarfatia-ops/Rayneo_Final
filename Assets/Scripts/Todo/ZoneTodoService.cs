@@ -57,6 +57,9 @@ namespace RayneoIdle.Todo
         /// <summary>The voice flow returned without a new todo (cancelled, no network, not understood).</summary>
         public event Action OnVoiceCreateFailed;
 
+        /// <summary>Tests: StartVoiceCreate fails at once (as without network), to test the onboarding fallback.</summary>
+        public bool FailVoiceForTest { get; set; }
+
         private readonly List<ZoneTodo> visible = new List<ZoneTodo>();
         private List<RemoteTodo> unfinished = new List<RemoteTodo>();
         private HashSet<long> voiceSnapshot; // timestamps before startTodo; null = not waiting
@@ -186,6 +189,7 @@ namespace RayneoIdle.Todo
         /// <summary>Opens the system voice-create screen. The new todo is tagged with the zone at this moment.</summary>
         public bool StartVoiceCreate()
         {
+            if (FailVoiceForTest) { OnVoiceCreateFailed?.Invoke(); return false; } // tests: the onboarding fallback (td02)
             var before = SystemTodoClient.GetUnfinished();
             voiceSnapshot = new HashSet<long>();
             foreach (var t in before) voiceSnapshot.Add(t.timestamp);

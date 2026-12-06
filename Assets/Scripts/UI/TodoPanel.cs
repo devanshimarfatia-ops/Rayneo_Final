@@ -21,6 +21,8 @@ namespace RayneoIdle.UI
         private UnityEngine.UI.Text title, emptyText;
         private readonly List<Row> rows = new List<Row>();
         private int focus;   // 0 = "New to-do", 1.. = todos
+        /// <summary>Onboarding / tests: the "New to-do (voice)" row is focused.</summary>
+        public bool NewRowFocused => focus == 0;
         private int scroll;  // first item index shown
 
         private int ItemCount => 1 + (todos != null ? todos.Visible.Count : 0);

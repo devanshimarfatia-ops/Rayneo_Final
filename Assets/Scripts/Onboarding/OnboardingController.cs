@@ -400,8 +400,28 @@ namespace RayneoIdle.Onboarding
             // System asks for it; trigger: the player opens the Collection from the toolbar (the reward window closes
             // with its own tap first). Skipped when the pack was opened in the Collection (it is open already).
             if (!CollectionOpen()) yield return WaitForTool("pk04a", MainHud.ToolId.Collection, CollectionOpen);
-            // The Collection shows a rarity page: gray silhouettes of the cards not found yet.
-            panels.Get<CollectionPanel>()?.ShowPage(0);
+            // Device test 2 (Yaxin 2026-12-06): the Collection opens on its overview (Common / Treasured / Special) and the
+            // player picks a box; a rarity page is never opened for the player. Trigger: a rarity page is shown.
+            // Hints: pack reveal still on screen -> "Tap to continue"; on the overview -> swipe to a box / tap to open;
+            // map in view -> turn back; panel closed -> the Collection icon blinks with the arrow again.
+            var collection = panels.Get<CollectionPanel>();
+            bool OnPage() => CollectionOpen() && collection != null && collection.OnPage;
+            if (!OnPage())
+            {
+                yield return Wait("pk04b", Place.Room, () =>
+                {
+                    hud.PointedTool = CollectionOpen() ? (MainHud.ToolId?)null : MainHud.ToolId.Collection;
+                    return OnPage();
+                }, () =>
+                {
+                    if (!CollectionOpen()) return ToolHint(MainHud.ToolId.Collection);
+                    if (!panels.AnyShown) return SystemLines.Text("hint.lookAhead");
+                    if (!collection.OnOverview) return SystemLines.Text("hint.tap");     // pack reveal -> tap = overview
+                    return collection.OverviewFocusForTest is int f && f >= 0 && f <= 2
+                        ? SystemLines.Text("hint.boxTap") : SystemLines.Text("hint.boxSwipe");
+                });
+                hud.PointedTool = null;
+            }
             yield return null; // PanelHost applies the map-in-view suspension in its next Update
             // Trigger: the map is in view, so the Collection is suspended (hidden). The face waits with a hint until the
             // Player turns back to face forward (or closes the panel), then the silhouettes line plays.
@@ -487,20 +507,38 @@ namespace RayneoIdle.Onboarding
         {
             hud.SetToolVisible(MainHud.ToolId.Todo, true, blink: true);
             todoCreated = todoFinished = voiceFailed = false;
-            ShowLine("td01", Place.Room, modal: false);
-            // The system voice to-do screen opens (startTodo, DEVICE_FINDINGS); our app pauses until it comes back.
-            bool started = !ForceVoiceFailForTest && todos != null && todos.StartVoiceCreate();
-            if (!started) voiceFailed = true;
-            float t0 = Time.unscaledTime;
-            // Trigger: a new to-do came back (OnTodoCreated), or voice failed / no network (OnVoiceCreateFailed), or timeout.
-            yield return Wait("td01", Place.Room, () => todoCreated || voiceFailed || Time.unscaledTime - t0 > voiceTimeoutSeconds);
+            if (todos != null) todos.FailVoiceForTest = ForceVoiceFailForTest;
+            bool TodoOpen() => panels.AnyOpen && panels.Current is TodoPanel;
+            var todoPanel = panels.Get<TodoPanel>();
+            // Device test 2 (Yaxin 2026-12-06): nothing opens by itself. td01 asks (page), then the player moves the toolbar
+            // selection to To-do and taps it (td01a, trigger: the To-do panel is open), then taps the "+ New to-do (voice)" row
+            // (td01b). Only that tap opens the system voice screen (startTodo, DEVICE_FINDINGS); our app pauses meanwhile.
+            yield return Page("td01", Place.Room);
+            if (!TodoOpen()) yield return WaitForTool("td01a", MainHud.ToolId.Todo, TodoOpen);
+            float t0 = -1f; // when the voice screen was started (the timeout counts from there)
+            // Trigger: a new to-do came back (OnTodoCreated), voice failed / no network (OnVoiceCreateFailed), or
+            // voiceTimeoutSeconds after the voice screen was started. Panel closed meanwhile -> the To-do icon is pointed again.
+            yield return Wait("td01b", Place.Room, () =>
+            {
+                if (t0 < 0f && todos != null && todos.WaitingForVoice) t0 = Time.unscaledTime;
+                hud.PointedTool = TodoOpen() ? (MainHud.ToolId?)null : MainHud.ToolId.Todo;
+                return todoCreated || voiceFailed || (t0 >= 0f && Time.unscaledTime - t0 > voiceTimeoutSeconds);
+            }, () =>
+            {
+                if (!TodoOpen()) return ToolHint(MainHud.ToolId.Todo);
+                if (!panels.AnyShown) return SystemLines.Text("hint.lookAhead");
+                return todoPanel != null && todoPanel.NewRowFocused ? SystemLines.Text("hint.todoTap") : SystemLines.Text("hint.todoSwipe");
+            });
+            hud.PointedTool = null;
             if (!todoCreated)
             {
-                // Fallback: pick an existing to-do in the To-do panel (finishing it, or a new voice try, also counts).
-                panels.Open(MainHud.ToolId.Todo);
+                // Fallback (td02): pick an existing to-do in the To-do panel (finishing it, or a new voice try, also counts).
+                // The panel is normally still open; if the player closed it, the To-do icon is pointed until it is open again.
+                if (!TodoOpen()) yield return WaitForTool("td02", MainHud.ToolId.Todo, TodoOpen);
                 yield return Wait("td02", Place.Room, () => todoCreated || todoFinished || !panels.AnyOpen);
-                if (panels.AnyOpen && panels.Current is TodoPanel) panels.Current.Close();
             }
+            // The new (or picked) to-do shows at the upper left: the To-do panel closes so the HUD row is visible.
+            if (TodoOpen()) panels.Current.Close();
             hud.SetClockVisible(true);                // the clock and the zone's to-dos appear at the upper left
             hud.SetZoneTodosVisible(true);
             yield return Page("td03", Place.Room);

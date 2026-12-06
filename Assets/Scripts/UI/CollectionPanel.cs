@@ -316,6 +316,13 @@ namespace RayneoIdle.UI
         /// <summary>For tests / snapshots: show a rarity page.</summary>
         public void ShowPageForTest(int rarity) => ShowPage(rarity);
 
+        /// <summary>Onboarding / tests: the overview (three rarity boxes) is shown.</summary>
+        public bool OnOverview => view == View.Overview;
+        /// <summary>Onboarding / tests: a rarity page (6x3 grid) is shown.</summary>
+        public bool OnPage => view == View.Page;
+        /// <summary>Onboarding / tests: the overview box focused (0..2 = Common / Treasured / Special, 3.. = pack row; -1 = not on the overview).</summary>
+        public int OverviewFocusForTest => view == View.Overview ? overviewFocus : -1;
+
         /// <summary>For tests: the card focused on a rarity page (-1 = not on a page).</summary>
         public int PageFocusForTest => view == View.Page ? pageFocusIndex : -1;
 

@@ -247,10 +247,19 @@ namespace RayneoIdle.Onboarding
             Shot("ob_16b_open_collection_arrow");
             yield return Send(GameAction.Confirm);   // the toolbar opens the Collection
             yield return Frames(2);
-            Check("tap on the icon opens the Collection -> \"The gray silhouettes\" on a rarity page", host.Current is CollectionPanel
-                && host.AnyShown && ob.CurrentLineId == "pk05" && hud.PointedTool == null, $"{ob.CurrentLineId}");
-            Shot("ob_17_collection_silhouettes");
             var collection = host.Get<CollectionPanel>();
+            // Device test 2: the Collection opens on its overview (three boxes) and the player picks one.
+            Check("tap on the icon opens the Collection on its overview (no rarity page): \"Pick one\", \"Tap to open\"",
+                host.Current is CollectionPanel && host.AnyShown && collection.OnOverview && !collection.OnPage
+                && ob.CurrentLineId == "pk04b" && hud.PointedTool == null && sys.CurrentHint == "Tap to open",
+                $"{ob.CurrentLineId} overview {collection.OnOverview} '{sys.CurrentHint}'");
+            Shot("ob_16c_collection_overview_pick");
+            yield return Send(GameAction.Next);      // focus Treasured
+            yield return Send(GameAction.Confirm);   // the player opens that box
+            yield return Frames(2);
+            Check("tap on a box opens its rarity page -> \"The gray silhouettes\"", collection.OnPage && ob.CurrentLineId == "pk05",
+                $"{ob.CurrentLineId} page {collection.OnPage}");
+            Shot("ob_17_collection_silhouettes");
             int focusBefore = collection.PageFocusForTest;
             yield return Send(GameAction.Next);
             yield return Send(GameAction.Next);
@@ -331,9 +340,31 @@ namespace RayneoIdle.Onboarding
             yield return Frames(3);
 
             // ---- To-do (Editor: the voice screen returns a to-do at once) ----
-            Check("to-do: the To-do icon joins, the voice to-do came back: \"Got it!\", clock + to-dos appear",
-                ob.Section == OnboardingSection.Todo && ob.CurrentLineId == "td03" && hud.IsToolVisible(MainHud.ToolId.Todo)
-                && hud.ClockVisible && hud.ZoneTodosVisible && !host.AnyOpen, $"{ob.Section} {ob.CurrentLineId}");
+            var todoSvc = FindObjectOfType<RayneoIdle.Todo.ZoneTodoService>();
+            // Device test 2: nothing opens by itself; the player opens To-do from the toolbar and taps the add row.
+            Check("to-do: \"Tell me one thing\" is a page, the To-do icon joins, no panel and no voice screen yet",
+                ob.Section == OnboardingSection.Todo && ob.CurrentLineId == "td01" && ob.IsPage && hud.IsToolVisible(MainHud.ToolId.Todo)
+                && !host.AnyOpen && !todoSvc.WaitingForVoice, $"{ob.Section} {ob.CurrentLineId}");
+            yield return Page("td01a");
+            Check("\"Open To-do\": the icon is pointed, nothing opens", !host.AnyOpen && hud.PointedTool == MainHud.ToolId.Todo
+                && (hud.FocusedTool == MainHud.ToolId.Todo ? sys.CurrentHint == "Tap to open" : sys.CurrentHint == "Swipe to " + hud.ToolLabel(MainHud.ToolId.Todo)),
+                $"{hud.FocusedTool} '{sys.CurrentHint}'");
+            for (int i = 0; i < 6 && hud.FocusedTool != MainHud.ToolId.Todo; i++) yield return Send(GameAction.Next);
+            for (int i = 0; i < 6 && hud.FocusedTool != MainHud.ToolId.Todo; i++) yield return Send(GameAction.Prev);
+            Check("swiped to To-do: \"Tap to open\"", hud.FocusedTool == MainHud.ToolId.Todo && sys.CurrentHint == "Tap to open", $"'{sys.CurrentHint}'");
+            Shot("ob_22d_open_todo_arrow");
+            int todosBefore = todoSvc.Visible.Count;
+            yield return Send(GameAction.Confirm);   // the toolbar opens To-do
+            yield return Frames(2);
+            Check("To-do open on the add row: \"Tap New to-do\", \"Tap to add\", voice not started",
+                host.Current is TodoPanel && host.AnyShown && ob.CurrentLineId == "td01b" && sys.CurrentHint == "Tap to add"
+                && todoSvc.Visible.Count == todosBefore, $"{ob.CurrentLineId} '{sys.CurrentHint}' todos {todoSvc.Visible.Count}");
+            Shot("ob_22e_todo_add_row");
+            yield return Send(GameAction.Confirm);   // the player taps "+ New to-do (voice)" -> voice screen (Editor fake)
+            yield return Frames(3);
+            Check("tap on the add row: the voice to-do came back: \"Got it!\", panel closed, clock + to-dos appear",
+                ob.CurrentLineId == "td03" && hud.ClockVisible && hud.ZoneTodosVisible && !host.AnyOpen,
+                $"{ob.Section} {ob.CurrentLineId}");
             yield return new WaitForSecondsRealtime(1.3f); // new toolbar icons blink for 1.2 s
             Shot("ob_23_todo_got_it");
             yield return Page("td04");

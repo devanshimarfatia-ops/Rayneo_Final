@@ -73,7 +73,10 @@ namespace RayneoIdle.Onboarding
             // Device test 1 (Yaxin 2026-12-06): the Collection is not opened for the player; the System asks for it.
             L("pk04a", SystemFace.Happy, "Let's take a look. Open the Collection in the toolbar below.",
                 "Waits until the player opens the Collection from the toolbar (icon blinks, arrow above it)"),
-            L("pk05", SystemFace.Neutral, "The gray silhouettes show what you haven't found yet.", "The Collection opens"),
+            // Device test 2 (Yaxin 2026-12-06): the Collection opens on its overview; the player picks a box.
+            L("pk04b", SystemFace.Neutral, "Records come in three kinds. Pick one to look inside.",
+                "Waits on the overview (Common / Treasured / Special) until the player opens a rarity page"),
+            L("pk05", SystemFace.Neutral, "The gray silhouettes show what you haven't found yet.", "On the rarity page the player opened"),
             L("pk06", SystemFace.Neutral, "Double-tap to go back."),
 
             // ---- First upgrade ----
@@ -100,7 +103,12 @@ namespace RayneoIdle.Onboarding
             L("wz08", SystemFace.Neutral, "Double-tap to go back.", "Waits until the Anchors panel is closed"),
 
             // ---- To-do ----
-            L("td01", SystemFace.Neutral, "Tell me one thing you want to get done here today.", "The system voice to-do screen opens"),
+            L("td01", SystemFace.Neutral, "Tell me one thing you want to get done here today.", "Page; nothing opens yet"),
+            // Device test 2 (Yaxin 2026-12-06): the player opens To-do and taps the add row; only then does voice start.
+            L("td01a", SystemFace.Neutral, "Open To-do in the toolbar below.",
+                "Waits until the player opens To-do from the toolbar (icon blinks, arrow above it)"),
+            L("td01b", SystemFace.Happy, "Tap New to-do and say it.",
+                "Waits until a to-do comes back from the system voice screen (opened by the player's tap)"),
             L("td02", SystemFace.Worried, "Sorry, I didn't catch that. Pick one of your existing to-dos instead.", "Only without network or when voice fails"),
             L("td03", SystemFace.Happy, "Got it!", "The clock and the to-do appear at the upper left"),
             L("td04", SystemFace.Happy, "When you finish it, tap it. The island earns coins too."),
@@ -138,6 +146,10 @@ namespace RayneoIdle.Onboarding
             L("hint.toolTap", SystemFace.Neutral, "Tap to open"),
             L("hint.backAgain", SystemFace.Neutral, "Double-tap again"),
             L("hint.closePanel", SystemFace.Neutral, "Double-tap to close"),
+            L("hint.boxSwipe", SystemFace.Neutral, "Swipe to a box"),
+            L("hint.boxTap", SystemFace.Neutral, "Tap to open"),
+            L("hint.todoSwipe", SystemFace.Neutral, "Swipe to New to-do"),
+            L("hint.todoTap", SystemFace.Neutral, "Tap to add"),
         };
 
         private static Dictionary<string, SystemLine> byId;
