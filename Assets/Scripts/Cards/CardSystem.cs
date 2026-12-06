@@ -16,6 +16,10 @@ namespace RayneoIdle.Cards
     /// - Duplicate: converted to coins by rarity (duplicateCoins*); the copy is still counted.
     /// - Pack: packSize draws. Packs from chests are stored and opened later with OpenPack().
     /// - Tutorial chest: fixed tutorialChestCoins + 1 random Common + 1 pack.
+    /// - Tutorial pack (P3-W4, P3-D3): the pack from the tutorial chest is fixed: 4 new cards (TutorialPackNewRarities)
+    ///   and, last, 1 duplicate of the tutorial chest's card, which turns into coins (chest 500 + duplicate 50 + 3 trash
+    ///   15 >= the 500 of coin rate level 1). Trigger: State.tutorialPackPending (set by OpenTutorialChest, saved),
+    ///   consumed by the next OpenPack, wherever it is opened (reward window or Collection).
     /// </summary>
     public class CardSystem
     {
@@ -80,10 +84,13 @@ namespace RayneoIdle.Cards
             result.slots.Add(coinSlot);
 
             var cardSlot = new ChestSlotReward { kind = ChestSlotKind.Card };
-            cardSlot.cards.Add(DrawOfRarity(CardRarity.Common, preferUnowned: true));
+            var card = DrawOfRarity(CardRarity.Common, preferUnowned: true);
+            cardSlot.cards.Add(card);
             result.slots.Add(cardSlot);
 
             result.slots.Add(ApplySlot(ChestSlotKind.Pack));
+            State.tutorialPackPending = true;   // the pack just won is the fixed tutorial pack
+            State.tutorialChestCard = card.cardIndex;
 
             OnChestOpened?.Invoke(result);
             return result;
@@ -129,9 +136,38 @@ namespace RayneoIdle.Cards
             State.unopenedPacks--;
             OnPacksChanged?.Invoke(State.unopenedPacks);
 
-            var cards = new List<CardDrawResult>();
-            for (int i = 0; i < Config.packSize; i++) cards.Add(DrawCard());
+            List<CardDrawResult> cards;
+            if (State.tutorialPackPending) cards = DrawTutorialPack();
+            else
+            {
+                cards = new List<CardDrawResult>();
+                for (int i = 0; i < Config.packSize; i++) cards.Add(DrawCard());
+            }
             OnPackOpened?.Invoke(cards);
+            return cards;
+        }
+
+        /// <summary>
+        /// Rarities of the tutorial pack's new cards (P3-D3: "4 new cards"): three Common and one Treasured, so the archive
+        /// shows two rarities filling up. Each draw prefers a card the player does not own yet.
+        /// </summary>
+        public static readonly CardRarity[] TutorialPackNewRarities =
+            { CardRarity.Common, CardRarity.Common, CardRarity.Treasured, CardRarity.Common };
+
+        /// <summary>The fixed tutorial pack: 4 new cards, then 1 duplicate of the tutorial chest's card (it turns into coins).</summary>
+        private List<CardDrawResult> DrawTutorialPack()
+        {
+            State.tutorialPackPending = false;
+            var cards = new List<CardDrawResult>();
+            foreach (var rarity in TutorialPackNewRarities) cards.Add(DrawOfRarity(rarity, preferUnowned: true));
+            // Duplicate: the tutorial chest's card (fallback: any owned card; nothing owned: a normal draw).
+            int dup = State.tutorialChestCard;
+            if (dup < 0 || !State.Owns(dup))
+            {
+                dup = -1;
+                for (int i = 0; i < State.ownedCounts.Length; i++) if (State.Owns(i)) { dup = i; break; }
+            }
+            cards.Add(dup >= 0 ? Grant(dup, fromPity: false) : DrawCard());
             return cards;
         }
 

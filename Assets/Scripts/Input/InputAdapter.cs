@@ -81,6 +81,12 @@ namespace RayneoIdle.GameInput
 
         public void Pop(IGameInputHandler handler) => stack.Remove(handler);
 
+        /// <summary>
+        /// Overlay handler (P3-W4 System onboarding): gets every action BEFORE the stack, whatever pushed itself later
+        /// (map pointer, panels). Returns false to let the action go on down the stack. One overlay at a time; null clears.
+        /// </summary>
+        public IGameInputHandler Overlay { get; set; }
+
         /// <summary>Inject an action (tests, on-screen debug buttons).</summary>
         public void Send(GameAction action) => pending.Enqueue(action);
 
@@ -159,6 +165,7 @@ namespace RayneoIdle.GameInput
         {
             if (logActions) Debug.Log($"{LogTag} {action}");
             OnAnyAction?.Invoke(action);
+            if (Overlay != null && Overlay.HandleAction(action)) return;
             for (int i = stack.Count - 1; i >= 0; i--)
             {
                 if (i >= stack.Count) continue; // a handler popped others while handling

@@ -43,6 +43,7 @@ namespace RayneoIdle.Save
         /// v2 -> v3 (P3-W5 manual + auto exploration): auto exploration is owned if the chest search was already on.
         /// v3 -> v4 (P3-W6 buildings and ages): Wilderness Age, three empty plots.
         /// v4 -> v5 (P3-W7 pets pick up trash): every pet already bought gets level 1 in data.pets.
+        /// v5 -> v6 (P3-W4 System-led onboarding): finished stays finished; unfinished restarts the new flow.
         /// </summary>
         public static void Migrate(SaveData data)
         {
@@ -96,6 +97,16 @@ namespace RayneoIdle.Save
                         data.pets.pets.Add(new Profile.PetLevel { id = id, level = 1 });
                 }
                 Debug.Log($"{LogTag} migrate -> v5: {data.pets.pets.Count} owned pet(s) at level 1");
+            }
+            if (data.version < 6)
+            {
+                // P3-W4: the old W11 onboarding (anchor -> to-do -> map) is replaced by the System-led one with other step
+                // numbers. A finished onboarding stays finished. A save from before any onboarding (search already on)
+                // counts as finished, as the old controller did. An unfinished one restarts the new flow from the opening
+                // (its resume guards skip what the save already has, e.g. an opened tutorial chest).
+                if (!data.onboardingDone && data.idle.chestSearchActive) data.onboardingDone = true;
+                if (!data.onboardingDone) { data.onboardingStep = 0; data.onboardingSeen = false; data.onboardingTrashCleared = 0; }
+                Debug.Log($"{LogTag} migrate -> v6: onboarding {(data.onboardingDone ? "finished, kept" : "restarts with the System")}");
             }
             foreach (var p in data.pets.pets) if (p != null) p.level = Math.Max(1, p.level);
             data.pets.pets.RemoveAll(p => p == null || string.IsNullOrEmpty(p.id));

@@ -1,88 +1,118 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using RayneoIdle.Game;
 using RayneoIdle.GameInput;
+using RayneoIdle.Idle;
 using RayneoIdle.Todo;
 using RayneoIdle.UI;
 using RayneoIdle.Zones;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace RayneoIdle.Onboarding
 {
-    /// <summary>Onboarding steps (MVP 9.2 demo steps 1-10). Saved as int: never reorder, only append.</summary>
-    public enum OnboardingStep
+    /// <summary>
+    /// Sections of the System-led onboarding (GDD 9.5 order, Prototype 3 Scope P3-W4 / P3.8). Saved as int in
+    /// SaveData.onboardingStep: never reorder, only append. A resume starts again at the start of the saved section.
+    /// </summary>
+    public enum OnboardingSection
     {
-        Welcome = 0,          // demo step 1: intro card
-        Tap = 1,              // step 2: one hint card per gesture
-        Swipe = 2,
-        DoubleTap = 3,
-        SetAnchor = 4,        // step 3: Anchors panel, slot 1: place + name
-        Todo = 5,             // steps 4-5: open To-do, create by voice or finish an existing todo (D5)
-        Toolbar = 6,          // step 6
-        TurnToMap = 7,        // step 7
-        TutorialSearch = 8,   // step 7: fixed delay, progress bar fills
-        OpenChest = 9,        // step 8: reward window
-        OpenCollection = 10,  // step 10: open the Collection from the tool bar (after the pack)
-        OpenPack = 11,        // step 9: open the pack in the chest reward window (or in the Collection)
-        BrowseCollection = 12,// step 10: look at the cards, close the Collection
-        Done = 13,
+        Opening = 0,     // P3.8 lines 1-14: subtitles, frame, head turn to the map, map draws itself, Player sits up, 48 trash
+        ClearTrash = 1,  // line 15 + "Clear trash": the Player clears 3 pieces (coins appear), a "?" area appears
+        Explore = 2,     // "Tap to explore": tap the "?" area, the tutorial search fills the progress bar
+        Chest = 3,       // the tutorial chest drops; cat face; open it
+        Pack = 4,        // open the fixed tutorial pack (4 new + 1 duplicate); Collection icon; silhouettes; double tap back
+        Upgrade = 5,     // sidebar appears, buy coin rate level 1; Buildings box + the idea of ages
+        WorkZone = 6,    // exploring opens; back to the room; Anchors icon; name + place the first work zone
+        Todo = 7,        // To-do icon; voice to-do (system startTodo) or pick an existing one; clock + to-dos appear
+        Toolbar = 8,     // Profile + Settings icons; swipe through the toolbar
+        Pomodoro = 9,    // Pomodoro icon and its rules
+        End = 10,        // last lines; the frame folds away; the full HUD is in place
+        Done = 11,
     }
 
     /// <summary>
-    /// W11 onboarding. Runs once per save (SaveData.onboardingDone), after the Start screen.
-    /// Visuals (device test 3): an intro card, then each step shows a framed hint marked "TUTORIAL k/12"
-    /// in the bottom hint zone, plus a blinking arrow over the toolbar icon to use; an end card closes it.
-    /// Each step advances on the gesture / event it teaches (see Update / event handlers).
-    /// Skip: double tap while no panel is open shows "Skip tutorial?"; tap confirms. A skipped onboarding
-    /// leaves the tutorial chest on the map (not auto-granted, MVP 9.2 step 8).
-    /// The step is saved on every change, so a kill mid-onboarding resumes at the same step.
+    /// P3-W4 System-led onboarding (replaces the W11 controller and the Prototype 2 trash step). The System (a pixel face in
+    /// a square frame, SystemLineView) leads every step with one line per page from the line table (SystemLines).
+    ///
+    /// Flow: one coroutine per section (Run / Section*). Two kinds of pages:
+    /// - Page: a tap turns the page (the controller is the InputAdapter overlay, so the tap never reaches the map / HUD).
+    /// - Wait: the line stays up while the player does the thing it asks for (taps go to the game as usual); the page
+    ///   ends when its trigger fires (each trigger is commented where it is used).
+    /// Where the System sits (Update): a panel shown = Bottom; a map step = MapTop while the map is in view, else
+    /// RightEdge with a blinking arrow (the frame leads the head turn); a room step = Center; the first line = TextOnly.
+    ///
+    /// HUD step by step (P3-D2): ApplyBaseReveal sets what earlier sections already showed (also after a resume), the
+    /// sections add parts at their line: coins with the first cleared piece, the progress bar with the tutorial search
+    /// (TreasureMapView shows it), Collection after the pack, sidebar with the first upgrade, Buildings box with the ages
+    /// line, Anchors, To-do, clock + to-dos, Profile + Settings, Pomodoro. The Auto exploration box appears at the end.
+    ///
+    /// Skip and resume (P3-D7): with no panel open, a double tap shows "Skip tutorial?"; a tap confirms (everything
+    /// appears, exploring opens, an unopened tutorial chest stays on the map), any other gesture cancels. With a panel
+    /// open the double tap only closes the panel. The section is saved when it starts; a relaunch mid-onboarding shows
+    /// the welcome-back line and replays that section (guards skip what the save already has).
+    /// Starts after Start on the launch screen. Log tag [Onboarding].
     /// </summary>
-    [DefaultExecutionOrder(60)] // after MainHud / PanelHost / TreasureMapView built their UI
+    [DefaultExecutionOrder(80)] // after MainHud / PanelHost / TreasureMapView / MapAimController built their UI
     public class OnboardingController : MonoBehaviour, IGameInputHandler
     {
         private const string LogTag = "[Onboarding]";
 
-        [Tooltip("Hint card y (canvas px from the bottom) while the toolbar is visible.")]
-        [SerializeField] private float hintAboveToolbarY = 152f; // above the pointer arrow (112..132) and progress row
-        [Tooltip("Seconds the end card stays if not tapped away.")]
-        [SerializeField] private float endCardSeconds = 6f;
+        [Header("Tuning")]
+        [Tooltip("Seconds the map takes to draw itself once it is in view (P3.8 line 4).")]
+        [SerializeField] private float mapDrawSeconds = 2.4f;
+        [Tooltip("Pieces of trash the Player clears in the tutorial (P3-D4, GDD 9.5).")]
+        [SerializeField] private int tutorialTrash = 3;
+        [Tooltip("Seconds the free chest areas blink at \"There are more chests buried down there\".")]
+        [SerializeField] private float areasBlinkSeconds = 1.6f;
+        [Tooltip("Seconds the Buildings box blinks when it appears (\"blinks once\").")]
+        [SerializeField] private float buildingsBlinkSeconds = 1.2f;
+        [Tooltip("Real seconds to wait for the system voice to-do screen to come back before the fallback line.")]
+        [SerializeField] private float voiceTimeoutSeconds = 90f;
 
-        /// <summary>Steps in the order the player meets them (for "TUTORIAL k/12").</summary>
-        private static readonly OnboardingStep[] Flow =
-        {
-            // DoubleTap is no longer its own step (Yaxin 2026-11-22: nothing to go back from yet); it is taught inside
-            // SetAnchor, where double tap really leaves the slot and closes the panel.
-            OnboardingStep.Tap, OnboardingStep.Swipe, OnboardingStep.SetAnchor,
-            OnboardingStep.Todo, OnboardingStep.Toolbar, OnboardingStep.TurnToMap, OnboardingStep.TutorialSearch,
-            OnboardingStep.OpenChest, OnboardingStep.OpenPack, OnboardingStep.OpenCollection, OnboardingStep.BrowseCollection,
-        };
+        /// <summary>Where a page belongs: the room (center of view), the island map, or subtitles only (first line).</summary>
+        public enum Place { Room, Map, Text }
 
-        private const string IntroText =
-            "Welcome, explorer!\n\nFinish your real tasks,\nand your little explorer\nhunts for treasure on the island.";
-        private const string EndText =
-            "Tutorial complete!\n\nYour explorer is out treasure hunting.\nHave a great day!";
-
-        public OnboardingStep Step { get; private set; } = OnboardingStep.Done;
-        public bool Active => Step != OnboardingStep.Done;
-        public string CurrentHint => skipPrompt ? hint.text : cardShown ? cardText.text : hint != null ? hint.text : "";
-        public bool CardShown => cardShown;
-
-        private bool RewardsOpen => panels != null && panels.AnyOpen && panels.Current is RewardWindow;
+        // ---- state readable by tests ----
+        public OnboardingSection Section { get; private set; } = OnboardingSection.Done;
+        public bool Active => Section != OnboardingSection.Done;
+        /// <summary>Id of the line shown now ("" = none). Skip prompt = "sk01".</summary>
+        public string CurrentLineId { get; private set; } = "";
+        /// <summary>The page now waits for a tap (false = waits for an action in the game).</summary>
+        public bool IsPage { get; private set; }
+        public bool SkipPromptShown => skipPrompt;
+        public bool ResumedWithWelcome { get; private set; }
+        public SystemLineView SystemView => sys;
+        /// <summary>Test hook: the voice to-do fails at once (no network on the glasses), to check the fallback line.</summary>
+        public bool ForceVoiceFailForTest { get; set; }
+        public OnboardingMapFx Fx => fx;
+        /// <summary>The tutorial area the "?" invites to (tests).</summary>
+        public int GuidedArea { get; private set; } = -1;
 
         private GameSession session;
         private MainHud hud;
         private PanelHost panels;
         private TreasureMapView map;
+        private MapAimController aim;
+        private TrashView trashView;
+        private UpgradeSidebar sidebar;
+        private BuildingsBox buildingsBox;
+        private AutoExploreButton autoBox;
         private ZoneTodoService todos;
-        private Text hint, tag, cardText, cardHint;
-        private RawImage hintFrame, pointer, cardFrame;
-        private bool pushed, skipPrompt, todoCreated, sawAnchorPanel, cardShown, gateOpen;
-        private float searchStart, cardHideAt;
-        /// <summary>Swipe step: time of the first swipe (-1 = none). The toolbar focus moves; the step ends after this delay.</summary>
-        private float swipeAt = -1f;
-        [Tooltip("Seconds the swipe feedback (toolbar focus moving) stays before the next step.")]
-        [SerializeField] private float swipeFeedbackSeconds = 1.2f;
-        private int searchArea = -1;
+        private SystemLineView sys;
+        private OnboardingMapFx fx;
+
+        private Coroutine flow;
+        private bool gateOpen, skipPrompt, tapped;
+        private Place place = Place.Room;
+        private SystemLine shownLine;
+        private string shownHint = "";
+        // Event flags (set by subscriptions, read by Wait triggers)
+        private int guidedTapped = -1;
+        private bool packOpened, todoCreated, todoFinished, voiceFailed, placeTapped, toolbarSwiped;
+
+        // ================================================================ setup
 
         private void Start()
         {
@@ -90,29 +120,54 @@ namespace RayneoIdle.Onboarding
             hud = FindObjectOfType<MainHud>();
             panels = FindObjectOfType<PanelHost>();
             map = FindObjectOfType<TreasureMapView>();
+            aim = FindObjectOfType<MapAimController>();
             todos = FindObjectOfType<ZoneTodoService>();
-            if (session == null || hud == null || hud.PanelParent == null || InputAdapter.Instance == null)
+            if (session == null || hud == null || panels == null || panels.SystemLine == null || map == null || InputAdapter.Instance == null)
             {
-                Debug.LogError($"{LogTag} needs GameSession, MainHud and InputAdapter");
+                Debug.LogError($"{LogTag} needs GameSession, MainHud, PanelHost (System line), TreasureMapView and InputAdapter");
                 enabled = false;
                 return;
             }
-            BuildUi(hud.PanelParent);
+            sys = panels.SystemLine;
+            trashView = map.GetComponent<TrashView>();
+            sidebar = map.GetComponent<UpgradeSidebar>();
+            buildingsBox = map.GetComponent<BuildingsBox>();
+            autoBox = map.GetComponent<AutoExploreButton>();
+            fx = map.GetComponent<OnboardingMapFx>() ?? map.gameObject.AddComponent<OnboardingMapFx>();
+            if (aim == null) Debug.LogWarning($"{LogTag} no MapAimController: trash, explore and upgrade steps cannot be done by aiming");
 
-            // Event triggers
-            InputAdapter.Instance.OnAnyAction += ObserveAction;
-            session.Island.OnChestOpened += (_, r) => { if (r.isTutorial) { session.Data.tutorialChestOpened = true; if (Step == OnboardingStep.OpenChest) Go(OnboardingStep.OpenPack); } };
-            // Trigger: any pack opened (reward window or Collection) while the tutorial asks for it.
-            session.Cards.OnPackOpened += _ => { if (Step == OnboardingStep.OpenPack) Go(OnboardingStep.OpenCollection); };
+            // ---- event triggers ----
+            // Trigger: the Player cleared a piece (errand arrived) during "clear 3 pieces" -> count it (saved, kept on resume).
+            session.Trash.OnCleared += (slot, by) =>
+            {
+                if (by != TrashClearer.Player || Section != OnboardingSection.ClearTrash) return;
+                session.Data.onboardingTrashCleared++;
+                session.Save();
+            };
+            // Trigger: tap on the guided "?" area (MapAimController hook) -> the tutorial search starts.
+            if (aim != null) aim.OnGuidedExploreTap += area => guidedTapped = area;
+            // Trigger: the tutorial chest was opened (map tap; PanelHost opens the reward window).
+            session.Island.OnChestOpened += (_, r) => { if (r.isTutorial) { session.Data.tutorialChestOpened = true; session.Save(); } };
+            // Trigger: any pack opened (reward window or Collection).
+            session.Cards.OnPackOpened += _ => packOpened = true;
             if (todos != null)
             {
-                todos.OnTodoCreated += _ => { todoCreated = true; };
-                todos.OnTodoFinished += (_, __) => { if (Step == OnboardingStep.Todo) Go(OnboardingStep.Toolbar); };
+                todos.OnTodoCreated += _ => todoCreated = true;
+                todos.OnTodoFinished += (_, __) => todoFinished = true;
+                todos.OnVoiceCreateFailed += () => voiceFailed = true;
             }
+            var anchors = panels.Get<AnchorPanel>();
+            if (anchors != null) anchors.OnPlaceTapped += (_, __) => placeTapped = true;
+            // Trigger: a swipe while no panel is open during the toolbar step (the HUD moves the focus itself).
+            InputAdapter.Instance.OnAnyAction += a =>
+            {
+                if (Section == OnboardingSection.Toolbar && (a == GameAction.Prev || a == GameAction.Next) && !panels.AnyOpen && !skipPrompt)
+                    toolbarSwiped = true;
+            };
             session.OnStateReplaced += () => { if (gateOpen) BeginFromSave(); }; // Reset / slot switch
 
-            // Trigger: the game (and the tutorial) begins only after Start on the launch screen.
-            var start = panels != null ? panels.StartScreen : null;
+            // Trigger: the game (and the onboarding) begins only after Start on the launch screen.
+            var start = panels.StartScreen;
             if (start != null && !start.Started) start.OnStarted += OpenGate;
             else OpenGate();
         }
@@ -123,360 +178,615 @@ namespace RayneoIdle.Onboarding
             BeginFromSave();
         }
 
-        private void BuildUi(RectTransform parent)
-        {
-            // Framed hint (bottom zone) + "TUTORIAL k/12" tag above its left edge.
-            var f = new PixelCanvas(145, 10);
-            f.Clear();
-            f.RectOutline(0, 0, f.Width, f.Height, Palette.Accent);
-            hintFrame = UiFactory.CreatePixelImage(parent, "Tutorial frame", f.ToTexture(), 4f,
-                new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, hintAboveToolbarY));
-            hint = UiFactory.CreateText(hintFrame.rectTransform, "Tutorial hint", 20, Palette.Accent, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(560, 34));
-            tag = UiFactory.CreateText(hintFrame.rectTransform, "Tutorial tag", 16, Palette.Accent, TextAnchor.LowerLeft,
-                new Vector2(0, 1), new Vector2(0, 0), new Vector2(4, 2), new Vector2(200, 20));
-
-            // Blinking pointer over the toolbar icon to use.
-            pointer = UiFactory.CreatePixelImage(parent, "Tutorial pointer", PixelCanvas.FromSprite(PixelSprites.ArrowDown), 4f,
-                new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero);
-            pointer.enabled = false;
-
-            // Center card: intro and end message.
-            var c = new PixelCanvas(120, 60);
-            c.Clear();
-            c.RectOutline(0, 0, c.Width, c.Height, Palette.Accent);
-            c.RectOutline(1, 1, c.Width - 2, c.Height - 2, Palette.Accent);
-            cardFrame = UiFactory.CreatePixelImage(parent, "Tutorial card", c.ToTexture(), 4f,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 0));
-            cardText = UiFactory.CreateText(cardFrame.rectTransform, "Card text", UiFactory.BodyFont, Palette.Main, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 14), new Vector2(440, 170));
-            cardHint = UiFactory.CreateText(cardFrame.rectTransform, "Card hint", UiFactory.AuxFont, Palette.Accent, TextAnchor.LowerCenter,
-                new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(440, 24));
-            ShowCard(null);
-            SetHintVisible(false);
-        }
-
-        private void ShowCard(string text)
-        {
-            cardShown = text != null;
-            if (hud != null) hud.CardOpen = cardShown;
-            cardFrame.gameObject.SetActive(cardShown);
-            if (!cardShown) return;
-            cardText.text = text;
-            cardHint.text = "Tap to continue";
-        }
-
-        private void SetHintVisible(bool visible)
-        {
-            hintFrame.gameObject.SetActive(visible);
-            if (!visible) pointer.enabled = false;
-        }
-
         private void BeginFromSave()
         {
+            StopFlow();
             var data = session.Data;
-            // Legacy saves from before onboarding existed: the island search already ran -> treat as done.
-            if (!data.onboardingDone && session.Core.State.chestSearchActive) data.onboardingDone = true;
-
-            if (data.onboardingDone) { SetStep(OnboardingStep.Done, save: false); SetHintVisible(false); return; }
-            var step = (OnboardingStep)Mathf.Clamp(data.onboardingStep, 0, (int)OnboardingStep.Done);
-            if (step == OnboardingStep.DoubleTap) step = OnboardingStep.SetAnchor; // old saves: step removed from the flow
-            Debug.Log($"{LogTag} start at {step}");
-            Go(step);
-        }
-
-        // ================================================================ steps
-
-        private void Go(OnboardingStep step)
-        {
-            SetStep(step, save: true);
-            if (step == OnboardingStep.Done) { Finish(skipped: false); return; }
-
-            // On-enter actions
-            switch (step)
+            if (data.onboardingDone)
             {
-                case OnboardingStep.Welcome:
-                    ShowCard(IntroText);
-                    break;
-                case OnboardingStep.Swipe:
-                    swipeAt = -1f;
-                    break;
-                case OnboardingStep.SetAnchor:
-                    // Device test 3: tapping used to place the anchor silently and jump to To-do. Now the Anchors
-                    // panel opens on slot 1 and the player places + names the anchor there.
-                    sawAnchorPanel = false;
-                    hud.FocusTool(MainHud.ToolId.Anchors); // if the panel gets closed early, a tap reopens it
-                    OpenAnchorSlot();
-                    break;
-                case OnboardingStep.Todo:
-                    todoCreated = false;
-                    if (todos == null) { Go(OnboardingStep.Toolbar); return; }
-                    hud.FocusTool(MainHud.ToolId.Todo); // the player opens it (no auto-open)
-                    break;
-                case OnboardingStep.TutorialSearch:
-                    if (session.Island.State.spots.Any(s => s.isTutorial && s.hasChest) || session.Data.tutorialChestOpened)
-                    { Go(session.Data.tutorialChestOpened ? OnboardingStep.OpenPack : OnboardingStep.OpenChest); return; }
-                    searchArea = session.Island.PickFreeArea();
-                    searchStart = Time.unscaledTime;
-                    break;
-                case OnboardingStep.OpenChest:
-                    // Resume guard: chest already opened -> next step; no tutorial chest on the map -> put it back.
-                    if (session.Data.tutorialChestOpened) { Go(OnboardingStep.OpenPack); return; }
-                    if (!session.Island.State.spots.Any(s => s.isTutorial && s.hasChest)) session.Island.PlaceTutorialChest();
-                    break;
-                case OnboardingStep.OpenCollection:
-                    hud.FocusTool(MainHud.ToolId.Collection); // a tap opens it
-                    break;
-                case OnboardingStep.OpenPack:
-                    if (session.Cards.State.unopenedPacks <= 0) { Go(OnboardingStep.OpenCollection); return; }
-                    break;
+                Section = OnboardingSection.Done;
+                ApplyFinishedState();
+                return;
             }
+            var section = (OnboardingSection)Mathf.Clamp(data.onboardingStep, 0, (int)OnboardingSection.End);
+            bool resume = data.onboardingSeen;
+            Debug.Log($"{LogTag} start at {section}{(resume ? " (resume)" : "")}");
+            flow = StartCoroutine(Run(section, resume));
         }
 
-        private void OpenAnchorSlot()
-        {
-            if (panels == null) return;
-            panels.Open(MainHud.ToolId.Anchors);
-            panels.Get<AnchorPanel>()?.ShowSlot(0);
-        }
+        /// <summary>Test hook: restart from the saved section as if the app was relaunched (resume path).</summary>
+        public void RestartFromSaveForTest() => BeginFromSave();
 
-        private void SetStep(OnboardingStep step, bool save)
+        private void StopFlow()
         {
-            Step = step;
+            if (flow != null) StopCoroutine(flow);
+            flow = null;
             skipPrompt = false;
-            if (save)
-            {
-                session.Data.onboardingStep = (int)step;
-                session.Save();
-            }
-            bool needInput = step != OnboardingStep.Done || cardShown;
-            if (needInput && !pushed) { InputAdapter.Instance.Push(this); pushed = true; }
-            if (!needInput && pushed) { InputAdapter.Instance.Pop(this); pushed = false; }
-            Debug.Log($"{LogTag} step {step}");
+            tapped = false;
+            IsPage = false;
+            CurrentLineId = "";
+            if (fx != null) fx.ClearAll();
+            if (map != null) { map.GuidedExploreArea = -1; map.TutorialSearchArea = -1; map.TutorialSearch01 = -1; }
+            GuidedArea = -1;
+            if (sys != null) sys.Hide();
         }
+
+        // ================================================================ flow
+
+        private IEnumerator Run(OnboardingSection from, bool resume)
+        {
+            Section = from;
+            InputAdapter.Instance.Overlay = this;
+            ApplyBaseReveal(from);
+            ResumedWithWelcome = resume;
+            if (resume) yield return Page("rs01", from == OnboardingSection.Opening || from >= OnboardingSection.WorkZone ? Place.Room : Place.Map);
+
+            for (var s = from; s < OnboardingSection.Done; s++)
+            {
+                Section = s;
+                session.Data.onboardingStep = (int)s;
+                session.Save();
+                Debug.Log($"{LogTag} section {s}");
+                switch (s)
+                {
+                    case OnboardingSection.Opening: yield return Opening(); break;
+                    case OnboardingSection.ClearTrash: yield return ClearTrash(); break;
+                    case OnboardingSection.Explore: yield return Explore(); break;
+                    case OnboardingSection.Chest: yield return Chest(); break;
+                    case OnboardingSection.Pack: yield return Pack(); break;
+                    case OnboardingSection.Upgrade: yield return Upgrade(); break;
+                    case OnboardingSection.WorkZone: yield return WorkZone(); break;
+                    case OnboardingSection.Todo: yield return TodoStep(); break;
+                    case OnboardingSection.Toolbar: yield return Toolbar(); break;
+                    case OnboardingSection.Pomodoro: yield return Pomodoro(); break;
+                    case OnboardingSection.End: yield return End(); break;
+                }
+            }
+            flow = null;
+            Finish(skipped: false);
+        }
+
+        // ---- Opening (P3.8 lines 1-14) ----
+        private IEnumerator Opening()
+        {
+            session.Data.onboardingSeen = true;
+            session.Save();
+            map.SetHidden(true);           // nothing on the right yet
+            map.ExplorerVisible = false;
+            yield return Page("op01", Place.Text);  // only this line of subtitles is in view
+            yield return Page("op02", Place.Room);  // the frame appears
+            yield return Page("op03", Place.Room);
+
+            // Line 4: the frame leads the head turn (RightEdge + arrow); once the map is in view it draws itself.
+            map.Recenter();
+            map.SetDrawProgress(0f);
+            map.SetHidden(false);
+            ShowLine("op04", Place.Map, modal: false);
+            SetHint(SystemLines.Text("hint.lookRight"));
+            float drawn = 0f;
+            // Trigger: the map is in view (TreasureMapView.InView, < 20 deg) -> it draws itself over mapDrawSeconds;
+            // looking away pauses the drawing.
+            while (drawn < mapDrawSeconds)
+            {
+                if (!skipPrompt && map.InView) { drawn += Time.unscaledDeltaTime; SetHint(""); }
+                map.SetDrawProgress(drawn / mapDrawSeconds);
+                yield return null;
+            }
+            map.SetDrawProgress(1f);
+
+            map.PlaySitUp();                         // line 5: the Player sits up among the ruins
+            yield return Page("op05", Place.Map);
+            yield return Page("op06", Place.Map);
+            yield return Page("op07", Place.Map);
+            fx.ShowOldCity();                        // line 8: dashed outline of old buildings, then it fades
+            yield return Page("op08", Place.Map);
+            yield return Page("op09", Place.Map);
+            yield return Page("op10", Place.Map);
+            yield return Page("op11", Place.Map);
+            session.Trash.SetPieces(session.Config.trashStartPieces); // line 12: 48 pieces cover the island (P3-D4)
+            yield return Page("op12", Place.Map);
+            yield return Page("op13", Place.Map);
+            fx.ShowSkyline();                        // line 14: a dashed skyline flashes above the island
+            yield return Page("op14", Place.Map);
+        }
+
+        // ---- Clear trash (line 15, ct01-ct04) ----
+        private IEnumerator ClearTrash()
+        {
+            if (aim != null) aim.AimEnabled = true; // the reticle appears for the first time
+            if (session.Trash.Count == 0) session.Trash.SetPieces(session.Config.trashStartPieces); // resume guard
+            int Cleared() => session.Data.onboardingTrashCleared;
+
+            if (Cleared() < 1)
+            {
+                // Trigger: the first piece cleared by the Player -> the coins appear + ct01.
+                HighlightNearestTrash(tutorialTrash);
+                yield return Wait("op15", Place.Map, () => Cleared() >= 1, () => SystemLines.Text("hint.trash"));
+            }
+            hud.SetCoinsVisible(true);
+            if (Cleared() < 2) yield return Page("ct01", Place.Map);
+            if (Cleared() < tutorialTrash)
+            {
+                // No line in P3.8 for pieces 2-3: the face stays with a short count hint ("2 more").
+                int shownFor = -1;
+                yield return Wait(null, Place.Map, () =>
+                {
+                    if (shownFor != Cleared()) { shownFor = Cleared(); HighlightNearestTrash(tutorialTrash - Cleared()); }
+                    return Cleared() >= tutorialTrash;
+                }, () => SystemLines.Text("hint.trashLeft", tutorialTrash - Cleared()));
+            }
+            fx.ClearHighlights();
+            // A dashed "?" area appears next to the Player (the area nearest to it).
+            OfferGuidedArea();
+            yield return Page("ct02", Place.Map);
+            yield return Page("ct03", Place.Map);
+            yield return Page("ct04", Place.Map);
+        }
+
+        // ---- Explore (ex01): tap the "?" area, the tutorial search fills the progress bar ----
+        private IEnumerator Explore()
+        {
+            // Resume guards: the chest was already found / opened.
+            if (session.Data.tutorialChestOpened || TutorialChestOnMap()) yield break;
+            if (aim != null) aim.AimEnabled = true;
+            OfferGuidedArea();
+            guidedTapped = -1;
+            // Trigger: aim at the "?" and tap (MapAimController.OnGuidedExploreTap).
+            yield return Wait("ex01", Place.Map, () => guidedTapped >= 0, () => "");
+            int area = GuidedArea;
+            fx.ClearHighlights();
+            map.GuidedExploreArea = -1;
+            // Tutorial search: a short fixed time (IdleConfig.tutorialChestSearchSeconds, real time, not Demo Mode);
+            // the Player walks over and digs, the progress bar appears and fills. The face stays, no line.
+            map.TutorialSearchArea = area;
+            float t = 0f, seconds = Mathf.Max(0.5f, (float)session.Config.tutorialChestSearchSeconds);
+            yield return Wait(null, Place.Map, () =>
+            {
+                if (!skipPrompt) t += Time.unscaledDeltaTime;
+                map.TutorialSearch01 = Mathf.Clamp01(t / seconds);
+                return t >= seconds;
+            }, () => "");
+            map.TutorialSearchArea = -1;
+            map.TutorialSearch01 = -1f;
+            session.Island.PlaceTutorialChest(area); // a chest drops out of the dashed area
+            GuidedArea = -1;
+        }
+
+        // ---- Chest (ex02-ex05) ----
+        private IEnumerator Chest()
+        {
+            if (session.Data.tutorialChestOpened) yield break; // resume guard
+            if (!TutorialChestOnMap()) session.Island.PlaceTutorialChest();
+            yield return Page("ex02", Place.Map);
+            yield return Page("ex03", Place.Map);
+            yield return Page("ex04", Place.Map);    // the cat face flashes for one frame first (SystemLines flash)
+            HighlightTutorialChest();
+            // Trigger: the tutorial chest opened (IslandMap.OnChestOpened, isTutorial) -> reward window with coins, a card, a pack.
+            yield return Wait("ex05", Place.Map, () => session.Data.tutorialChestOpened);
+            fx.ClearHighlights();
+        }
+
+        // ---- Pack (pk01-pk06) ----
+        private IEnumerator Pack()
+        {
+            var cards = session.Cards;
+            packOpened = false;
+            if (cards.State.unopenedPacks > 0)
+            {
+                bool collectionOffered = false;
+                // Trigger: the pack is opened (reward window tap, or the Collection's "Open pack" if the window was closed).
+                yield return Wait("pk01", Place.Room, () =>
+                {
+                    // Window closed before the pack (double tap, or a resume): the pack waits in the Collection, opened once
+                    // for the player (closing it again leaves the double tap free for the skip prompt).
+                    if (!panels.AnyOpen && !collectionOffered)
+                    {
+                        collectionOffered = true;
+                        panels.Open(MainHud.ToolId.Collection);
+                    }
+                    return packOpened || cards.State.unopenedPacks == 0;
+                });
+            }
+            hud.SetToolVisible(MainHud.ToolId.Collection, true, blink: true); // the first toolbar icon
+            yield return Page("pk02", Place.Room);
+            yield return Page("pk03", Place.Room);
+            yield return Page("pk04", Place.Room);
+            // The Collection opens on a rarity page: gray silhouettes of the cards not found yet.
+            if (!(panels.AnyOpen && panels.Current is CollectionPanel)) panels.Open(MainHud.ToolId.Collection);
+            panels.Get<CollectionPanel>()?.ShowPage(0);
+            yield return null; // PanelHost applies the map-in-view suspension in its next Update
+            // Trigger: the map is in view, so the Collection is suspended (hidden). The face waits with a hint until the
+            // Player turns back to face forward (or closes the panel), then the silhouettes line plays.
+            if (!panels.AnyShown && panels.AnyOpen)
+                yield return Wait(null, Place.Room, () => panels.AnyShown || !panels.AnyOpen, () => SystemLines.Text("hint.lookAhead"));
+            yield return Page("pk05", Place.Room);
+            // Trigger: the Collection is closed (double tap: page -> overview -> closed).
+            yield return Wait("pk06", Place.Room, () => !panels.AnyOpen);
+        }
+
+        // ---- First upgrade + ages (up01-up07) ----
+        private IEnumerator Upgrade()
+        {
+            var core = session.Core;
+            // P3-D3 guard: the tutorial pays for coin rate level 1. Chest 500 + duplicate 50 + trash 15 already do; a resumed
+            // or migrated save that is short is topped up (logged), so the step can always be finished.
+            if (core.UpgradeLevel(UpgradeKind.CoinRate) == 0 && core.State.coins < core.NextUpgradeCost(UpgradeKind.CoinRate))
+            {
+                double gap = core.NextUpgradeCost(UpgradeKind.CoinRate) - core.State.coins;
+                core.AddCoins(gap, CoinSource.Tutorial);
+                Debug.Log($"{LogTag} coins topped up by {gap:F0} for the first upgrade (P3-D3 guard)");
+            }
+            if (aim != null) aim.AimEnabled = true;
+            sidebar?.SetVisible(true);                // the sidebar appears; the coin-rate box lights up
+            fx.SetHighlights(new[] { UpgradeSidebar.BoxRectTexels(UpgradeKind.CoinRate) });
+            yield return Page("up01", Place.Map);
+            yield return Page("up02", Place.Map);
+            // Trigger: coin rate level >= 1 (aim at the box + tap buys one level, P3-W2).
+            yield return Wait("up03", Place.Map, () => core.UpgradeLevel(UpgradeKind.CoinRate) >= 1);
+            fx.ClearHighlights();
+            yield return Page("up04", Place.Map);
+            buildingsBox?.SetVisible(true);           // the Buildings box appears and blinks once
+            fx.SetHighlights(new[] { BuildingsBox.BoxTexels }, buildingsBlinkSeconds);
+            yield return Page("up05", Place.Map);
+            yield return Page("up06", Place.Map);
+            yield return Page("up07", Place.Map);
+            fx.ClearHighlights();
+        }
+
+        // ---- Work zone (wz01-wz07) ----
+        private IEnumerator WorkZone()
+        {
+            OpenExploring();                          // normal searching follows the tutorial chest (GDD 5.1)
+            var free = new List<Rect>();
+            for (int i = 0; i < session.Island.State.spots.Count; i++)
+                if (!session.Island.State.spots[i].hasChest) free.Add(map.AreaRectTexels(i));
+            fx.SetHighlights(free, areasBlinkSeconds); // the "?" areas blink: more chests turn up with more exploring
+            yield return Page("wz01", Place.Map);
+            fx.ClearHighlights();
+            // Trigger: the map leaves the view (turned back to face forward).
+            yield return Wait("wz02", Place.Room, () => !map.InView, () => map.InView ? SystemLines.Text("hint.lookAhead") : "");
+            yield return Page("wz03", Place.Room);
+
+            hud.SetToolVisible(MainHud.ToolId.Anchors, true, blink: true); // the Anchors icon joins the toolbar
+            var anchors = panels.Get<AnchorPanel>();
+            if (anchors != null)
+            {
+                panels.Open(MainHud.ToolId.Anchors);
+                anchors.ShowNameList(0);              // a row of preset names for slot 1
+            }
+            yield return Page("wz04", Place.Room);
+            bool AnchorsOpen() => anchors != null && panels.AnyOpen && panels.Current == (PanelBase)anchors;
+            // Trigger: a name confirmed in the list (or the panel closed).
+            yield return Wait("wz05", Place.Room, () => anchors == null || anchors.NameConfirmed || !AnchorsOpen(),
+                () => SystemLines.Text("hint.swipe"));
+            placeTapped = false;
+            // Trigger: "Place anchor here" tapped (placed, or no anchor system in this scene: the panel says so and the
+            // onboarding moves on), or the panel closed.
+            yield return Wait("wz06", Place.Room, () => anchors == null || placeTapped || !AnchorsOpen());
+            todos?.SetZone(TodoZone.Work);            // the zone detector confirms it after its dwell time
+            yield return Page("wz07", Place.Room);
+            if (AnchorsOpen()) panels.Current.Close();
+        }
+
+        // ---- To-do (td01-td04) ----
+        private IEnumerator TodoStep()
+        {
+            hud.SetToolVisible(MainHud.ToolId.Todo, true, blink: true);
+            todoCreated = todoFinished = voiceFailed = false;
+            ShowLine("td01", Place.Room, modal: false);
+            // The system voice to-do screen opens (startTodo, DEVICE_FINDINGS); our app pauses until it comes back.
+            bool started = !ForceVoiceFailForTest && todos != null && todos.StartVoiceCreate();
+            if (!started) voiceFailed = true;
+            float t0 = Time.unscaledTime;
+            // Trigger: a new to-do came back (OnTodoCreated), or voice failed / no network (OnVoiceCreateFailed), or timeout.
+            yield return Wait("td01", Place.Room, () => todoCreated || voiceFailed || Time.unscaledTime - t0 > voiceTimeoutSeconds);
+            if (!todoCreated)
+            {
+                // Fallback: pick an existing to-do in the To-do panel (finishing it, or a new voice try, also counts).
+                panels.Open(MainHud.ToolId.Todo);
+                yield return Wait("td02", Place.Room, () => todoCreated || todoFinished || !panels.AnyOpen);
+                if (panels.AnyOpen && panels.Current is TodoPanel) panels.Current.Close();
+            }
+            hud.SetClockVisible(true);                // the clock and the zone's to-dos appear at the upper left
+            hud.SetZoneTodosVisible(true);
+            yield return Page("td03", Place.Room);
+            yield return Page("td04", Place.Room);
+        }
+
+        // ---- Toolbar (tb01-tb03) ----
+        private IEnumerator Toolbar()
+        {
+            hud.SetToolVisible(MainHud.ToolId.Profile, true, blink: true); // Profile and Settings complete the toolbar
+            hud.SetToolVisible(MainHud.ToolId.Settings, true, blink: true);
+            toolbarSwiped = false;
+            // Trigger: a swipe across the toolbar with no panel open.
+            yield return Wait("tb01", Place.Room, () => toolbarSwiped, () => SystemLines.Text("hint.swipe"));
+            yield return Page("tb02", Place.Room);
+            yield return Page("tb03", Place.Room);
+        }
+
+        // ---- Pomodoro (pm01-pm04) ----
+        private IEnumerator Pomodoro()
+        {
+            hud.SetToolVisible(MainHud.ToolId.Pomodoro, true, blink: true);
+            yield return Page("pm01", Place.Room);
+            yield return Page("pm02", Place.Room);
+            yield return Page("pm03", Place.Room);
+            yield return Page("pm04", Place.Room);
+        }
+
+        // ---- End (en01-en02): the frame folds away ----
+        private IEnumerator End()
+        {
+            yield return Page("en01", Place.Room);
+            yield return Page("en02", Place.Room);
+            IsPage = false;
+            CurrentLineId = "";
+            bool folded = false;
+            sys.Fold(() => folded = true);
+            while (!folded) yield return null;
+        }
+
+        // ================================================================ pages
+
+        private IEnumerator Page(string id, Place where)
+        {
+            ShowLine(id, where, modal: true);
+            tapped = false;
+            // Trigger: a tap (Confirm through the overlay) turns the page. Paused while the skip prompt shows.
+            while (!tapped || skipPrompt) yield return null;
+            tapped = false;
+        }
+
+        /// <summary>id = null: no line, only the face (and the hint). hint() is re-read every frame.</summary>
+        private IEnumerator Wait(string id, Place where, Func<bool> done, Func<string> hint = null)
+        {
+            if (id != null) ShowLine(id, where, modal: false);
+            else ShowFaceOnly(where);
+            while (true)
+            {
+                if (!skipPrompt)
+                {
+                    if (hint != null) SetHint(hint());
+                    if (done()) break;
+                }
+                yield return null;
+            }
+        }
+
+        private void ShowLine(string id, Place where, bool modal)
+        {
+            var line = SystemLines.Get(id);
+            shownLine = line;
+            place = where;
+            IsPage = modal;
+            CurrentLineId = id;
+            sys.SetLayout(LayoutNow());
+            sys.Show(line.text, line.face, line.flash);
+            // "Tap to continue" only on the first pages (the player learns it there) and on the welcome-back page.
+            SetHint(modal && (id == "op01" || id == "op02" || id == "rs01") ? SystemLines.Text("hint.tap") : "");
+            Debug.Log($"{LogTag} {(modal ? "page" : "wait")} {id}: {line.text}");
+        }
+
+        private void ShowFaceOnly(Place where)
+        {
+            place = where;
+            IsPage = false;
+            CurrentLineId = "";
+            var face = shownLine != null ? shownLine.face : SystemFace.Neutral;
+            shownLine = new SystemLine { id = "", face = face, text = "" };
+            sys.SetLayout(LayoutNow());
+            sys.Show("", face);
+            SetHint("");
+        }
+
+        private void SetHint(string text)
+        {
+            if (shownHint == text) return;
+            shownHint = text ?? "";
+            sys.SetHint(shownHint);
+        }
+
+        /// <summary>Where the System sits now (see class summary).</summary>
+        private SystemLineView.Layout LayoutNow()
+        {
+            if (panels.AnyShown) return SystemLineView.Layout.Bottom;
+            switch (place)
+            {
+                case Place.Text: return SystemLineView.Layout.TextOnly;
+                case Place.Map: return map.InView ? SystemLineView.Layout.MapTop : SystemLineView.Layout.RightEdge;
+                default: return SystemLineView.Layout.Center;
+            }
+        }
+
+        private void Update()
+        {
+            if (session == null || !Active || sys == null) return;
+            if (sys.IsShowing && !sys.Folding) sys.SetLayout(LayoutNow());
+            hud.SuppressMapArrow = true;
+            hud.ToastsMuted = true; // Trigger: onboarding running -> HUD toasts dropped (the System lines say what happens)
+            // The System's line replaces the panel's own hint row while it sits at the bottom.
+            panels.HintOverride = sys.IsShowing && sys.CurrentLayout == SystemLineView.Layout.Bottom ? "system" : null;
+        }
+
+        // ================================================================ skip
+
+        private void ShowSkipPrompt()
+        {
+            skipPrompt = true;
+            var line = SystemLines.Get("sk01");
+            sys.SetLayout(LayoutNow());
+            sys.Show(line.text, line.face);
+            sys.SetHint(SystemLines.Text("hint.skip"));
+            Debug.Log($"{LogTag} skip prompt");
+        }
+
+        private void CancelSkipPrompt()
+        {
+            skipPrompt = false;
+            if (shownLine != null)
+            {
+                sys.Show(shownLine.text, shownLine.face);
+                sys.SetHint(shownHint);
+            }
+            Debug.Log($"{LogTag} skip cancelled");
+        }
+
+        /// <summary>Skip the rest of the onboarding (also tests).</summary>
+        public void Skip()
+        {
+            if (!Active) return;
+            if (panels.AnyOpen) panels.Current.Close();
+            var at = Section;
+            StopFlow();
+            Section = at;
+            Finish(skipped: true);
+        }
+
+        // ================================================================ finish
 
         private void Finish(bool skipped)
         {
             var data = session.Data;
+            var at = Section;
+            // Skipped before line 12: the island still starts covered in trash (P3-D4).
+            if (skipped && at == OnboardingSection.Opening && session.Trash.Count == 0) session.Trash.SetPieces(session.Config.trashStartPieces);
+            // An unopened tutorial chest stays on the map (not granted).
+            if (!data.tutorialChestOpened && !TutorialChestOnMap()) session.Island.PlaceTutorialChest();
+            OpenExploring();
             data.onboardingDone = true;
-            data.onboardingStep = (int)OnboardingStep.Done;
-            if (map != null) { map.TutorialSearchArea = -1; map.TutorialSearch01 = -1; }
-            if (skipped && !data.tutorialChestOpened) session.Island.PlaceTutorialChest(); // stays, not auto-granted
+            data.onboardingStep = (int)OnboardingSection.Done;
+            Section = OnboardingSection.Done;
+            session.Save();
+            ApplyFinishedState();
+            if (skipped) hud.Toast("Tutorial skipped");
+            Debug.Log($"{LogTag} finished (skipped={skipped}, at {at})");
+        }
+
+        /// <summary>Everything in place (end, skip, or a save that already finished the onboarding).</summary>
+        private void ApplyFinishedState()
+        {
+            if (InputAdapter.Instance != null && InputAdapter.Instance.Overlay == (IGameInputHandler)this) InputAdapter.Instance.Overlay = null;
+            skipPrompt = false;
+            IsPage = false;
+            CurrentLineId = "";
+            hud.ShowAllParts();
+            hud.SuppressMapArrow = false;
+            hud.ToastsMuted = false;
+            panels.HintOverride = null;
+            map.SetHidden(false);
+            map.SetDrawProgress(1f);
+            map.ExplorerVisible = true;
+            map.GuidedExploreArea = -1;
+            map.TutorialSearchArea = -1;
+            map.TutorialSearch01 = -1f;
+            if (aim != null) aim.AimEnabled = true;
+            sidebar?.SetVisible(true);
+            buildingsBox?.SetVisible(true);
+            autoBox?.SetVisible(true);
+            fx?.ClearAll();
+            if (sys != null && sys.IsShowing && !sys.Folding) sys.Hide();
+        }
+
+        /// <summary>What earlier sections already showed (P3-D2), for a fresh start or a resume at `section`.</summary>
+        private void ApplyBaseReveal(OnboardingSection section)
+        {
+            var data = session.Data;
+            bool opening = section == OnboardingSection.Opening;
+            hud.SetCoinsVisible(section > OnboardingSection.ClearTrash || (section == OnboardingSection.ClearTrash && data.onboardingTrashCleared >= 1));
+            hud.SetClockVisible(section > OnboardingSection.Todo);
+            hud.SetZoneTodosVisible(section > OnboardingSection.Todo);
+            hud.SetToolVisible(MainHud.ToolId.Collection, section > OnboardingSection.Pack);
+            hud.SetToolVisible(MainHud.ToolId.Anchors, section > OnboardingSection.WorkZone);
+            hud.SetToolVisible(MainHud.ToolId.Todo, section > OnboardingSection.Todo);
+            hud.SetToolVisible(MainHud.ToolId.Profile, section > OnboardingSection.Toolbar);
+            hud.SetToolVisible(MainHud.ToolId.Settings, section > OnboardingSection.Toolbar);
+            hud.SetToolVisible(MainHud.ToolId.Pomodoro, section > OnboardingSection.Pomodoro);
+            sidebar?.SetVisible(section > OnboardingSection.Upgrade);
+            buildingsBox?.SetVisible(section > OnboardingSection.Upgrade);
+            autoBox?.SetVisible(false);               // auto exploration is offered after the onboarding
+            map.SetHidden(opening);
+            map.SetDrawProgress(1f);
+            map.ExplorerVisible = !opening;
+            if (aim != null) aim.AimEnabled = !opening;
+            if (section >= OnboardingSection.WorkZone) OpenExploring();
+            else if (section >= OnboardingSection.ClearTrash && session.Trash.Count == 0) session.Trash.SetPieces(session.Config.trashStartPieces);
+        }
+
+        // ================================================================ helpers
+
+        private void OpenExploring()
+        {
+            if (session.Core.State.chestSearchActive) return;
             session.Core.StartChestSearch();
             session.Island.OnSearchStarted();
-            if (panels != null) panels.HintOverride = null;
-            hud.ForceMapArrow = false;
-            SetHintVisible(false);
-            if (skipped) { ShowCard(null); hud.Toast("Tutorial skipped"); }
-            else { ShowCard(EndText); cardHideAt = Time.unscaledTime + endCardSeconds; } // "start your day" card
-            SetStep(OnboardingStep.Done, save: false); // keeps the input while the end card shows
-            session.Save();
-            Debug.Log($"{LogTag} finished (skipped={skipped})");
         }
 
-        private void HideEndCard()
+        private bool TutorialChestOnMap() => session.Island.State.spots.Exists(s => s.hasChest && s.isTutorial);
+
+        /// <summary>The "?" area nearest to the Player (a dashed area next to it, P3.8 "Clear trash").</summary>
+        private void OfferGuidedArea()
         {
-            ShowCard(null);
-            if (pushed && !Active) { InputAdapter.Instance.Pop(this); pushed = false; }
+            if (GuidedArea < 0)
+            {
+                var p = TreasureMapView.TexelToAreaSpace(map.ExplorerTexel);
+                GuidedArea = session.Island.NearestFreeArea(p.x, p.y);
+            }
+            map.GuidedExploreArea = GuidedArea;
+            if (GuidedArea >= 0) fx.SetHighlights(new[] { map.AreaRectTexels(GuidedArea) });
         }
 
-        public void Skip()
+        private void HighlightNearestTrash(int count)
         {
-            if (!Active) return;
-            if (panels != null && panels.AnyOpen) panels.Current.Close();
-            ShowCard(null);
-            Finish(skipped: true);
+            if (trashView == null || count <= 0) { fx.ClearHighlights(); return; }
+            var from = map.ExplorerTexel;
+            var boxes = trashView.Items.Where(it => it.image != null && !it.queued)
+                .OrderBy(it => Vector2.Distance(it.center, from)).Take(count)
+                .Select(it => { var s = it.image.rectTransform.sizeDelta / TreasureMapView.TexelPx; return new Rect(it.center - s / 2f, s); })
+                .ToList();
+            fx.SetHighlights(boxes);
+        }
+
+        private void HighlightTutorialChest()
+        {
+            var spots = session.Island.State.spots;
+            for (int i = 0; i < spots.Count; i++)
+                if (spots[i].hasChest && spots[i].isTutorial) { fx.SetHighlights(new[] { map.ChestRectTexels(i) }); return; }
         }
 
         // ================================================================ input
 
-        /// <summary>Sits above the HUD; panels and the map push above it while open / in view.</summary>
+        /// <summary>
+        /// InputAdapter overlay while the onboarding runs (gets every action first).
+        /// Skip prompt: tap = skip, anything else = stay. Double tap: a panel open -> falls through (closes the panel);
+        /// none open -> the skip prompt. A page: tap turns it, swipes are swallowed. A wait: everything goes to the game.
+        /// </summary>
         public bool HandleAction(GameAction action)
         {
-            if (!Active)
-            {
-                // Only the end card is left: tap closes it.
-                if (cardShown) { if (action == GameAction.Confirm || action == GameAction.Back) HideEndCard(); return true; }
-                return false;
-            }
-
+            if (!Active || flow == null) return false;
             if (skipPrompt)
             {
                 if (action == GameAction.Confirm) Skip();
-                else skipPrompt = false;
+                else CancelSkipPrompt();
                 return true;
             }
-
-            switch (Step)
+            if (action == GameAction.Back)
             {
-                // Teaching steps: the gesture only advances the tutorial, nothing else happens.
-                case OnboardingStep.Welcome:
-                    if (action == GameAction.Confirm) { ShowCard(null); Go(OnboardingStep.Tap); }
-                    else if (action == GameAction.Back) skipPrompt = true;
-                    return true;
-                case OnboardingStep.Tap:
-                    if (action == GameAction.Confirm) Go(OnboardingStep.Swipe);
-                    else if (action == GameAction.Back) skipPrompt = true;
-                    return true;
-                case OnboardingStep.Swipe:
-                    // Trigger: a swipe moves the toolbar focus (visible feedback); swipeFeedbackSeconds later -> SetAnchor.
-                    if (action == GameAction.Prev || action == GameAction.Next)
-                    {
-                        hud.HandleAction(action);
-                        if (swipeAt < 0) swipeAt = Time.unscaledTime;
-                    }
-                    else if (action == GameAction.Back) skipPrompt = true;
-                    return true;
-                case OnboardingStep.DoubleTap:
-                    if (action == GameAction.Back) Go(OnboardingStep.SetAnchor);
-                    return true;
+                if (panels.AnyOpen) return false;
+                ShowSkipPrompt();
+                return true;
             }
-
-            // Other steps: the game handles input normally (panels sit above this); Back with nothing open offers the skip.
-            if (action == GameAction.Back) { skipPrompt = true; return true; }
+            if (IsPage)
+            {
+                if (action == GameAction.Confirm) tapped = true;
+                return true;
+            }
             return false;
         }
 
-        // Observes actions that the HUD also handles (toolbar step).
-        private void ObserveAction(GameAction action)
+        private void OnDestroy()
         {
-            if (Step == OnboardingStep.Toolbar && (action == GameAction.Prev || action == GameAction.Next)
-                && (panels == null || !panels.AnyOpen))
-                Go(OnboardingStep.TurnToMap);
-        }
-
-        // ================================================================ per frame
-
-        private void Update()
-        {
-            if (session == null) return;
-            if (!Active)
-            {
-                if (cardShown && Time.unscaledTime >= cardHideAt) HideEndCard();
-                return;
-            }
-            bool mapInView = map != null && map.InView;
-            bool panelOpen = panels != null && panels.AnyOpen;
-            var store = FindAnchorStore();
-
-            switch (Step)
-            {
-                case OnboardingStep.Swipe:
-                    if (swipeAt >= 0 && Time.unscaledTime - swipeAt >= swipeFeedbackSeconds) Go(OnboardingStep.SetAnchor);
-                    break;
-                case OnboardingStep.SetAnchor:
-                    if (panelOpen && panels.Current is AnchorPanel) sawAnchorPanel = true;
-                    // Trigger: the Anchors panel was used and closed with anchor 1 placed (or no anchor system: manual).
-                    if (sawAnchorPanel && !panelOpen && (store == null || store.Get(ZoneType.Work) != null))
-                    {
-                        string name = todos != null ? todos.ZoneDisplayName(TodoZone.Work) : "Work";
-                        hud.Toast(store != null ? $"Anchor 1 ready: {name}" : $"Anchor 1: {name} (manual)");
-                        todos?.SetZone(TodoZone.Work); // the detector confirms it after its dwell time
-                        Go(OnboardingStep.Todo);
-                    }
-                    break;
-                case OnboardingStep.TurnToMap:
-                    if (mapInView || map == null) Go(OnboardingStep.TutorialSearch);
-                    break;
-                case OnboardingStep.TutorialSearch:
-                    // Trigger: tutorialChestSearchSeconds of real time after reaching the map (fixed onboarding delay).
-                    float p = Mathf.Clamp01((Time.unscaledTime - searchStart) / (float)session.Config.tutorialChestSearchSeconds);
-                    if (map != null) { map.TutorialSearchArea = searchArea; map.TutorialSearch01 = p; }
-                    if (p >= 1f)
-                    {
-                        if (map != null) { map.TutorialSearchArea = -1; map.TutorialSearch01 = -1; }
-                        session.Island.PlaceTutorialChest(searchArea);
-                        Go(OnboardingStep.OpenChest);
-                    }
-                    break;
-                case OnboardingStep.OpenCollection:
-                    if (panelOpen && panels.Current is CollectionPanel) Go(OnboardingStep.BrowseCollection);
-                    break;
-                case OnboardingStep.BrowseCollection:
-                    if (!panelOpen) Go(OnboardingStep.Done);
-                    break;
-            }
-            if (!Active) return;
-
-            // Trigger: a "look right" step while the map is out of view -> HUD arrow blinks (no text, Yaxin).
-            hud.ForceMapArrow = !mapInView && (Step == OnboardingStep.TurnToMap || Step == OnboardingStep.TutorialSearch || Step == OnboardingStep.OpenChest);
-
-            // Framed hint + tag + position (bottom hint zone). The intro card replaces it on Welcome.
-            string text = skipPrompt ? "Skip tutorial?  Tap: skip   Swipe: stay" : cardShown ? "" : HintFor(Step, panelOpen, mapInView, store);
-            hint.text = text;
-            SetHintVisible(text.Length > 0);
-            int k = System.Array.IndexOf(Flow, Step) + 1;
-            tag.text = k > 0 ? $"TUTORIAL {k}/{Flow.Length}" : "TUTORIAL";
-            // Map in view: under the HUD progress row (above the map). Panel open: the panel hint line.
-            float y = panelOpen ? UiFactory.MarginPx : mapInView ? MainHud.ProgressMapViewY - 40f : hintAboveToolbarY;
-            hintFrame.rectTransform.anchoredPosition = new Vector2(0, y);
-            if (panels != null) panels.HintOverride = panelOpen && text.Length > 0 ? text : null;
-
-            UpdatePointer(panelOpen, mapInView, store);
-        }
-
-        private static ZoneAnchorStore cachedStore;
-        private static ZoneAnchorStore FindAnchorStore()
-        {
-            if (cachedStore == null) cachedStore = FindObjectOfType<ZoneAnchorStore>();
-            return cachedStore;
-        }
-
-        /// <summary>Trigger: the step needs a toolbar tool and no panel / map is in the way -> blink an arrow over it.</summary>
-        private void UpdatePointer(bool panelOpen, bool mapInView, ZoneAnchorStore store)
-        {
-            MainHud.ToolId? tool = null;
-            if (!panelOpen && !mapInView && !skipPrompt)
-            {
-                if (Step == OnboardingStep.SetAnchor) tool = MainHud.ToolId.Anchors;
-                else if (Step == OnboardingStep.Todo) tool = MainHud.ToolId.Todo;
-                else if (Step == OnboardingStep.OpenCollection) tool = MainHud.ToolId.Collection;
-            }
-            bool blinkOn = Mathf.Repeat(Time.unscaledTime, 0.9f) < 0.6f;
-            pointer.enabled = tool.HasValue && blinkOn;
-            if (tool.HasValue) pointer.rectTransform.anchoredPosition = new Vector2(hud.ToolSlotCenterX(tool.Value), hud.ToolPointerY);
-        }
-
-        private string HintFor(OnboardingStep step, bool panelOpen, bool mapInView, ZoneAnchorStore store)
-        {
-            switch (step)
-            {
-                case OnboardingStep.Welcome: return "";
-                case OnboardingStep.Tap: return "Tap the touchpad once";
-                case OnboardingStep.Swipe: return swipeAt >= 0 ? "Swiping moves the selection" : "Swipe forward or back on the touchpad";
-                case OnboardingStep.DoubleTap: return "Double tap = back. Try it now";
-                case OnboardingStep.SetAnchor:
-                {
-                    var anchors = panelOpen ? panels.Current as AnchorPanel : null;
-                    bool placed = store == null || store.Get(ZoneType.Work) != null;
-                    if (anchors == null) return placed ? "" : "Tap the diamond icon: Anchors";
-                    // Order (Yaxin 2026-11-22): name -> confirm name -> place -> placed -> double tap back (twice).
-                    if (anchors.InNameView) return "Swipe to choose a name, tap to confirm";
-                    if (!placed)
-                    {
-                        if (!anchors.InSlotView) return "Tap anchor 1";
-                        return anchors.NameConfirmed ? "Stand at your desk, then tap: Place anchor here" : "First, name it: tap Name";
-                    }
-                    return anchors.InSlotView ? "Anchor placed! Double tap = back. Try it" : "Double tap once more to close";
-                }
-                case OnboardingStep.Todo:
-                    if (!panelOpen) return hud.FocusedTool == MainHud.ToolId.Todo ? "Tap to open To-do" : "Swipe to the pen icon, then tap";
-                    return todoCreated ? "Tap your new task to finish it" : "Tap + to speak, or tap a task to finish";
-                case OnboardingStep.Toolbar: return panelOpen ? "Double tap to close" : "These are your tools. Swipe to look";
-                case OnboardingStep.TurnToMap: return ""; // the HUD arrow says it (Yaxin: arrow, not text)
-                case OnboardingStep.TutorialSearch: return mapInView ? "Your explorer is hunting for treasure..." : "";
-                case OnboardingStep.OpenChest: return mapInView ? "Chest found! Aim at it and tap" : "";
-                case OnboardingStep.OpenCollection:
-                    if (RewardsOpen) return "Tap to continue";
-                    if (mapInView) return "Now look ahead again";
-                    if (panelOpen) return "Double tap, then open Collection";
-                    return hud.FocusedTool == MainHud.ToolId.Collection ? "Tap to open Collection" : "Swipe to the chest icon, then tap";
-                case OnboardingStep.OpenPack:
-                    if (RewardsOpen) return "Tap the pack to open it";
-                    return panelOpen ? "Swipe down to Open pack, then tap" : "Your pack waits in Collection";
-                case OnboardingStep.BrowseCollection: return "Your cards!  Double tap to go back";
-                default: return "";
-            }
+            if (InputAdapter.Instance != null && InputAdapter.Instance.Overlay == (IGameInputHandler)this) InputAdapter.Instance.Overlay = null;
         }
     }
 }

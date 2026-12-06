@@ -18,8 +18,10 @@ namespace RayneoIdle.Save
         /// 3 = P3-W5: manual + auto exploration (idle.autoExplore, idle.tripActive added; see SaveSystem.Migrate).
         /// 4 = P3-W6: buildings and ages (idle.age, idle.plots added; old saves start in the Wilderness Age, plots empty).
         /// 5 = P3-W7: pet levels (pets added; every pet an old save already owns starts at level 1).
+        /// 6 = P3-W4: System-led onboarding. onboardingStep now holds an OnboardingSection (see SaveSystem.Migrate: a finished
+        /// onboarding stays finished, an unfinished old one restarts the new flow); onboardingSeen, onboardingTrashCleared added.
         /// </summary>
-        public const int CurrentVersion = 5;
+        public const int CurrentVersion = 6;
 
         public int version = CurrentVersion;
 
@@ -51,10 +53,17 @@ namespace RayneoIdle.Save
         /// <summary>Pomodoro timer (running phase, end time, cycle), so it survives pause / restart.</summary>
         public Pomodoro.PomodoroState pomodoro = new Pomodoro.PomodoroState();
 
-        // ---------- Onboarding (W11) ----------
+        // ---------- Onboarding (P3-W4 System-led onboarding; W11 before save v6) ----------
         public bool onboardingDone;
-        /// <summary>Last onboarding step reached, so a kill mid-onboarding resumes there.</summary>
+        /// <summary>
+        /// Section of the onboarding reached (Onboarding.OnboardingSection as int, append-only), so a kill mid-onboarding
+        /// resumes at the start of that section with the System's welcome-back line (P3-D7).
+        /// </summary>
         public int onboardingStep;
+        /// <summary>The first opening line was shown (a relaunch after that is a resume, not a first start).</summary>
+        public bool onboardingSeen;
+        /// <summary>Trash pieces the Player cleared in the "clear 3 pieces" step (kept across a resume).</summary>
+        public int onboardingTrashCleared;
         public bool tutorialChestOpened;
     }
 }

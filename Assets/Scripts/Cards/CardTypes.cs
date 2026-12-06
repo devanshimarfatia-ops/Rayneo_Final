@@ -92,6 +92,15 @@ namespace RayneoIdle.Cards
         /// <summary>Blind packs won from chests and not opened yet (opened one by one, demo steps 9-10).</summary>
         public int unopenedPacks;
 
+        /// <summary>
+        /// P3-W4 / P3-D3: the next pack opened is the fixed tutorial pack (4 new cards + 1 duplicate of the tutorial chest's
+        /// card). Set when the tutorial chest is opened, cleared when that pack is opened. Missing in old saves = false.
+        /// </summary>
+        public bool tutorialPackPending;
+
+        /// <summary>Card index the tutorial chest gave (the tutorial pack's fixed duplicate). -1 = none.</summary>
+        public int tutorialChestCard = -1;
+
         /// <summary>Grows the arrays when the catalog has more cards than the save (old save, new cards).</summary>
         public void EnsureSize(int count)
         {

@@ -222,9 +222,9 @@ namespace RayneoIdle.Idle
 
         /// <summary>
         /// Real seconds the tutorial chest search takes (fixed onboarding delay, not the 5 h discovery time,
-        /// not affected by Demo Mode). 10 s keeps demo steps 7-8 within about one minute.
+        /// not affected by Demo Mode). P3-W4: 6 s ("the bar fills in a few seconds, a short tutorial-only time").
         /// </summary>
-        public double tutorialChestSearchSeconds = 10;
+        public double tutorialChestSearchSeconds = 6;
 
         // ---------- Cards ----------
         /// <summary>Cards in one blind pack.</summary>
