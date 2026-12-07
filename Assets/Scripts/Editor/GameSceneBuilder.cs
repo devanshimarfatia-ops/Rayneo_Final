@@ -20,7 +20,7 @@ namespace RayneoIdle.EditorTools
     ///   - RayNeo "XR Plugin" prefab (head camera, tag MainCamera)
     ///   - "Zones": AnchorZoneBootstrap with withDebugUi OFF (SLAM + store + detector + ModeManager only)
     ///   - "Game": GameSession, DemoMode, ZoneTodoService, InputAdapter, TreasureMapView, MainHud, PanelHost,
-    ///     OnboardingController, EditorHeadLook (Editor only: Q / E look forward / right)
+    ///     OnboardingController, EditorHeadLook (Editor only: W/A/S/D + right drag head look, Q / E snaps)
     /// Re-run after adding a game component, instead of editing the scene by hand (one owner per scene).
     /// Start: Tools > RayneoIdle > Build Game Scene, or the file Temp/build-game-scene.request.
     /// </summary>

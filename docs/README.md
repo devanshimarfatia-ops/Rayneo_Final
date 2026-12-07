@@ -24,3 +24,26 @@ Scope docs describe one phase each; once a phase is done, its lasting rules belo
 
 The RayNeo OpenXR ARDK is embedded in `Packages/com.unity.xr.rayneo.openxr/` (v1.1.2), so the project
 opens on any machine without a local package path.
+
+## Editor controls
+
+Play the `Game` scene in the Editor to test without the glasses. The mouse and keyboard stand in for the head and
+the touchpad. None of this is compiled into device builds (`UNITY_EDITOR` / `Application.isEditor`).
+
+| Input | Stands in for | Script |
+| --- | --- | --- |
+| W / S (hold) | Look up / down, pitch clamped to ±60° | `UI/EditorHeadLook.cs` |
+| A / D (hold) | Turn the head left / right | `UI/EditorHeadLook.cs` |
+| Right mouse button held + move | Free head look | `UI/EditorHeadLook.cs` |
+| Q / E | Snap: look forward / look right at the map (55°) | `UI/EditorHeadLook.cs` |
+| Left click, Space, Enter | Tap (Confirm). On the map it taps the target under the reticle | `Input/InputAdapter.cs` |
+| Short right click (< 0.3 s, no drag), Esc, Backspace | Double tap (Back) | `Input/InputAdapter.cs` |
+| Mouse wheel up, Left arrow | Swipe forward (Prev) | `Input/InputAdapter.cs` |
+| Mouse wheel down, Right arrow | Swipe back (Next) | `Input/InputAdapter.cs` |
+| Shift + wheel, Up / Down arrows | Swipe up / down | `Input/InputAdapter.cs` |
+
+The cyan dot at the centre of the Game view is the head ray (where the map pointer aims). Keep the Game view
+focused (click it once) so it gets the keys.
+
+Debug keys (`Game/IdleDebugKeys.cs`, only in scenes that have it) never use W / A / S / D / Q / E: chest search
+moved to F6 and demo slot to F7; the rest are listed in its header and its on-screen help line.

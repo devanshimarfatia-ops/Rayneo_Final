@@ -31,7 +31,9 @@ namespace RayneoIdle.GameInput
     ///           OnSwipeRight / OnSwipeLeft (per step, ~200 touch px) -> Prev / Next through SwipeMap,
     ///           OnSwipeUp / OnSwipeDown -> Up / Down, Android back key (Escape) -> Back.
     ///   Editor: Space / Enter = Confirm, Escape / Backspace = Back, Left / Right = Prev / Next,
-    ///           Up / Down arrows = Up / Down. (Letter keys are left free for IdleDebugKeys.)
+    ///           Up / Down arrows = Up / Down. Mouse: left click = Confirm, short right click = Back,
+    ///           wheel up / down = Prev / Next, Shift + wheel = Up / Down. W/A/S/D/Q/E + right drag = head look
+    ///           (EditorHeadLook). Full key map: docs/README.md "Editor controls".
     /// Routing: handlers form a stack. The top handler gets the action first; if it returns false the
     /// action goes to the next one down. Modals (Reset confirm, pack reveal) push themselves on open
     /// and pop on close. <see cref="OnAnyAction"/> fires for every action (hints, idle timers).
@@ -56,6 +58,12 @@ namespace RayneoIdle.GameInput
         private readonly List<IGameInputHandler> stack = new List<IGameInputHandler>();
         private bool touchpadBound;
         private float lastSwipeTime = -1f;
+#if UNITY_EDITOR
+        private const float EditorClickSeconds = 0.3f; // right click released within this = Back (longer = head look)
+        private const float EditorClickMovePx = 6f;    // ... and moved less than this many screen px
+        private float rightDownTime = -1f;
+        private Vector2 rightDownPos;
+#endif
 
         // Actions are queued and dispatched in Update, so touchpad callbacks never run game code mid-SDK-callback.
         private readonly Queue<GameAction> pending = new Queue<GameAction>();
@@ -153,6 +161,29 @@ namespace RayneoIdle.GameInput
                 if (kb.rightArrowKey.wasPressedThisFrame) pending.Enqueue(GameAction.Next);
                 if (kb.upArrowKey.wasPressedThisFrame) pending.Enqueue(GameAction.Up);
                 if (kb.downArrowKey.wasPressedThisFrame) pending.Enqueue(GameAction.Down);
+            }
+            var mouse = Mouse.current;
+            if (mouse != null)
+            {
+                // Trigger: left button down = tap (finger-down and tap at once; MapAimController then aims at the
+                // target under the reticle right now).
+                if (mouse.leftButton.wasPressedThisFrame) pending.Enqueue(GameAction.Confirm);
+                // Trigger: right click = Back only when short and still: released within EditorClickSeconds and moved
+                // less than EditorClickMovePx (a longer / moving right drag is head look in EditorHeadLook).
+                if (mouse.rightButton.wasPressedThisFrame) { rightDownTime = Time.unscaledTime; rightDownPos = mouse.position.ReadValue(); }
+                if (mouse.rightButton.wasReleasedThisFrame
+                    && Time.unscaledTime - rightDownTime <= EditorClickSeconds
+                    && (mouse.position.ReadValue() - rightDownPos).sqrMagnitude <= EditorClickMovePx * EditorClickMovePx)
+                    pending.Enqueue(GameAction.Back);
+                // Trigger: wheel notch = one swipe (wheel up = forward = Prev, like the Left arrow); Shift + wheel =
+                // swipe up / down. Same repeat guard as the touchpad (swipeRepeatGuardSeconds).
+                float wheel = mouse.scroll.ReadValue().y;
+                if (wheel != 0f)
+                {
+                    bool shift = kb != null && kb.shiftKey.isPressed;
+                    if (shift) EnqueueSwipe(wheel > 0f ? GameAction.Up : GameAction.Down);
+                    else EnqueueSwipe(wheel > 0f ? GameAction.Prev : GameAction.Next);
+                }
             }
 #else
             // Trigger: Android back key (legacy Input maps it to Escape; Active Input Handling = Both).

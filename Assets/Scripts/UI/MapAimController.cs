@@ -165,7 +165,7 @@ namespace RayneoIdle.UI
                 try { SimpleTouchForLite.Instance.OnTouchStart.AddListener(HandleTouchStart); }
                 catch (Exception e) { Debug.LogError($"{LogTag} touchpad not available: {e.Message}"); }
             }
-            var slam = FindObjectOfType<SlamSessionController>();
+            slam = FindObjectOfType<SlamSessionController>();
             if (slam != null) slam.OnTrackingChanged += HandleTrackingChanged;
             Debug.Log($"{LogTag} ready: enter < {enterAngleDeg} deg for {enterHoldSeconds} s, exit > {exitAngleDeg} deg");
         }
@@ -621,9 +621,14 @@ namespace RayneoIdle.UI
             hintText.color = color;
         }
 
+        private SlamSessionController slam; // optional, tracking-lost source
+
         private void HandleTrackingChanged(bool tracking)
         {
             trackingLost = !tracking;
+            // Trigger guard: stopping Play in map view - SlamSessionController.OnDisable reports "tracking lost" after
+            // the map images are already destroyed (Unity null), so there is nothing to hide.
+            if (frame == null || reticle == null) return;
             if (trackingLost) ExitAim("tracking lost");
         }
 

@@ -13,12 +13,13 @@ namespace RayneoIdle.Game
     ///
     /// Keys:
     ///   T = finish a To-do (+todoReward)     U = buy Coin Rate level
-    ///   G = open tutorial chest               S = start chest search (end of onboarding)
+    ///   G = open tutorial chest               F6 = start chest search (end of onboarding)
     ///   X = manual trip to a free area (P3-W5) B = buy auto exploration (P3-W5)
     ///   C = open a waiting chest              P = open a stored pack
     ///   1 / 2 / 3 = demo tier 1x / 60x / 1800x
     ///   K = demo "skip offline 8 h"           F5 = save now
-    ///   R x3 (ConfirmGate) = Reset slot       D = demo mode on / off (switches slot)
+    ///   R x3 (ConfirmGate) = Reset slot       F7 = demo mode on / off (switches slot)
+    ///   W / A / S / D / Q / E are head look (UI/EditorHeadLook), so no debug key uses them.
     ///   M = one hidden-toggle tap (5 within 3 s toggles demo mode)
     ///   With a ZoneTodoService in the scene: V = voice create, F = finish first visible todo,
     ///   Z = next zone (manual, stands in for ModeManager)
@@ -67,7 +68,7 @@ namespace RayneoIdle.Game
 
             if (Input.GetKeyDown(KeyCode.T)) { core.RewardTodo(); lastAction = "To-do finished"; }
             if (Input.GetKeyDown(KeyCode.U)) lastAction = core.TryBuyCoinRate() ? $"Bought Coin Rate {core.State.coinRateLevel}" : "Cannot buy";
-            if (Input.GetKeyDown(KeyCode.S)) { core.StartChestSearch(); session.Island.OnSearchStarted(); lastAction = "Chest search started"; }
+            if (Input.GetKeyDown(KeyCode.F6)) { core.StartChestSearch(); session.Island.OnSearchStarted(); lastAction = "Chest search started"; }
             if (Input.GetKeyDown(KeyCode.X)) { int a = session.Island.NearestFreeArea(0.5f, 0.5f); lastAction = $"Search tap at area {a}: {session.Island.TryManualSearch(a, out double paid)} +{paid:0}"; }
             // Trigger: B = buy auto exploration; once owned, B switches it ON / OFF (like the Auto column).
             if (Input.GetKeyDown(KeyCode.B)) lastAction = core.AutoExploreOwned
@@ -85,7 +86,7 @@ namespace RayneoIdle.Game
             if (Input.GetKeyDown(KeyCode.Alpha3)) core.SetDemoTier(2);
             if (Input.GetKeyDown(KeyCode.K)) lastAction = $"Skip {skipHours} h: +{core.DemoSkipHours(skipHours):F0} coins";
             if (Input.GetKeyDown(KeyCode.F5)) { session.Save(); lastAction = "Saved"; }
-            if (Input.GetKeyDown(KeyCode.D))
+            if (Input.GetKeyDown(KeyCode.F7))
             {
                 if (demo != null) demo.SetActive(!demo.IsActive);
                 else session.SwitchSlot(session.IsDemoSlot ? SaveSystem.MainSlot : SaveSystem.DemoSlot);
@@ -159,7 +160,7 @@ namespace RayneoIdle.Game
             if (todos != null)
                 sb.AppendLine($"Zone {todos.CurrentZone}   todos: {string.Join(" | ", todos.Visible.Select(t => $"[{t.zone}] {t.displayText}"))}");
             sb.AppendLine($"> {lastAction}");
-            sb.AppendLine("T todo U upgrade G tutorial S search C chest P pack 1/2/3 tier K skip F5 save RRR reset D demo M secret V voice F finish Z zone");
+            sb.AppendLine("T todo U upgrade G tutorial F6 search X tap C chest B auto P pack 1/2/3 tier K skip F5 save RRR reset F7 demo M secret V voice F finish Z zone");
 
             GUI.Box(new Rect(8, 8, 860, 190), GUIContent.none);
             GUI.Label(new Rect(16, 12, 850, 185), sb.ToString());
