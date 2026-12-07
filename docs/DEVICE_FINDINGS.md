@@ -61,7 +61,12 @@ May change with any firmware update.
 
 ## Debugging
 - The glasses have no log viewer. Read logs over USB: `adb logcat -s Unity`.
-- adb path: `D:/UnityHub/Editor/2022.3.36f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe`
+- (2026-12-06) adb path on the current PC: `D:/Unity/Hub/Editor/2022.3.36f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe`
+  (the old PC used `D:/UnityHub/...`).
+- (2026-12-06) If `adb devices` lists nothing although the glasses show up as a file device, Windows has not bound the
+  glasses' ADB USB interface to the Android driver: register the interface for the driver, replug, accept the prompt.
+- (2026-12-06) An APK built on another PC has a different debug key: `adb install -r` fails with
+  `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. Uninstall first (deletes the saves; pull them first if needed).
 - Project log tags: `[ZoneDetector]`, `[SlamSession]`, `[ModeManager]`, `[SystemTodo]`, `[VoiceTest]`.
 - Touchpad taps can be simulated for testing: `adb shell input tap 320 240` fires `OnSimpleTap`.
 - (2026-11-07) If the glasses screen is dozing, a launched app sits before rendering (only RayNeoXR / IL2CPP init

@@ -27,6 +27,68 @@ Entry template:
 
 ---
 
+## 2026-12-06 - Yaxin - Yaxin-Mu/Prototype-3 (Prototype 3: W1-W7, review fixes, device test 1, exploration income)
+**Done**
+- New branch `Yaxin-Mu/Prototype-3`. New device scene `Assets/Scenes/Game_Prototype3.unity` (first in Build Settings,
+  built by `Editor/GameSceneBuilder.cs`); the old scene is kept as `Game_Prototype2.unity`, not in the build.
+- P3-W1 to W7 built, each verified twice (smoke + onboarding tests) and committed:
+  - W1: real trash system with regrowth, offline settle and exploring paused when the island is full (`Island/`, map).
+  - W2: three uncapped upgrades (coin rate, exploration, luck) as boxes on the map's right sidebar.
+  - W3: HUD clock beside the coins.
+  - W4: System-led onboarding with pixel faces and step-by-step HUD reveal; replaces the old W11 flow.
+  - W5: manual trips and auto exploration.
+  - W6: buildings and ages on fixed plots with plot bonuses, landmark per age.
+  - W7: pets pick up trash while the app is open, with levels.
+- Review fixes from Yaxin's answers to the 55 open questions: permanent Auto column with ON / OFF, one pet with the
+  Player at one price plus a Pet box on the sidebar, landmark locked until the age's three buildings stand, card
+  weights 72 / 21 / 7 with Special pity 70.
+- Device test 1 fixes: tools open from the toolbar (Collection type first, To-do add row), anchor slots show only
+  Empty, cheap early upgrade levels (coin rate 15 / 40 / 100 / 220 / 500), point-and-go on empty land, missed trash
+  tap no longer starts a trip, System lines voiced.
+- Visual fixes: Start is a wide box below the title, building plots draw nothing before the first building, the
+  onboarding old-city outline is purple #8566FF. On a manual trip the Player stands still with a blinking "?".
+- Exploration is the income (`66129a2`): see Decisions. Chest coins first scaled with income (`4df3f19`), then went
+  back to a fixed 150 in the same model.
+- Editor test mode (`49c75e2`, `UI/EditorHeadLook.cs`, `Input/InputAdapter.cs`): W / A / S / D and right-drag turn
+  the head, left click = tap, wheel / arrows = swipes, Esc = back; debug chest search moved from S to F6. Key map in
+  `docs/README.md` "Editor controls".
+- Iteration log: new Prototype3 tab in the EN and ZH iteration-log Google Docs (W1-W7 with screenshots).
+- APK `Build/Meanwhile.apk` with the visual fixes was installed on the glasses (new debug key: uninstalled first,
+  old saves backed up outside the repo).
+
+**Decisions** (what + why)
+- Exploration is the main coin source (Yaxin): 1 coin per search x (1 + 0.1 x coin rate level) x (1 + plot 1 bonus).
+  A manual tap is one ~1.5 s search with coins at once, no cooldown and no cap (tapping is meant to pay). Auto
+  exploration is one search every 36 s (= 100 coins/h) and is the passive income: with auto off or not bought there is
+  no idle or offline income. Why: the idle loop should come from the Player's exploring, not from a hidden timer.
+- Chests keep their own timer (5 h x 0.92^exploration level) and a fixed 150 per coin slot. Why: chests carry the card
+  budget; tying them to taps would flood the 8-week Discovery Archive. Landmarks stay 8,000 / 30,000 / 45,000 / 70,000.
+  The model (3 min of tapping a day) passes 11/11 checks, 674k coins in 8 weeks.
+- Manual trip = the same search as auto, auto only saves taps. Why: one rule for both, the 1,000 unlock buys steady
+  income.
+- Before the first building the plots are bare land. Why: a gray dashed frame read as clutter on the glasses.
+- Test in the Unity Editor with mouse + keyboard before the next glasses round (Yaxin), so small UI changes do not need
+  an APK each time.
+
+**Device findings** (also copy to DEVICE_FINDINGS.md)
+- adb on the new PC listed no device until the USB interface was registered for the Android driver; adb path is now
+  `D:/Unity/Hub/Editor/2022.3.36f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe`.
+- An APK signed on the new PC (new debug key) fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: uninstall first, which
+  deletes the saves.
+
+**Open issues / blockers**
+- Exploration income, the stand-still trip and the editor test mode are not tested on device.
+- Building and landmark names: placeholders until Yaxin names them. Sidebar placement to be judged on the glasses.
+- Uncommitted design docs (`docs/design/GDD.md`, `Economy_Design.md`, `Economy.xlsx`, `Prototype2_Scope.md`) and the
+  OpenXR preloadedAssets lines in `ProjectSettings.asset` are in a GitHub Desktop stash on this branch.
+- Iteration-log entries for device test 1 and the later fixes are not added to the Prototype3 tabs yet.
+
+**Next**
+- [ ] Test the new build in the Editor with the mouse + keyboard map, then a glasses round.
+- [ ] Restore the stashed design docs and commit them.
+- [ ] Add device test 1 and the exploration income change to the Prototype3 iteration log (EN + ZH).
+- [ ] Yaxin: name the buildings and landmarks.
+
 ## 2026-12-02 - Yaxin - Yaxin-Mu/Prototype-2 (design: GDD v2.0, Milestone D submission)
 **Done**
 - No code changes; design docs only. Master GDD (EN + ZH Google Docs and the shared project-drive copy) went from
@@ -74,7 +136,7 @@ Entry template:
 **Next**
 - [ ] Re-import `Economy.xlsx` into the Google Sheet.
 - [ ] Devanshi: confirm the Notion build on the glasses; decide name, color and priority coins before merging.
-- [ ] Code the new onboarding, the map sidebar upgrades and the buildings (P-W cards).
+- [x] Code the new onboarding, the map sidebar upgrades and the buildings (P-W cards). (2026-12-06, Prototype 3)
 - [ ] Write the System lines for each age.
 
 ## 2026-11-22 - Yaxin - Yaxin-Mu/Prototype-2 (next phase: trash + map pointer, onboarding rework)
