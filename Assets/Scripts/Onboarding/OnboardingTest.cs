@@ -578,7 +578,7 @@ namespace RayneoIdle.Onboarding
             int area = -1;
             for (int i = 0; i < session.Island.State.spots.Count; i++) if (map.IsExploreTarget(i)) { area = i; break; }
             Check("explore: after the onboarding the Player waits (manual, free areas offered, 'Tap a ? to explore')",
-                !core.AutoExplore && core.CanStartTrip && area >= 0 && map.StatusText == "Tap a ? to explore",
+                !core.AutoExplore && core.CanManualSearch && area >= 0 && map.StatusText == "Tap a ? to explore",
                 $"auto {core.AutoExplore}, area {area}, status '{map.StatusText}'");
             Check("explore: Auto box shows its price", autoBox.Offered && autoBox.TextForTest == "Auto|1,000", autoBox.TextForTest);
             if (area < 0) yield break;
@@ -605,15 +605,16 @@ namespace RayneoIdle.Onboarding
             if (aimedEmpty) yield return Send(GameAction.Confirm);
             yield return Frames(2);
             bool ordered = aim.MoveOrderedForTest;
+            double coinsAtMove = core.State.coins; // a walk to empty land is no search: it pays nothing
             float until = Time.realtimeSinceStartup + 8f;
             while (aimedEmpty && Vector2.Distance(map.ExplorerTexel, moveSpot) > 1f && Time.realtimeSinceStartup < until) yield return null;
             float arrived = Vector2.Distance(map.ExplorerTexel, moveSpot);
             yield return new WaitForSecondsRealtime(1.5f); // it must stay put, not walk back to the center
             float stayed = Vector2.Distance(map.ExplorerTexel, moveSpot);
-            Check("explore: a tap on empty land (next to trash) walks the Player there and it stays; no trip, 'Tap a ? to explore'",
-                aimedEmpty && ordered && arrived <= 1f && stayed <= 1f && !core.State.tripActive && !core.SearchRunning
-                && session.Island.State.searchArea < 0 && map.StatusText == "Tap a ? to explore",
-                $"aimed empty {aimedEmpty}, ordered {ordered}, arrived {arrived:F1}, after 1.5 s {stayed:F1}, trip {core.State.tripActive}, status '{map.StatusText}'");
+            Check("explore: a tap on empty land (next to trash) walks the Player there and it stays; no search paid, 'Tap a ? to explore'",
+                aimedEmpty && ordered && arrived <= 1f && stayed <= 1f && Math.Abs(core.State.coins - coinsAtMove) < 1e-9
+                && map.StatusText == "Tap a ? to explore",
+                $"aimed empty {aimedEmpty}, ordered {ordered}, arrived {arrived:F1}, after 1.5 s {stayed:F1}, coins +{core.State.coins - coinsAtMove:F1}, status '{map.StatusText}'");
             Shot("ob_412b_explore_empty_land_move");
             session.Trash.SetPieces(0);
             yield return new WaitForSecondsRealtime(1.6f); // result hint fades
@@ -623,22 +624,25 @@ namespace RayneoIdle.Onboarding
             Check("map view: clock, coins and zone shown on the map (row above it), same clock as the HUD",
                 hud.MapInfoForTest.StartsWith(hud.ClockShownText + "|") && hud.MapInfoForTest.Split('|')[1].Length > 0,
                 $"'{hud.MapInfoForTest}'");
+            double coinsBeforeTap = core.State.coins;
             yield return Send(GameAction.Confirm);
-            Check("explore: aim at a ? + tap sends the Player there", core.State.tripActive && core.SearchRunning
-                && session.Island.State.searchArea == area && !host.AnyOpen, $"trip {core.State.tripActive}, area {session.Island.State.searchArea}");
+            Check("explore: aim at a ? + tap = one search: +1 at once (Coin Rate 1 = 1.1), '+1' over the Player, chest area there",
+                core.State.coins - coinsBeforeTap >= 1 - 1e-9 && core.State.coins - coinsBeforeTap < 2 && aim.LastFloatForTest == "+1"
+                && session.Island.State.searchArea == area && !host.AnyOpen,
+                $"+{core.State.coins - coinsBeforeTap:F2}, float '{aim.LastFloatForTest}', area {session.Island.State.searchArea}");
             yield return Frames(2);
             Shot("ob_414_explore_trip");
-            // Yaxin 2026-12-06 ("原地站着"): on a manual trip the Player walks to the area once and then stands still with a
-            // blinking "?" above it until the chest is found.
+            // The Player walks to the area, searches there for manualSearchSeconds (blinking "?" over it), then stays put.
             float standUntil = Time.realtimeSinceStartup + 10f;
             while (!map.SearchSignActiveForTest && Time.realtimeSinceStartup < standUntil) yield return null;
+            bool signShown = map.SearchSignActiveForTest;
             var standPos = map.ExplorerTexel;
+            Shot("ob_414b_explore_trip_standing");
             yield return new WaitForSecondsRealtime(2f);
             float drift = Vector2.Distance(map.ExplorerTexel, standPos);
-            Check("explore: manual trip - the Player stands still in the area with the blinking ? (searching sign)",
-                map.SearchSignActiveForTest && drift < 0.01f && map.AreaRectTexels(area).Contains(standPos) && core.SearchRunning,
-                $"sign {map.SearchSignActiveForTest}, moved {drift:F2} in 2 s, at {standPos}");
-            Shot("ob_414b_explore_trip_standing");
+            Check("explore: the Player searches in the area with the blinking ? (1.5 s), then stands still there",
+                signShown && !map.SearchSignActiveForTest && drift < 0.01f && map.AreaRectTexels(area).Contains(standPos),
+                $"sign {signShown} -> {map.SearchSignActiveForTest}, moved {drift:F2} in 2 s, at {standPos}");
 
             // Onboarding hook (P3-W4): the guided area is offered even now; its tap is only reported.
             int guided = -1;

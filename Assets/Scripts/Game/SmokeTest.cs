@@ -124,37 +124,48 @@ namespace RayneoIdle.Game
                 && Math.Abs(core.CoinsPerHour - 110) < 0.01 && Math.Abs(beforeUpgrade - core.State.coins - 15) < 0.01,
                 $"{core.CoinsPerHour}/h, paid {beforeUpgrade - core.State.coins:F2}");
 
-            // P3-W5 manual exploration: the end of the onboarding opens exploring, but the Player waits for a tap.
+            // Exploration income (2026-12-06): the end of the onboarding opens exploring. The chest timer runs live on its
+            // own; coins come from search taps until auto exploration is bought (no idle income before it).
             core.StartChestSearch();
             island.OnSearchStarted();
-            Check("explore: a new player starts manual (no auto, no search area, Tap to explore)",
-                core.State.chestSearchActive && !core.AutoExplore && !core.SearchRunning && core.CanStartTrip
-                && island.State.searchArea == -1 && core.ChestProgress01 == 0, $"area {island.State.searchArea}");
+            Check("explore: a new player is manual (no auto, no idle income), the chest timer has an area, Tap a ?",
+                core.State.chestSearchActive && !core.AutoExplore && core.SearchRunning && core.CanManualSearch
+                && island.State.searchArea >= 0 && core.IdleCoinsPerHour == 0 && core.ChestProgress01 == 0, $"area {island.State.searchArea}");
 
+            double idleBefore = core.State.coins;
             core.SetDemoTier(2);
-            yield return new WaitForSecondsRealtime(1f); // 1800x for 1 s = 0.5 game h: nothing is searched without a trip
-            Check("explore: no trip = no search progress (1800x for 1 s)", core.State.chestSearchHours < 1e-9 && core.State.chestsWaiting == 0,
-                $"search {core.State.chestSearchHours:F4} h");
+            yield return new WaitForSecondsRealtime(1f); // 1800x for 1 s = 0.5 game h
+            Check("explore: without auto no coins come in, but the chest timer runs live (1800x for 1 s)",
+                Math.Abs(core.State.coins - idleBefore) < 1e-9 && core.State.chestSearchHours > 0.3,
+                $"coins +{core.State.coins - idleBefore:F3}, chest timer {core.State.chestSearchHours:F3} h");
+            core.SetDemoTier(0);
 
             int tripArea = 2;
-            var trip = island.TryStartTrip(tripArea);
-            Check("explore: tap on a free area starts a trip there", trip == Idle.IdleCore.TripStart.Started && core.State.tripActive
-                && core.SearchRunning && island.State.searchArea == tripArea && !core.CanStartTrip, $"{trip}, area {island.State.searchArea}");
-            var again = island.TryStartTrip(0);
-            Check("explore: a second tap during the trip is refused (Already exploring)",
-                again == Idle.IdleCore.TripStart.AlreadyExploring && island.State.searchArea == tripArea, again.ToString());
+            double tapBefore = core.State.coins, timerBefore = core.State.chestSearchHours;
+            var tap = island.TryManualSearch(tripArea, out double tapPaid);
+            Check("explore: one tap = one search, paid at once (Coin Rate 1 = 1.1 -> +1, 0.1 carried), the chest area moves there",
+                tap == Idle.IdleCore.ManualSearch.Paid && Math.Abs(tapPaid - 1) < 1e-9 && Math.Abs(core.State.coins - tapBefore - 1) < 1e-9
+                && Math.Abs(core.State.searchCoinCarry - 0.1) < 1e-6 && island.State.searchArea == tripArea
+                && Math.Abs(core.State.chestSearchHours - timerBefore) < 1e-9,
+                $"{tap} +{tapPaid}, carry {core.State.searchCoinCarry:F2}, area {island.State.searchArea}");
+            for (int i = 0; i < 9; i++) island.TryManualSearch(tripArea, out _);
+            Check("explore: no cooldown - 10 taps at 1.1 pay 11 coins (fraction carried), taps never move the chest timer",
+                Math.Abs(core.State.coins - tapBefore - 11) < 1e-6 && Math.Abs(core.State.chestSearchHours - timerBefore) < 1e-9,
+                $"+{core.State.coins - tapBefore:F2}");
 
+            core.State.chestSearchHours = 0;
+            core.SetDemoTier(2);
             float t0 = Time.realtimeSinceStartup;
             while (core.State.chestsWaiting < 1 && Time.realtimeSinceStartup - t0 < firstChestTimeout) yield return null;
             float firstChest = Time.realtimeSinceStartup - t0;
             Check("search: first chest in ~10 s at 1800x", core.State.chestsWaiting >= 1 && firstChest > 8.5f && firstChest < 12f, $"{firstChest:F1} s");
             Check("search: chest lands in the searched area", island.State.spots[tripArea].hasChest);
-            Check("explore: manual trip ends with its chest (Player waits, area free for a tap)", !core.State.tripActive
-                && !core.SearchRunning && island.State.searchArea == -1 && core.CanStartTrip && !island.IsExplorable(tripArea)
-                && island.IsExplorable(0), $"trip {core.State.tripActive}, area {island.State.searchArea}");
+            Check("explore: after a chest the timer goes on in another free area, taps still work",
+                core.SearchRunning && island.State.searchArea >= 0 && island.State.searchArea != tripArea && core.CanManualSearch
+                && !island.IsExplorable(tripArea), $"area {island.State.searchArea}");
             yield return new WaitForSecondsRealtime(1f);
-            Check("explore: no second chest without a new tap", core.State.chestsWaiting == 1 && core.State.chestSearchHours < 1e-9,
-                $"waiting {core.State.chestsWaiting}, search {core.State.chestSearchHours:F4} h");
+            Check("explore: the chest timer keeps running without taps", core.State.chestSearchHours > 0.3,
+                $"chest timer {core.State.chestSearchHours:F4} h");
             core.SetDemoTier(0);
 
             // P3-W5 auto exploration: one-time 1,000 coins, then the Player explores without taps.
@@ -169,7 +180,10 @@ namespace RayneoIdle.Game
                 && core.SearchRunning && searchArea >= 0 && !island.State.spots[searchArea].hasChest && !core.TryBuyAutoExplore(),
                 $"coins {core.State.coins}, area {searchArea}");
             core.State.coins = keep;
-            Check("auto: no manual trips any more", island.TryStartTrip(0) == Idle.IdleCore.TripStart.AutoOwned && !core.CanStartTrip);
+            int freeArea = island.PickFreeArea();
+            Check("auto: manual search taps are refused while auto is ON; idle income = 110/h (Coin Rate 1)",
+                island.TryManualSearch(freeArea, out double autoTap) == Idle.IdleCore.ManualSearch.AutoOn && autoTap == 0 && !core.CanManualSearch
+                && Math.Abs(core.IdleCoinsPerHour - 110) < 1e-9, $"{core.IdleCoinsPerHour}/h");
 
             s.Trash.SetPieces(0); // count live growth from here
             core.SetDemoTier(2);
@@ -391,111 +405,106 @@ namespace RayneoIdle.Game
         /// </summary>
         private void ExplorationChecks(GameSession s)
         {
-            const Idle.IdleCore.TripStart Started = Idle.IdleCore.TripStart.Started;
             var cfg = new Idle.IdleConfig();
             var clock = s.Core.Clock;
+            const Idle.IdleCore.ManualSearch Paid = Idle.IdleCore.ManualSearch.Paid;
 
             var locked = new Idle.IdleCore(cfg, new Idle.IdleState(), clock);
-            Check("explore: locked until the onboarding opens exploring", locked.TryStartTrip() == Idle.IdleCore.TripStart.Locked && !locked.CanStartTrip);
+            Check("explore: search taps locked until the onboarding opens exploring (its guided tap still pays 1)",
+                locked.TryManualSearch(out _) == Idle.IdleCore.ManualSearch.Locked && !locked.CanManualSearch
+                && locked.TryManualSearch(out double tutorialTap, tutorial: true) == Paid && Math.Abs(tutorialTap - 1) < 1e-9);
 
             var st = new Idle.IdleState { chestSearchActive = true };
             var core = new Idle.IdleCore(cfg, st, clock);
+            Check("search: v2 numbers (1 coin a search, +10% per Coin Rate level, auto every 36 s = 100/h; Lv 10 = 2 coins = 200/h)",
+                cfg.searchCoins == 1 && cfg.autoSearchSeconds == 36 && cfg.manualSearchSeconds == 1.5 && core.SearchCoins == 1
+                && Math.Abs(core.CoinsPerHour - 100) < 1e-9 && Math.Abs(cfg.SearchCoinsAt(10) - 2) < 1e-9 && Math.Abs(cfg.CoinsPerHourAt(10) - 200) < 1e-9,
+                $"{core.SearchCoins} / search, {core.CoinsPerHour}/h");
             core.DemoSkipHours(10);
-            Check("explore: offline without a trip finds nothing (10 h away)", st.chestsWaiting == 0 && st.chestSearchHours < 1e-9,
-                $"waiting {st.chestsWaiting}");
+            Check("explore: manual (no auto), 10 h away: no coins and the chest timer does not run offline",
+                st.coins == 0 && st.chestsWaiting == 0 && st.chestSearchHours < 1e-9, $"coins {st.coins}, timer {st.chestSearchHours:F2} h");
 
-            int tripEvents = 0;
-            core.OnTripStarted += () => tripEvents++;
-            bool started = core.TryStartTrip() == Started;
-            core.DemoSkipHours(12);
-            Check("explore: a trip keeps searching offline and ends with its one chest (12 h away -> 1 chest)",
-                started && tripEvents == 1 && st.chestsWaiting == 1 && !st.tripActive && st.chestSearchHours < 1e-9,
-                $"waiting {st.chestsWaiting}, trip {st.tripActive}");
-
-            st.explorationLevel = 3; // 5 h x 0.92^3 = 3.89 h
-            core.TryStartTrip();
-            core.DemoSkipHours(3.8);
-            bool notYet = st.chestsWaiting == 1 && st.tripActive;
-            core.DemoSkipHours(0.1);
-            Check("explore: the exploration level shortens a trip (Lv 3: found after 3.89 h, not at 3.8 h)",
-                notYet && st.chestsWaiting == 2 && !st.tripActive, $"waiting {st.chestsWaiting}");
-            st.explorationLevel = 0;
-
-            st.chestsWaiting = cfg.chestSlots;
-            Check("explore: all 3 areas hold a chest -> trip refused", core.TryStartTrip() == Idle.IdleCore.TripStart.ChestsFull);
-            st.chestsWaiting = 0;
+            st.coinRateLevel = 3; // 1.3 coins a search
+            var paidTaps = new System.Collections.Generic.List<double>();
+            for (int i = 0; i < 10; i++) { core.TryManualSearch(out double p); paidTaps.Add(p); }
+            Check("explore: 10 taps at 1.3 pay 13 whole coins (1 or 2 each, the fraction carried)",
+                Math.Abs(st.coins - 13) < 1e-6 && paidTaps.All(p => p == 1 || p == 2) && st.searchCoinCarry < 1e-6,
+                $"{string.Join(",", paidTaps)} -> {st.coins}");
+            st.coinRateLevel = 0;
+            st.coins = 0;
 
             var trash = new Idle.TrashSystem(core, new Idle.TrashState(), new Idle.SystemGameRandom(7));
             core.Trash = trash;
             trash.SetPieces(cfg.trashCapacity);
-            var refusedTrash = core.TryStartTrip();
+            var refusedTrash = core.TryManualSearch(out _);
             trash.SetPieces(cfg.trashCapacity - 1);
-            bool okAfterClear = core.TryStartTrip() == Started;
+            bool okAfterClear = core.TryManualSearch(out _) == Paid;
             core.Trash = null;
-            Check("explore: island full of trash -> trip refused; one piece fewer -> trip starts",
-                refusedTrash == Idle.IdleCore.TripStart.TrashFull && okAfterClear, $"{refusedTrash}, then {okAfterClear}");
+            Check("explore: island full of trash -> search tap refused; one piece fewer -> paid",
+                refusedTrash == Idle.IdleCore.ManualSearch.TrashFull && okAfterClear, $"{refusedTrash}, then {okAfterClear}");
+            st.coins = 0;
 
-            core.DemoSkipHours(2); // trip at 2 of 5 h
             st.coins = cfg.autoExploreCost;
             bool bought = core.TryBuyAutoExplore();
-            core.DemoSkipHours(3);
-            Check("auto: a running trip keeps its progress (2 h + buy + 3 h = 1 chest)", bought && st.autoExplore && !st.tripActive
-                && st.chestsWaiting == 1, $"waiting {st.chestsWaiting}, search {st.chestSearchHours:F3}");
-            core.DemoSkipHours(10);
-            Check("auto: searches offline without taps (10 h -> 2 more chests, then full)", st.chestsWaiting == 3 && !core.SearchRunning,
-                $"waiting {st.chestsWaiting}");
+            core.DemoSkipHours(2);
+            Check("auto: offline income = 100/h x time away (2 h -> 200), the chest timer runs offline too",
+                bought && st.autoExplore && Math.Abs(st.coins - 200) < 1e-6 && Math.Abs(st.chestSearchHours - 2) < 1e-6,
+                $"coins {st.coins:F2}, timer {st.chestSearchHours:F2} h");
+            core.DemoSkipHours(30);
+            Check("auto: offline is capped at 24 h (30 h away -> +2,400); chests fill all 3 slots, then the timer waits",
+                Math.Abs(st.coins - 2600) < 1e-6 && st.chestsWaiting == 3 && !core.SearchRunning, $"coins {st.coins:F2}, waiting {st.chestsWaiting}");
+
+            st.chestsWaiting = 0;
+            st.chestSearchHours = 0;
+            st.explorationLevel = 3; // 5 h x 0.92^3 = 3.89 h
+            core.DemoSkipHours(3.8);
+            bool notYet = st.chestsWaiting == 0;
+            core.DemoSkipHours(0.1);
+            Check("explore: the exploration level shortens the chest timer (Lv 3: found after 3.89 h, not at 3.8 h)",
+                notYet && st.chestsWaiting == 1, $"waiting {st.chestsWaiting}");
+            st.explorationLevel = 0;
 
             // ---- Auto column ON / OFF (review decision 2026-12-06) ----
             st.chestsWaiting = 0;
+            st.chestSearchHours = 0;
             int toggles = 0;
             core.OnAutoExploreToggled += _ => toggles++;
-            core.DemoSkipHours(2); // automatic search at 2 of 5 h
-            double coinsBefore = st.coins;
+            core.DemoSkipHours(2); // chest timer at 2 of 5 h
             bool off = core.SetAutoExplore(false);
-            Check("auto: OFF = manual again; the search in progress finishes as a trip (2 h kept), no cost",
-                off && !core.AutoExplore && core.AutoExploreOwned && st.autoExploreOff && st.tripActive && Math.Abs(st.chestSearchHours - 2) < 1e-6
-                && core.TryStartTrip() == Idle.IdleCore.TripStart.AlreadyExploring && Math.Abs(st.coins - coinsBefore) < 1e-9 && toggles == 1,
-                $"auto {core.AutoExplore}, trip {st.tripActive}, search {st.chestSearchHours:F3}");
+            double coinsBefore = st.coins;
             core.DemoSkipHours(10);
-            Check("auto: OFF, the trip ends with its one chest, then the Player waits (10 h -> 1 chest)",
-                st.chestsWaiting == 1 && !st.tripActive && !core.SearchRunning && core.CanStartTrip, $"waiting {st.chestsWaiting}");
+            Check("auto: OFF = manual: 10 h away pays nothing and the chest timer waits (2 h kept), switching costs nothing",
+                off && !core.AutoExplore && core.AutoExploreOwned && st.autoExploreOff && Math.Abs(st.coins - coinsBefore) < 1e-9
+                && Math.Abs(st.chestSearchHours - 2) < 1e-6 && st.chestsWaiting == 0 && core.CanManualSearch && toggles == 1,
+                $"coins +{st.coins - coinsBefore:F2}, timer {st.chestSearchHours:F3} h");
+            Check("auto: OFF, search taps pay again", core.TryManualSearch(out double offTap) == Paid && Math.Abs(offTap - 1) < 1e-9);
             bool on = core.SetAutoExplore(true);
-            core.DemoSkipHours(5);
-            Check("auto: ON again searches without taps (5 h -> 1 more chest); switching to the same state changes nothing",
-                on && core.AutoExplore && !st.autoExploreOff && st.chestsWaiting == 2 && !core.SetAutoExplore(true) && toggles == 2,
-                $"waiting {st.chestsWaiting}, toggles {toggles}");
+            coinsBefore = st.coins;
+            core.DemoSkipHours(3);
+            Check("auto: ON again: offline income and chest timer resume (3 h -> +300, chest at 5 h); same state changes nothing",
+                on && core.AutoExplore && !st.autoExploreOff && st.chestsWaiting == 1 && Math.Abs(st.coins - coinsBefore - 300) < 1e-6
+                && !core.SetAutoExplore(true) && toggles == 2, $"waiting {st.chestsWaiting}, +{st.coins - coinsBefore:F2}, toggles {toggles}");
             var notOwned = new Idle.IdleCore(cfg, new Idle.IdleState { chestSearchActive = true }, clock);
             Check("auto: the switch does nothing before the purchase", !notOwned.SetAutoExplore(true) && !notOwned.AutoExplore);
-            core.SetAutoExplore(false);
-            core.DemoSkipHours(1); // OFF without a search in progress: nothing is searched
-            Check("auto: OFF with no search in progress = idle Player, nothing found offline (1 h)",
-                !st.tripActive && st.chestSearchHours < 1e-9 && st.chestsWaiting == 2, $"waiting {st.chestsWaiting}");
-            core.SetAutoExplore(true);
             st.chestsWaiting = 3;
 
             // ---- Chest contents shift from coins to cards with luck (GDD 5.1, Economy Design tab 4) ----
             var w0 = cfg.ChestSlotWeightsAt(0);
-            Check("chest: v2 numbers (slot weights 70 / 25 / 5 at luck 0, coin slot = 1.5 h of income = 150 at 100/h, worst chest 450)",
+            Check("chest: v2 numbers (slot weights 70 / 25 / 5 at luck 0, FIXED 150 coins a coin slot, worst chest 450)",
                 Math.Abs(w0.coins - 70) < 1e-9 && Math.Abs(w0.card - 25) < 1e-9 && Math.Abs(w0.pack - 5) < 1e-9
-                && Math.Abs(cfg.chestCoinRewardHours - 1.5) < 1e-9 && Math.Abs(new Idle.IdleCore(cfg, new Idle.IdleState(), clock).ChestCoinReward - 150) < 1e-9
-                && Math.Abs(cfg.autoExploreCost - 1000) < 1e-9, $"{w0}, {cfg.chestCoinRewardHours} h");
-            // Chest coins scale with passive income (2026-12-06): coin rate Lv 3 = 130/h -> 195 a coin slot, the same for a
-            // manual trip (auto OFF) and auto exploration; the rate is read when the chest is opened.
+                && Math.Abs(cfg.chestCoinReward - 150) < 1e-9 && Math.Abs(cfg.autoExploreCost - 1000) < 1e-9, $"{w0}, {cfg.chestCoinReward}");
+            // Chest coins do not scale with income (exploration income 2026-12-06 reverted the 1.5 h rule): Coin Rate Lv 3
+            // still pays 150 a coin slot, manual = auto.
             {
-                var manual = new Idle.IdleCore(cfg, new Idle.IdleState { coinRateLevel = 3 }, clock);
-                var auto = new Idle.IdleCore(cfg, new Idle.IdleState { coinRateLevel = 3, autoExplore = true }, clock);
-                var manualCards = new Cards.CardSystem(manual, Cards.CardCatalog.CreateMvp(), new Cards.CardCollectionState(), new Idle.SystemGameRandom(77));
+                var lv3 = new Idle.IdleCore(cfg, new Idle.IdleState { coinRateLevel = 3 }, clock);
+                var lv3Cards = new Cards.CardSystem(lv3, Cards.CardCatalog.CreateMvp(), new Cards.CardCollectionState(), new Idle.SystemGameRandom(77));
                 double paid = -1;
                 for (int i = 0; i < 40 && paid < 0; i++)
                 {
-                    manual.State.chestsWaiting = 1;
-                    foreach (var slot in manualCards.OpenChest().slots) if (slot.kind == Cards.ChestSlotKind.Coins) paid = slot.coins;
+                    lv3.State.chestsWaiting = 1;
+                    foreach (var slot in lv3Cards.OpenChest().slots) if (slot.kind == Cards.ChestSlotKind.Coins) paid = slot.coins;
                 }
-                manual.State.coinRateLevel = 0; // opened later at a lower rate -> pays the lower rate
-                Check("chest: a coin slot pays 1.5 h of current income (Lv 3 = 195, manual = auto; Lv 0 when opened = 150)",
-                    Math.Abs(paid - 195) < 1e-9 && Math.Abs(auto.ChestCoinReward - 195) < 1e-9 && Math.Abs(manual.ChestCoinReward - 150) < 1e-9
-                    && Math.Abs(manual.ChestDiscoveryHours - auto.ChestDiscoveryHours) < 1e-9,
-                    $"paid {paid}, auto {auto.ChestCoinReward}, Lv 0 {manual.ChestCoinReward}");
+                Check("chest: a coin slot pays a fixed 150 also at Coin Rate Lv 3", Math.Abs(paid - 150) < 1e-9, $"paid {paid}");
             }
             var r0 = RollChests(cfg, clock, 0, 1500);
             var r12 = RollChests(cfg, clock, 12, 1500);
@@ -547,7 +556,7 @@ namespace RayneoIdle.Game
             Check("explore: old saves past the onboarding keep exploring on their own (v2 search on -> auto owned)",
                 v2On.version == SaveData.CurrentVersion && v2On.idle.autoExplore && !v2On.idle.tripActive && v2On.idle.chestsWaiting == 1);
             Check("explore: old saves still in the onboarding start manual (v2 search off -> no auto)", v2Off.version == SaveData.CurrentVersion && !v2Off.idle.autoExplore);
-            Check("explore: v3 saves keep manual + a running trip", !v3Trip.idle.autoExplore && v3Trip.idle.tripActive);
+            Check("explore: v3 saves stay manual; the old trip flag is cleared (a tap is one search now)", !v3Trip.idle.autoExplore && !v3Trip.idle.tripActive);
 
             // Auto switch saved at once; saves from before the switch existed (owned, no field) load as ON.
             bool sessionOff = s.Core.SetAutoExplore(false);
@@ -594,7 +603,7 @@ namespace RayneoIdle.Game
                 $"coins {core.State.coins:F0} (+15 from 3 trash) vs {core.NextUpgradeCost(Idle.UpgradeKind.CoinRate):F0}");
         }
 
-        /// <summary>Opens n chests at a luck level on a standalone core; returns coin / card / pack slot shares in %, w = 1 if every coin slot paid 150 (1.5 h of 100/h at coin rate 0).</summary>
+        /// <summary>Opens n chests at a luck level on a standalone core; returns coin / card / pack slot shares in %, w = 1 if every coin slot paid chestCoinReward.</summary>
         private static Vector4 RollChests(Idle.IdleConfig cfg, Idle.IGameClock clock, int luck, int n)
         {
             var core = new Idle.IdleCore(cfg, new Idle.IdleState { luckLevel = luck }, clock);
@@ -607,7 +616,7 @@ namespace RayneoIdle.Game
                 var r = cards.OpenChest();
                 foreach (var slot in r.slots)
                 {
-                    if (slot.kind == Cards.ChestSlotKind.Coins) { coins++; coinValueOk &= Math.Abs(slot.coins - core.ChestCoinReward) < 1e-9 && Math.Abs(slot.coins - 150) < 1e-9; }
+                    if (slot.kind == Cards.ChestSlotKind.Coins) { coins++; coinValueOk &= Math.Abs(slot.coins - cfg.chestCoinReward) < 1e-9; }
                     else if (slot.kind == Cards.ChestSlotKind.Card) card++;
                     else pack++;
                 }
@@ -655,8 +664,15 @@ namespace RayneoIdle.Game
                 $"coins {core.State.coins}, trash {s.Trash.Count}");
             demo.SetTier(1);
             Check("demo: badge 60x DEMO", demo.BadgeText == "60x DEMO", demo.BadgeText);
+            // Exploration income: the fresh demo slot has no auto exploration, so it earns only from taps (x the demo
+            // multiplier). With auto switched on, 60x = one search every 0.6 s real.
+            Check("demo: a search tap pays 60x (60 coins at 60x)", core.TryManualSearch(out double demoTap, tutorial: true) == Idle.IdleCore.ManualSearch.Paid
+                && Math.Abs(demoTap - 60) < 1e-9, $"+{demoTap}");
+            core.State.coins = 0;
+            core.State.autoExplore = true;
             yield return new WaitForSecondsRealtime(1f);
-            Check("demo: 60x income", core.State.coins > 1.5 && core.State.coins < 2.5, $"{core.State.coins:F3} after ~1 s"); // 100/h x 60 = 1.67/s
+            Check("demo: 60x income with auto (1 coin a search every 0.6 s -> 1-2 coins after ~1 s)", core.State.coins >= 1 && core.State.coins <= 2,
+                $"{core.State.coins:F3} after ~1 s");
             demo.SetActive(false);
             Check("demo: off = main slot back, tier 1x", !demo.IsActive && !s.IsDemoSlot && core.DemoTier == 0
                 && core.State.coins >= mainCoins - 0.001 && core.State.coinRateLevel == snap.coinRateLevel
@@ -808,7 +824,7 @@ namespace RayneoIdle.Game
                 $"cost {string.Join(" / ", costs)}, scene X {s.Config.petClearMinutes}");
 
             // ---- Standalone world: core + trash + profile + pets on a manual clock ----
-            cfg.baseCoinsPerHour = 0; // no passive income, so coin checks see only what the pets pay
+            cfg.searchCoins = 0; // no search income, so coin checks see only what the pets pay
             var clock = new Idle.ManualGameClock(1_000_000_000L);
             var st = new Idle.IdleState { lastCreditUtcMs = clock.UtcNowMs };
             var core = new Idle.IdleCore(cfg, st, clock);
