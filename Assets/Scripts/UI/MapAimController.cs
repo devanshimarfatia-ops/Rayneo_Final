@@ -30,10 +30,11 @@ namespace RayneoIdle.UI
     /// - Upgrade boxes of the map's right sidebar (P3-W2, UpgradeSidebar) are targets too: tap = buy one level.
     /// - The Buildings box under them (P3-W6, BuildingsBox) is a target: tap = open the Buildings list (PanelHost).
     ///   Looking at the sidebar column counts as map view as well.
-    /// - Manual exploration (P3-W5): while the Player waits for a trip (IdleCore.CanStartTrip), free chest areas show a
-    ///   steady "?" and are targets: tap = send the Player there (IslandMap.TryStartTrip). A tap on empty land picks
-    ///   nothing else: a tap on empty land only walks the Player there (point and go, 2026-12-06). The Auto column (AutoExploreButton) is a target too: tap = buy auto exploration once,
-    ///   then tap = switch it ON / OFF.
+    /// - Manual exploration (exploration income, 2026-12-06): while IdleCore.CanManualSearch (auto not ON, island not
+    ///   full of trash), free chest areas show a steady "?" and are targets: tap = one search, coins at once ("+N"),
+    ///   then the Player walks there and searches for manualSearchSeconds (IslandMap.TryManualSearch). A tap on empty
+    ///   land only walks the Player there (point and go). Automatic searches show "+N" too (core.OnSearched).
+    ///   The Auto column (AutoExploreButton) is a target too: tap = buy auto exploration once, then tap = switch it ON / OFF.
     ///   Onboarding hook: TreasureMapView.GuidedExploreArea + OnGuidedExploreTap.
     /// Replaces the old chest focus (swipe) + tap on the map: TreasureMapView.ChestInputEnabled is switched off.
     /// Log tag [MapAim].
@@ -117,7 +118,7 @@ namespace RayneoIdle.UI
         // Trash errands: tapped trash waits here; "errand" is the one the explorer walks to now.
         private readonly System.Collections.Generic.List<TrashView.Item> queue = new System.Collections.Generic.List<TrashView.Item>();
         private TrashView.Item errand;
-        private class CoinFloat { public Text text; public float start; public Vector2 texel; }
+        private class CoinFloat { public Text text; public float start; public Vector2 texel; public double coins; }
         private readonly System.Collections.Generic.List<CoinFloat> floats = new System.Collections.Generic.List<CoinFloat>();
 
         private bool touchValid, touchInAim;
@@ -142,6 +143,8 @@ namespace RayneoIdle.UI
             trash = map.GetComponent<TrashView>();
             if (trash == null) trash = map.gameObject.AddComponent<TrashView>();
             sidebar = map.GetComponent<UpgradeSidebar>(); // added by TreasureMapView.Start
+            // Exploration income: every paid search (manual tap or automatic) shows "+N" over the Player.
+            session.Core.OnSearched += HandleSearched;
             if (FindObjectOfType<GazeDotHider>() == null) gameObject.AddComponent<GazeDotHider>();
 
             var ring = new PixelCanvas(7, 7);
@@ -403,15 +406,17 @@ namespace RayneoIdle.UI
                     Debug.Log($"{LogTag} tap upgrade {t.upgrade}: {(bought ? "bought" : "not enough coins")}");
                     break;
                 case Kind.Explore:
-                    // Onboarding hook first: the guided area only reports the tap (P3-W4 runs its tutorial search).
+                    // Onboarding hook first: the guided area reports the tap (P3-W4 runs its tutorial search) and, like any
+                    // manual tap, pays one search (exploration income: tutorial taps give coins too).
                     if (map.GuidedExploreArea >= 0)
                     {
                         Debug.Log($"{LogTag} tap guided explore area {t.area}");
                         OnGuidedExploreTap?.Invoke(t.area);
+                        session.Core.TryManualSearch(out _, tutorial: true);
                         SetHover(default);
                         break;
                     }
-                    StartTrip(t.area, "area");
+                    ManualSearchAt(t.area, "area");
                     break;
                 case Kind.Buildings:
                     // P3-W6 trigger: tap on the Buildings box opens the current age's Buildings list (a panel, so map
@@ -444,6 +449,7 @@ namespace RayneoIdle.UI
                         break;
                     }
                     pendingMove = texel;
+                    pendingSearch = false;
                     ShowResult("On my way", true);
                     SetHover(default);
                     Debug.Log($"{LogTag} tap on empty land: move to ({texel.x:F0}, {texel.y:F0}), then wait there");
@@ -459,24 +465,69 @@ namespace RayneoIdle.UI
         private bool moving;
 
         /// <summary>
-        /// Manual exploration (P3-W5): send the Player to a free chest area. Success = the search runs there until its
-        /// chest is found; a refusal shows why (all areas full, island full of trash, already exploring).
+        /// Manual exploration (exploration income, 2026-12-06): one tap on a free chest area = one search. The coins are
+        /// paid at once ("+N" over the Player via HandleSearched); the Player then walks to the area and searches there for
+        /// manualSearchSeconds (blinking "?" over its head). No cooldown: more taps pay more searches. A refusal shows why
+        /// (auto exploring, island full of trash).
         /// </summary>
-        private void StartTrip(int area, string how)
+        private void ManualSearchAt(int area, string how, bool tutorial = false)
         {
-            var result = session.Island.TryStartTrip(area);
+            var result = session.Island.TryManualSearch(area, out double coins, tutorial);
             string text;
             switch (result)
             {
-                case Idle.IdleCore.TripStart.Started: text = "Explorer heads out"; break;
-                case Idle.IdleCore.TripStart.ChestsFull: text = "Chests full - open one"; break;
-                case Idle.IdleCore.TripStart.TrashFull: text = "Trash full - clear one first"; break;
-                case Idle.IdleCore.TripStart.AlreadyExploring: text = "Already exploring"; break;
+                case Idle.IdleCore.ManualSearch.Paid: text = ""; break;
+                case Idle.IdleCore.ManualSearch.AutoOn: text = "Auto exploring"; break;
+                case Idle.IdleCore.ManualSearch.TrashFull: text = "Trash full - clear one first"; break;
                 default: text = ""; break;
             }
-            if (text.Length > 0) ShowResult(text, result == Idle.IdleCore.TripStart.Started);
+            if (text.Length > 0) ShowResult(text, false);
+            if (result == Idle.IdleCore.ManualSearch.Paid)
+            {
+                // The Player walks to the area's middle (after any trash errands) and searches there.
+                var r = map.AreaRectTexels(area);
+                pendingMove = new Vector2(Mathf.Round(r.center.x - 2), Mathf.Round(r.center.y - 4));
+                pendingSearch = true;
+            }
             SetHover(default);
-            Debug.Log($"{LogTag} tap explore ({how}) area {area}: {result}");
+            Debug.Log($"{LogTag} tap explore ({how}) area {area}: {result} +{coins:0}");
+        }
+
+        /// <summary>The pending move ends in a search action (manual search tap) instead of just standing.</summary>
+        private bool pendingSearch;
+
+        /// <summary>Minimum real seconds between two "+N" floats; searches inside it add to the newest float (Demo Mode).</summary>
+        private const float FloatMergeSeconds = 0.4f;
+
+        private void HandleSearched(double coins, int searches, bool manual)
+        {
+            if (coins <= 0 || mapRt == null) return;
+            SpawnFloat(coins);
+        }
+
+        /// <summary>"+N" over the Player's head (trash, searches). Merges into the newest float if it is very young.</summary>
+        private void SpawnFloat(double coins)
+        {
+            float now = Time.unscaledTime;
+            if (floats.Count > 0 && now - floats[floats.Count - 1].start < FloatMergeSeconds)
+            {
+                var last = floats[floats.Count - 1];
+                last.coins += coins;
+                last.text.text = $"+{last.coins:0}";
+                return;
+            }
+            var text = UiFactory.CreateText(mapRt, "Coin float", 26, Palette.Accent, TextAnchor.MiddleCenter,
+                Vector2.zero, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(120, 32));
+            text.text = $"+{coins:0}";
+            floats.Add(new CoinFloat { text = text, start = now, texel = map.ExplorerTexel + new Vector2(0, 12f), coins = coins });
+        }
+
+        /// <summary>Tests: the newest "+N" float text ("" = none).</summary>
+        public string LastFloatForTest => floats.Count > 0 ? floats[floats.Count - 1].text.text : "";
+
+        private void OnDestroy()
+        {
+            if (session != null && session.Core != null) session.Core.OnSearched -= HandleSearched;
         }
 
         private void ShowResult(string text, bool good)
@@ -510,7 +561,10 @@ namespace RayneoIdle.UI
                 var spot = pendingMove.Value;
                 pendingMove = null;
                 moving = true;
-                map.SendExplorer(spot, () => moving = false);
+                bool search = pendingSearch;
+                pendingSearch = false;
+                // Manual search tap: on arrival the Player searches there for manualSearchSeconds (map shows the "?").
+                map.SendExplorer(spot, () => { moving = false; if (search) map.StartSearchAction((float)session.Config.manualSearchSeconds); });
             }
             session.Core.SearchPaused = errand != null || queue.Count > 0;
         }

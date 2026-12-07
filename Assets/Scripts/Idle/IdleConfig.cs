@@ -10,11 +10,28 @@ namespace RayneoIdle.Idle
     [Serializable]
     public class IdleConfig
     {
-        // ---------- Passive income ----------
-        /// <summary>Coins per game hour at Coin Rate level 0 (economy anchor: 1 h = 100 coins).</summary>
-        public double baseCoinsPerHour = 100;
+        // ---------- Exploration income (Yaxin 2026-12-06; Economy.xlsx Params rows 123-127, Long Run col BC) ----------
+        // Exploring IS the income. One search pays searchCoins x (1 + coinRateSearchBonusPerLevel x Coin Rate level)
+        // x (1 + plot 1 building bonus); the same for a manual tap and an automatic search.
+        // - Manual: one tap on an explore area = one search, paid at once (no cooldown, no daily cap).
+        // - Auto exploration: one search every autoSearchSeconds (36 s = 100 coins/h at base). It is the passive income:
+        //   without auto (not bought or switched OFF) there is no idle income and no offline coins.
 
-        /// <summary>Real time away that is still paid, in hours (offline and pause settle both use it).</summary>
+        /// <summary>Coins of one search at Coin Rate level 0, no building (V2_Search_Coins = 1).</summary>
+        public double searchCoins = 1;
+
+        /// <summary>Coin rate: +this x searchCoins per level (0.1 = +10% per search per level; Lv 10 = 2x).</summary>
+        public double coinRateSearchBonusPerLevel = 0.1;
+
+        /// <summary>Game seconds between two automatic searches (V2_Auto_Search_Sec = 36 -> 100 searches per hour).</summary>
+        public double autoSearchSeconds = 36;
+
+        /// <summary>Length of the Player's search action after a manual tap, real seconds (V2_Manual_Search_Sec = 1.5).
+        /// Only the animation: the coins are paid at the tap.</summary>
+        public double manualSearchSeconds = 1.5;
+
+        /// <summary>Real time away that is still paid, in hours (offline and pause settle both use it). Offline coins =
+        /// auto rate x min(away, offlineCapHours), only while auto exploration is owned AND ON.</summary>
         public double offlineCapHours = 24;
 
         // ---------- Player upgrades (P3-W2, GDD 6.2; economy v2 = Economy.xlsx Params rows 77+, Economy Design tab 4) ----------
@@ -25,8 +42,6 @@ namespace RayneoIdle.Idle
         /// <summary>Upgrade prices are rounded to the nearest multiple of this (Excel ROUND(x, -1)).</summary>
         public double upgradeCostRounding = 10;
 
-        /// <summary>Coin rate: extra coins per hour for each level (v2: +10, so level 10 = 200/h = 2x base).</summary>
-        public double coinRateBonusPerLevel = 10;
         /// <summary>Coin rate level 1 price (v2: 500 = 5 h of base passive; the tutorial pays for it, P3-D3).</summary>
         public double coinRateBaseCost = 500;
         public double coinRateCostGrowth = 1.45;
@@ -184,24 +199,17 @@ namespace RayneoIdle.Idle
         public double slotWeightCard = 25;
         public double slotWeightPack = 5;
 
-        /// <summary>
-        /// Hours of current passive income paid by a "coins" reward slot (Yaxin 2026-12-06, "按方案改"): coins =
-        /// chestCoinRewardHours x IdleCore.CoinsPerHour at the moment the chest is OPENED (coin rate level and the plot 1
-        /// building bonus included, like passive income; the Demo Mode multiplier is not). Base 100/h -> 150, the old fixed
-        /// value. 0 = use the fixed chestCoinReward instead.
-        /// </summary>
-        public double chestCoinRewardHours = 1.5;
-
-        /// <summary>Fallback coins for a "coins" slot when chestCoinRewardHours is 0 (v2 fixed value 150; MVP was 100).</summary>
+        /// <summary>Coins for a "coins" reward slot: FIXED 150 (v2; worst chest = 3 x 150 = 450; MVP was 100). Exploration
+        /// income comes from searches (searchCoins), not from chests; the tutorial chest pays tutorialChestCoins (500).</summary>
         public double chestCoinReward = 150;
 
         // ---------- Exploration (P3-W5, GDD 5.1) ----------
         /// <summary>
         /// One-time price of auto exploration (GDD 5.1 / Economy Design tab 4: 1,000 coins, bought on day 1). Before it,
-        /// every chest needs a manual trip (aim at a chest area, tap); after it the Player searches on its own.
-        /// A manual trip is the same search as auto exploration: same time per chest (5 h x 0.92^exploration level, plot 2
-        /// bonus), the same chest (slot weights at the luck level, coin slots = chestCoinRewardHours of passive income).
-        /// The only difference: a manual trip stops after one chest (IdleCore.AdvanceChestSearch). Auto only saves taps.
+        /// every search is a manual tap on an explore area; after it (and while switched ON) the Player searches on its
+        /// own every autoSearchSeconds, also offline (= the idle income). A manual and an automatic search pay the same.
+        /// Chests have their own timer (5 h x 0.92^exploration level, plot 2 bonus), the same with or without auto: it runs
+        /// while the app is open, and while it is closed only with auto ON. Taps do not speed it up.
         /// </summary>
         public double autoExploreCost = 1000;
 
@@ -282,7 +290,12 @@ namespace RayneoIdle.Idle
         public double[] demoAnimationSpeeds = { 1, 2, 3 };
 
         // ---------- Derived values ----------
-        public double CoinsPerHourAt(int coinRateLevel) => baseCoinsPerHour + coinRateBonusPerLevel * Math.Max(0, coinRateLevel);
+        /// <summary>Coins of one search at a Coin Rate level (no building bonus): searchCoins x (1 + 0.1 x level).</summary>
+        public double SearchCoinsAt(int coinRateLevel) => searchCoins * (1 + coinRateSearchBonusPerLevel * Math.Max(0, coinRateLevel));
+
+        /// <summary>Auto exploration income per game hour at a Coin Rate level (no building bonus): one search every
+        /// autoSearchSeconds -> 100/h at level 0, +10/h per level (the old passive numbers).</summary>
+        public double CoinsPerHourAt(int coinRateLevel) => SearchCoinsAt(coinRateLevel) * 3600.0 / autoSearchSeconds;
 
         /// <summary>
         /// Price of level <paramref name="level"/> (1-based) of an upgrade. No cap: every level has a price.

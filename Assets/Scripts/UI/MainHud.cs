@@ -447,7 +447,8 @@ namespace RayneoIdle.UI
             var core = session.Core;
 
             coinsText.text = CoinText(core.State.coins); // HUD shows whole coins, rounded down
-            rateText.text = $"{core.CoinsPerHour:0}/h";
+            // Exploration income: auto ON -> the idle rate ("100/h"); manual -> what one search tap pays ("+1 / tap").
+            rateText.text = core.AutoExplore ? $"{core.IdleCoinsPerHour:0}/h" : $"+{core.SearchCoins:0.#} / tap";
             badgeText.text = demo != null ? demo.BadgeText : "";
 
             if (Time.unscaledTime >= toastHideAt)

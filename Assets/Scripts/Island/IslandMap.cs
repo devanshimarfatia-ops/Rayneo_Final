@@ -76,7 +76,7 @@ namespace RayneoIdle.Island
             Areas = areas ?? DefaultAreas();
             core.OnChestFound += _ => Sync();
             core.OnAutoExploreBought += UpdateSearchArea; // P3-W5: the automatic search picks an area at once
-            // Trigger: Auto column switched ON (picks an area at once) or OFF (no area unless a search carries on as a trip).
+            // Trigger: Auto column switched ON or OFF (the chest timer area is kept; refreshed in case it changed).
             core.OnAutoExploreToggled += _ => UpdateSearchArea();
             ReplaceState(state);
         }
@@ -120,7 +120,7 @@ namespace RayneoIdle.Island
         private void UpdateSearchArea()
         {
             int before = State.searchArea;
-            // P3-W5: only while the search runs (auto exploration, or a manual trip). An idle manual Player has no area.
+            // The chest timer always has an area while it runs (with or without auto exploration, 2026-12-06).
             bool searching = core.SearchRunning;
             if (!searching) State.searchArea = -1;
             else if (State.searchArea < 0 || State.spots[State.searchArea].hasChest) State.searchArea = RandomFreeArea();
@@ -181,21 +181,21 @@ namespace RayneoIdle.Island
 
         // ---------------------------------------------------------------- manual exploration (P3-W5, GDD 5.1)
 
-        /// <summary>True if a chest area can take a manual trip now: free (no chest) and IdleCore.CanStartTrip.</summary>
+        /// <summary>True if a chest area takes a manual search tap now: free (no chest) and IdleCore.CanManualSearch.</summary>
         public bool IsExplorable(int area) =>
-            area >= 0 && area < State.spots.Count && !State.spots[area].hasChest && core.CanStartTrip;
+            area >= 0 && area < State.spots.Count && !State.spots[area].hasChest && core.CanManualSearch;
 
         /// <summary>
-        /// Trigger: the player aims at a free chest area and taps (MapAimController). Sends the Player there: the
-        /// search runs in that area until its chest is found (the chest drops into this area). An area that already
-        /// holds a chest is refused as ChestsFull; see IdleCore.TryStartTrip for the other refusals (locked, auto
-        /// owned, trip running, all areas full, island full of trash).
+        /// Trigger: the player aims at a free chest area and taps (MapAimController). One paid search (IdleCore
+        /// TryManualSearch: coins at once, no cooldown); the chest timer's area moves there, so the next chest drops
+        /// where the Player searched (its progress is kept). Refused (Locked) for an area that holds a chest.
         /// </summary>
-        public IdleCore.TripStart TryStartTrip(int area)
+        public IdleCore.ManualSearch TryManualSearch(int area, out double coins, bool tutorial = false)
         {
-            if (area < 0 || area >= State.spots.Count || State.spots[area].hasChest) return IdleCore.TripStart.ChestsFull;
-            var result = core.TryStartTrip();
-            if (result != IdleCore.TripStart.Started) return result;
+            coins = 0;
+            if (area < 0 || area >= State.spots.Count || State.spots[area].hasChest) return IdleCore.ManualSearch.Locked;
+            var result = core.TryManualSearch(out coins, tutorial);
+            if (result != IdleCore.ManualSearch.Paid || !core.SearchRunning) return result;
             int before = State.searchArea;
             State.searchArea = area;
             if (before != area) OnSearchAreaChanged?.Invoke(area);

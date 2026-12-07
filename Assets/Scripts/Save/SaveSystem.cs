@@ -136,6 +136,9 @@ namespace RayneoIdle.Save
                 Debug.Log($"{LogTag} migrate -> v7: Pet upgrade Lv {data.idle.petLevel} (best old pet {bestId ?? "none"} Lv {best}; " +
                           $"{lost} level(s) of other pets not carried over), with the Player: {data.profile.pet}");
             }
+            // Exploration income (2026-12-06): manual trips no longer exist (a tap is one paid search), so the old flag is
+            // always cleared; the chest timer progress is kept as it is.
+            data.idle.tripActive = false;
             data.version = SaveData.CurrentVersion;
             data.cards ??= new Cards.CardCollectionState();
             data.island ??= new Island.IslandState();

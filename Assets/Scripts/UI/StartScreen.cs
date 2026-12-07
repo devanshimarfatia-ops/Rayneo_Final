@@ -84,7 +84,9 @@ namespace RayneoIdle.UI
                 // P3-W1: trash that turned up while away (one per 30 min, max 48); full = exploring paused.
                 string trash = info.trashFull ? "\nTrash everywhere - exploring paused"
                     : info.trashGrown > 0 ? $"\n{info.trashGrown} new trash" : "";
-                settleInfo.text = $"Away {FormatAway(info.awaySeconds)}   {session.Core.CoinsPerHour:0} coins/h{chests}{trash}";
+                // Exploration income: offline coins only with auto exploration ON; otherwise the window says so (0 coins).
+                string rate = session.Core.AutoExplore ? $"{session.Core.IdleCoinsPerHour:0} coins/h" : "Auto explore off: no coins";
+                settleInfo.text = $"Away {FormatAway(info.awaySeconds)}   {rate}{chests}{trash}";
                 pendingGain = info.coins;
             }
             Open();

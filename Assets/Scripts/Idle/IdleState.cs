@@ -59,10 +59,16 @@ namespace RayneoIdle.Idle
         public bool autoExploreOff;
 
         /// <summary>
-        /// Manual trip running (P3-W5): the player sent the Player to a chest area; the search runs until that one chest
-        /// is found, then the Player waits for the next tap. Ignored while <see cref="autoExplore"/> is owned.
+        /// Old manual trip flag (P3-W5, before exploration income 2026-12-06). No longer used: a manual tap is one search,
+        /// paid at once, and the chest timer runs on its own. Kept so old saves load; always cleared on load.
         /// </summary>
         public bool tripActive;
+
+        /// <summary>Fraction of a coin left over from searches (coins are credited whole; "+N" shows what was paid).</summary>
+        public double searchCoinCarry;
+
+        /// <summary>Game hours since the last automatic search (0..autoSearchSeconds / 3600), live only.</summary>
+        public double autoSearchHours;
 
         /// <summary>Chests found and waiting to be opened (0..chestSlots).</summary>
         public int chestsWaiting;

@@ -56,8 +56,8 @@ namespace RayneoIdle.UI
             session.Island.PlaceTutorialChest();
             session.Core.StartChestSearch();
             session.Island.OnSearchStarted();
-            // P3-W5: a fresh save explores manually: send the Player on one trip (what a tap on a "?" does).
-            session.Island.TryStartTrip(session.Island.NearestFreeArea(0.5f, 0.5f));
+            // Exploration income: the chest timer runs live on its own; one manual search tap as on a "?".
+            session.Island.TryManualSearch(session.Island.NearestFreeArea(0.5f, 0.5f), out _);
             demo.SetTier(2); // 1800x: first chest in ~10 s
             float t0 = Time.realtimeSinceStartup;
             while (session.Core.State.chestsWaiting < 1 && Time.realtimeSinceStartup - t0 < 20f) yield return null;

@@ -153,8 +153,8 @@ namespace RayneoIdle.UI
         public int GuidedExploreArea { get; set; } = -1;
 
         /// <summary>
-        /// P3-W5: true if an area is offered for a manual trip now (steady "?" outline, aim target): a free area while
-        /// IdleCore.CanStartTrip, or the onboarding's GuidedExploreArea.
+        /// True if an area takes a manual search tap now (steady "?" outline, aim target): a free area while
+        /// IdleCore.CanManualSearch, or the onboarding's GuidedExploreArea.
         /// </summary>
         public bool IsExploreTarget(int area)
         {
@@ -575,8 +575,8 @@ namespace RayneoIdle.UI
 
             bool blinkOn = Mathf.Repeat(Time.unscaledTime, blinkSeconds * 2) < blinkSeconds;
             int shownArea = ShownSearchArea;
-            // Searched area: blinking "?". P3-W5 manual exploration: free areas the player can send the Player to
-            // show a steady "?" (trigger: IdleCore.CanStartTrip, or the onboarding's GuidedExploreArea).
+            // Chest timer area: blinking "?". Manual exploration: free areas that take a search tap
+            // show a steady "?" (trigger: IdleCore.CanManualSearch, or the onboarding's GuidedExploreArea).
             for (int i = 0; i < areaOutlines.Count; i++)
                 areaOutlines[i].enabled = i == shownArea ? blinkOn : IsExploreTarget(i);
 
@@ -638,26 +638,22 @@ namespace RayneoIdle.UI
             }
             else if (Time.unscaledTime >= explorerPauseUntil && Vector2.Distance(explorerPos, explorerTarget) < 0.5f)
             {
-                if (searching)
+                if (searching && session.Core.AutoExplore && TutorialSearch01 < 0)
                 {
+                    // Auto exploration ON: the Player wanders the chest timer's area (one search every autoSearchSeconds).
                     var r = AreaTexelRect(session.Island.Areas[area]);
-                    if (StandsWhileSearching)
-                    {
-                        // Yaxin 2026-12-06 ("原地站着"): on a manual trip (auto exploration OFF or not bought, also the tutorial
-                        // trip) the Player walks to the area once and stands at its middle until the chest is found. After a
-                        // trash errand it walks back to the same spot.
-                        explorerTarget = new Vector2(Mathf.Round(r.center.x - 2), Mathf.Round(r.center.y - 4));
-                    }
-                    else
-                    {
-                        // Auto exploration ON: the Player wanders the search area (unchanged).
-                        explorerTarget = new Vector2(Random.Range(r.xMin + 3, r.xMax - 7), Random.Range(r.yMin + 2, r.yMax - 10));
-                        explorerPauseUntil = Time.unscaledTime + 0.6f / (float)session.Core.AnimationSpeed;
-                    }
+                    explorerTarget = new Vector2(Random.Range(r.xMin + 3, r.xMax - 7), Random.Range(r.yMin + 2, r.yMax - 10));
+                    explorerPauseUntil = Time.unscaledTime + 0.6f / (float)session.Core.AnimationSpeed;
                 }
-                // Point and go (Yaxin 2026-12-06): with no search running the Player stays where its last order left it
-                // (after a trash errand, a walk to empty land, or the end of a manual trip). It no longer walks back to the
-                // island center. Only auto exploration (or a manual trip) makes it move on its own.
+                else if (searching && TutorialSearch01 >= 0)
+                {
+                    // Tutorial search (onboarding): the Player stands at the middle of the tutorial area ("原地站着").
+                    var r = AreaTexelRect(session.Island.Areas[area]);
+                    explorerTarget = new Vector2(Mathf.Round(r.center.x - 2), Mathf.Round(r.center.y - 4));
+                }
+                // Point and go (Yaxin 2026-12-06): otherwise (manual, no auto) the Player stays where its last order left
+                // it: a trash errand, a walk to empty land, or a manual search tap (it walks to the area, searches there for
+                // manualSearchSeconds, then stays). Only auto exploration makes it move on its own.
                 else explorerTarget = explorerPos;
             }
 
@@ -686,10 +682,11 @@ namespace RayneoIdle.UI
             explorer.enabled = ExplorerVisible;
             explorer.rectTransform.anchoredPosition = new Vector2(Mathf.Round(explorerPos.x), Mathf.Round(explorerPos.y)) * PxPerTexel;
 
-            // "Searching" sign. Trigger: a manual trip's search is running (StandsWhileSearching, not paused by trash), the
-            // Player stands in the area (no errand, not walking) -> a green "?" blinks 1 texel above its head
-            // (0.5 s on / 0.5 s off). Hidden while walking, on errands, with auto exploration ON and between trips.
-            bool sign = searching && StandsWhileSearching && !errandTarget.HasValue && !walking && ExplorerVisible && !SittingUp;
+            // "Searching" sign. Trigger: a manual search action runs (StartSearchAction after a tap on a "?", for
+            // manualSearchSeconds) or the tutorial search, and the Player stands still (no errand, not walking) -> a green
+            // "?" blinks 1 texel above its head (0.5 s on / 0.5 s off). Hidden while walking, on errands and with auto ON.
+            bool acting = Time.unscaledTime < searchActionUntil || (searching && TutorialSearch01 >= 0);
+            bool sign = acting && !errandTarget.HasValue && !walking && ExplorerVisible && !SittingUp;
             SearchSignActiveForTest = sign;
             searchSign.enabled = sign && Mathf.Repeat(Time.unscaledTime, 1f) < 0.5f;
             if (sign)
@@ -697,8 +694,10 @@ namespace RayneoIdle.UI
                     new Vector2(Mathf.Round(explorerPos.x), Mathf.Round(explorerPos.y) + tex.height + 1) * PxPerTexel;
         }
 
-        /// <summary>Manual trip (auto exploration OFF / not bought, or the tutorial trip): the Player stands while searching.</summary>
-        private bool StandsWhileSearching => !session.Core.AutoExplore;
+        private float searchActionUntil = -1f;
+
+        /// <summary>Manual search tap: the Player (standing at the area) searches for `seconds` with the "?" sign over it.</summary>
+        public void StartSearchAction(float seconds) => searchActionUntil = Time.unscaledTime + Mathf.Max(0f, seconds);
 
         private void UpdateStatus()
         {
@@ -710,7 +709,7 @@ namespace RayneoIdle.UI
             else if (!core.State.chestSearchActive) text = GuidedExploreArea >= 0 ? "Tap the ? to explore" : "Map ready";
             else if (core.ChestSlotsFull) text = "Chests full - open one";
             else if (core.TrashBlocksSearch) text = "Trash full - clear one"; // P3-W1: 48 pieces pause exploring
-            else if (!core.SearchRunning) text = "Tap a ? to explore";        // P3-W5: manual, Player waits for a tap
+            else if (!core.AutoExplore) text = "Tap a ? to explore";          // manual: each tap on a "?" is one search
             else text = $"Treasure hunt  {Mathf.FloorToInt(progress * 100)}%";
             if (InView && focusArea >= 0) text = "Tap to open";
 

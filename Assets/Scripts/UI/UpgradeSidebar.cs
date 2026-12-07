@@ -227,7 +227,7 @@ namespace RayneoIdle.UI
                 case UpgradeKind.Exploration: return $"Exploration Lv {level}: chest every {core.ChestDiscoveryHours:0.0} h";
                 case UpgradeKind.Luck: return $"Luck Lv {level}: more cards in chests";
                 case UpgradeKind.Pet: return $"Pet Lv {level}: {core.Config.PetPiecesAt(level)} trash / {ProfilePanel.MinutesText(core.Config.petClearMinutes)}";
-                default: return $"Coin rate Lv {level}: {core.CoinsPerHour:0}/h";
+                default: return $"Coin rate Lv {level}: +{level * core.Config.coinRateSearchBonusPerLevel * 100:0}% per search";
             }
         }
 

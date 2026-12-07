@@ -82,7 +82,7 @@ namespace RayneoIdle.Onboarding
 
             // ---- First upgrade ----
             L("up01", SystemFace.Think, "You've got enough coins now. Check the right side of the map.", "The sidebar appears"),
-            L("up02", SystemFace.Neutral, "This one boosts your coins per hour. Look at it and tap."),
+            L("up02", SystemFace.Neutral, "This one adds coins to every search. Look at it and tap."),
             L("up03", SystemFace.Neutral, "Ready for your first upgrade?", "Waits for the coin rate purchase (one tap buys)"),
             L("up04", SystemFace.Happy, "Feel free to try the other two later."),
             L("up05", SystemFace.Neutral, "The island's still in the Wilderness Age.", "The Buildings box appears"),
